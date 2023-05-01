@@ -1,0 +1,272 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	cryptotypes "github.com/cosmos/cosmos-sdk/crypto/types"
+	"github.com/cosmos/cosmos-sdk/types"
+	sdkerrors "github.com/cosmos/cosmos-sdk/types/errors"
+	typestx "github.com/cosmos/cosmos-sdk/types/tx"
+	stakingtypes "github.com/cosmos/cosmos-sdk/x/staking/types"
+
+	"github.com/k0kubun/pp/v3"
+	"google.golang.org/grpc"
+)
+
+type LoadTestClient struct {
+	LoadTestConfig     Config
+	TestConfig         EncodingConfig
+	TxClient           typestx.ServiceClient
+	TxHashFile         *os.File
+	SignerClient       *SignerClient
+	ChainID            string
+	TxHashList         []string
+	TxResponseChan     chan *string
+	TxHashListMutex    *sync.Mutex
+	GrpcConn           *grpc.ClientConn
+	StakingQueryClient stakingtypes.QueryClient
+	//// Staking specific variables
+	Validators []stakingtypes.Validator
+	// DelegationMap is a map of delegator -> validator -> delegated amount
+	DelegationMap map[string]map[string]int
+	//// Tokenfactory specific variables
+	TokenFactoryDenomOwner map[string]string
+}
+
+func NewLoadTestClient(config Config) *LoadTestClient {
+	grpcConn, _ := grpc.Dial(
+		"127.0.0.1:9090",
+		grpc.WithInsecure(),
+	)
+	TxClient := typestx.NewServiceClient(grpcConn)
+
+	// setup output files
+	userHomeDir, _ := os.UserHomeDir()
+	_ = os.Mkdir(filepath.Join(userHomeDir, "outputs"), os.ModePerm)
+	filename := filepath.Join(userHomeDir, "outputs", "test_tx_hash")
+	_ = os.Remove(filename)
+	outputFile, _ := os.OpenFile(filename, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	return &LoadTestClient{
+		LoadTestConfig:         config,
+		TestConfig:             TestConfig,
+		TxClient:               TxClient,
+		TxHashFile:             outputFile,
+		SignerClient:           NewSignerClient(),
+		ChainID:                config.ChainID,
+		TxHashList:             []string{},
+		TxResponseChan:         make(chan *string),
+		TxHashListMutex:        &sync.Mutex{},
+		GrpcConn:               grpcConn,
+		StakingQueryClient:     stakingtypes.NewQueryClient(grpcConn),
+		DelegationMap:          map[string]map[string]int{},
+		TokenFactoryDenomOwner: map[string]string{},
+	}
+}
+
+func (c *LoadTestClient) SetValidators() {
+	if strings.Contains(c.LoadTestConfig.MessageType, "staking") {
+		if resp, err := c.StakingQueryClient.Validators(context.Background(), &stakingtypes.QueryValidatorsRequest{}); err != nil {
+			panic(err)
+		} else {
+			c.Validators = resp.Validators
+		}
+	}
+}
+
+func (c *LoadTestClient) Close() {
+	c.GrpcConn.Close()
+}
+
+func (c *LoadTestClient) AppendTxHash(txHash string) {
+	c.TxResponseChan <- &txHash
+}
+
+func (c *LoadTestClient) WriteTxHashToFile() {
+	fmt.Printf("Writing Tx Hashes to: %s \n", c.TxHashFile.Name())
+	file := c.TxHashFile
+	for _, txHash := range c.TxHashList {
+		txHashLine := fmt.Sprintf("%s\n", txHash)
+		if _, err := file.WriteString(txHashLine); err != nil {
+			panic(err)
+		}
+	}
+}
+
+func (c *LoadTestClient) BuildTxs() (workgroups []*sync.WaitGroup, sendersList [][]func()) {
+	config := c.LoadTestConfig
+	numberOfAccounts := config.TxsPerBlock / config.MsgsPerTx * 2 // * 2 because we need two sets of accounts
+	activeAccounts := []int{}
+	inactiveAccounts := []int{}
+
+	for i := 0; i < int(numberOfAccounts); i++ {
+		if i%2 == 0 {
+			activeAccounts = append(activeAccounts, i)
+		} else {
+			inactiveAccounts = append(inactiveAccounts, i)
+		}
+	}
+
+	valKeys := c.SignerClient.GetValKeys()
+
+	for i := 0; i < int(config.Rounds); i++ {
+		fmt.Printf("Preparing %d-th round\n", i)
+
+		wg := &sync.WaitGroup{}
+		var senders []func()
+		workgroups = append(workgroups, wg)
+
+		for j, account := range activeAccounts {
+			key := c.SignerClient.GetKey(uint64(account))
+
+			msg, failureExpected := c.generateMessage(config, key, config.MsgsPerTx)
+			txBuilder := TestConfig.TxConfig.NewTxBuilder()
+			_ = txBuilder.SetMsgs(msg)
+			seqDelta := uint64(i / 2)
+			mode := typestx.BroadcastMode_BROADCAST_MODE_SYNC
+			if j == len(activeAccounts)-1 {
+				mode = typestx.BroadcastMode_BROADCAST_MODE_BLOCK
+			}
+			// Note: There is a potential race condition here with seqnos
+			// in which a later seqno is delievered before an earlier seqno
+			// In practice, we haven't run into this issue so we'll leave this
+			// as is.
+			sender := SendTx(key, &txBuilder, mode, seqDelta, failureExpected, *c)
+			wg.Add(1)
+			senders = append(senders, func() {
+				defer wg.Done()
+				sender()
+			})
+		}
+
+		senders = append(senders, c.GenerateOracleSenders(i, config, valKeys, wg)...)
+
+		sendersList = append(sendersList, senders)
+		inactiveAccounts, activeAccounts = activeAccounts, inactiveAccounts
+	}
+
+	return workgroups, sendersList
+}
+
+func (c *LoadTestClient) GenerateOracleSenders(i int, config Config, valKeys []cryptotypes.PrivKey, waitGroup *sync.WaitGroup) []func() {
+	senders := []func(){}
+	if config.RunOracle && i%2 == 0 {
+		for _, valKey := range valKeys {
+			// generate oracle tx
+			msg := generateOracleMessage(valKey)
+			txBuilder := TestConfig.TxConfig.NewTxBuilder()
+			_ = txBuilder.SetMsgs(msg)
+			seqDelta := uint64(i / 2)
+			mode := typestx.BroadcastMode_BROADCAST_MODE_SYNC
+			sender := SendTx(valKey, &txBuilder, mode, seqDelta, false, *c)
+			waitGroup.Add(1)
+			senders = append(senders, func() {
+				defer waitGroup.Done()
+				sender()
+			})
+		}
+	}
+	return senders
+}
+
+func (c *LoadTestClient) SendTxs(workgroups []*sync.WaitGroup, sendersList [][]func()) {
+	defer close(c.TxResponseChan)
+
+	lastHeight := getLastHeight()
+	for i := 0; i < int(c.LoadTestConfig.Rounds); i++ {
+		newHeight := getLastHeight()
+		for newHeight == lastHeight {
+			time.Sleep(10 * time.Millisecond)
+			newHeight = getLastHeight()
+		}
+		fmt.Printf("Sending %d-th block\n", i)
+		senders := sendersList[i]
+		wg := workgroups[i]
+		for _, sender := range senders {
+			go sender()
+		}
+		wg.Wait()
+		lastHeight = newHeight
+	}
+}
+
+func (c *LoadTestClient) GatherTxHashes() {
+	for txHash := range c.TxResponseChan {
+		c.TxHashList = append(c.TxHashList, *txHash)
+	}
+	fmt.Printf("Transactions Sent=%d\n", len(c.TxHashList))
+}
+
+func (c *LoadTestClient) ValidateTxs() {
+	defer c.Close()
+	numTxs := len(c.TxHashList)
+	resultChan := make(chan *types.TxResponse, numTxs)
+	var waitGroup sync.WaitGroup
+
+	if numTxs == 0 {
+		return
+	}
+
+	for _, txHash := range c.TxHashList {
+		waitGroup.Add(1)
+		go func(txHash string) {
+			defer waitGroup.Done()
+			resultChan <- c.GetTxResponse(txHash)
+		}(txHash)
+	}
+
+	go func() {
+		waitGroup.Wait()
+		close(resultChan)
+	}()
+
+	fmt.Printf("Validating %d Transactions... \n", len(c.TxHashList))
+	waitGroup.Wait()
+
+	notCommittedTxs := 0
+	responseCodeMap := map[int]int{}
+	responseStringMap := map[string]int{}
+	for result := range resultChan {
+		// If the result is nil then that means the transaction was not committed
+		if result == nil {
+			notCommittedTxs++
+			continue
+		}
+		code := result.Code
+		codeString := "ok"
+		if code != 0 {
+			codespace := result.Codespace
+			error := sdkerrors.ABCIError(codespace, code, fmt.Sprintf("Error code=%d ", code))
+			codeString = error.Error()
+		}
+		responseStringMap[codeString]++
+		responseCodeMap[int(code)]++
+	}
+
+	fmt.Printf("Transactions not committed: %d\n", notCommittedTxs)
+	pp.Printf("Response Code Mapping: \n %s \n", responseStringMap)
+	IncrTxNotCommitted(notCommittedTxs)
+	for reason, count := range responseStringMap {
+		IncrTxProcessCode(reason, count)
+	}
+}
+
+func (c *LoadTestClient) GetTxResponse(hash string) *types.TxResponse {
+	grpcRes, err := c.TxClient.GetTx(
+		context.Background(),
+		&typestx.GetTxRequest{
+			Hash: hash,
+		},
+	)
+	fmt.Printf("Validated: %s\n", hash)
+	if err != nil {
+		fmt.Println(err)
+		return nil
+	}
+	return grpcRes.TxResponse
+}
