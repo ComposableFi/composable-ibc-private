@@ -95,3 +95,6 @@ out/
 
 # Go workspace file
 go.work
+
+data/**
+.devenv

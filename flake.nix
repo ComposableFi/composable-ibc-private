@@ -21,11 +21,20 @@
   };
   
   inputs = {
-    nixpkgs = { url = "github:NixOS/nixpkgs"; };
+        home-manager = {
+      url = "github:nix-community/home-manager";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+     devenv.url = "github:cachix/devenv";
+    nixpkgs = { url = "github:NixOS/nixpkgs/nixos-unstable"; };
     flake-utils.url = "github:numtide/flake-utils";
     nix-filter.url = "github:numtide/nix-filter";
     crane = {
       url = "github:ipetkov/crane";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+       ethereum-nix = {
+      url = "github:nix-community/ethereum.nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
@@ -33,8 +42,11 @@
   outputs = inputs@{ flake-parts, ... }:
     flake-parts.lib.mkFlake { inherit inputs; } {
       imports = [
+        inputs.devenv.flakeModule
         ./cosmos/banksy/flake-module.nix
         ./flakes/pkgs.nix
+        ./flakes/devenv.nix
+        ./flakes/home-configurations.nix
       ];
       systems = [ "x86_64-linux" "aarch64-darwin" "x86_64-darwin" "aarch64-linux" ];
       perSystem = { config, self', inputs', ... }: {

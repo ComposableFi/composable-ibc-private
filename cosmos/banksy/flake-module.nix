@@ -114,7 +114,7 @@
           '';
         };
       };
-      devShells.default = pkgs.mkShell {
+      devShells.cosmos = pkgs.mkShell {
         buildInputs = with pkgs; [ go gopls cargo clang glibc.bin] ++ lib.optional stdenv.isLinux glibc.bin;
         runtimeDeps = with pkgs; lib.optional stdenv.isLinux glibc.bin;
         LD_LIBRARY_PATH = (pkgs.lib.strings.makeLibraryPath [

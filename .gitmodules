@@ -1,3 +1,6 @@
 [submodule "contracts/ethereum/lib/forge-std"]
 	path = contracts/ethereum/lib/forge-std
 	url = https://github.com/foundry-rs/forge-std
+[submodule "eth-pos-devnet"]
+	path = eth-pos-devnet
+	url = https://github.com/OffchainLabs/eth-pos-devnet.git
