@@ -45,6 +45,7 @@
         inputs.devenv.flakeModule
         ./cosmos/banksy/flake-module.nix
         ./flakes/pkgs.nix
+        ./inputs/hyperledger-labs.nix
         ./flakes/devenv.nix
         ./flakes/home-configurations.nix
       ];

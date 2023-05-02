@@ -269,10 +269,10 @@ require (
 replace (
 	github.com/CosmWasm/wasmd => github.com/sei-protocol/sei-wasmd v0.0.1
 	github.com/confio/ics23/go => github.com/cosmos/cosmos-sdk/ics23/go v0.8.0
-	github.com/cosmos/cosmos-sdk => github.com/hussein-aitlahcen/sei-cosmos v0.0.0-20230221222813-95716f6af927
+	github.com/cosmos/cosmos-sdk => github.com/dzmitry-lahoda-forks/cosmos-sdk v0.0.0-20230502181150-9d06932ec671
 	github.com/cosmos/iavl => github.com/sei-protocol/sei-iavl v0.0.3
 	github.com/gogo/protobuf => github.com/regen-network/protobuf v1.3.3-alpha.regen.1
 	github.com/keybase/go-keychain => github.com/99designs/go-keychain v0.0.0-20191008050251-8e49817e8af4
-	github.com/tendermint/tendermint => github.com/hussein-aitlahcen/sei-tendermint-bn v0.0.0-20230221234538-ed3b403de224
+	github.com/tendermint/tendermint => github.com/dzmitry-lahoda-forks/tendermint v0.0.0-20230502175208-1c35a3bef581
 	google.golang.org/grpc => google.golang.org/grpc v1.33.2
 )

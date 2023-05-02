@@ -96,5 +96,6 @@ out/
 # Go workspace file
 go.work
 
+build
 data/**
 .devenv
