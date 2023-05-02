@@ -1,18 +1,10 @@
-
-{
-  { self, lib, ... }: {
+{ self, lib, ... }: {
   perSystem = { config, self', inputs', pkgs, system, ... }:
     let
-      pkgs = import nixpkgs {
-        inherit system;
-        overlays = [
-          nix-filter.overlays.default
-        ];
-      };
-      craneLib = crane.lib.${system};
-      flake-utils = inputs'.flake-utils;
-      crane = inputs'.crane;
-      nix-filter = inputs'.nix-filter;
+      craneLib = self.inputs.crane.lib.${system};
+      flake-utils = self.inputs.flake-utils;
+      crane = self.inputs.crane;
+      nix-filter = self.inputs.nix-filter;
     in
     rec {
       packages.nitro-replayer = craneLib.buildPackage {
@@ -123,7 +115,8 @@
         };
       };
       devShells.default = pkgs.mkShell {
-        buildInputs = with pkgs; [ go gopls cargo clang ];
+        buildInputs = with pkgs; [ go gopls cargo clang glibc.bin] ++ lib.optional stdenv.isLinux glibc.bin;
+        runtimeDeps = with pkgs; lib.optional stdenv.isLinux glibc.bin;
         LD_LIBRARY_PATH = (pkgs.lib.strings.makeLibraryPath [
           pkgs.stdenv.cc.cc.lib
           pkgs.llvmPackages.libclang.lib
