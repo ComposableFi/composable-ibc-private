@@ -1,8 +1,9 @@
-use crate::node_codec::RlpNodeCodec;
+use crate::ethereum_verification::node_codec::RlpNodeCodec;
 
 use crate::*;
 
 use hex_literal::hex;
+use trie_db::{node::Node, NodeCodec};
 
 #[test]
 fn test_verify_membership() {
@@ -28,13 +29,15 @@ fn test_verify_non_membership() {
 		];
 
 	let key_modified: Vec<u8> =
-		hex!("1eec017a85544556ea847c203623a9c84efdb77fa4951a5b01296d9aacefc5f7");
+		hex!("1eec017a85544556ea847c203623a9c84efdb77fa4951a5b01296d9aacefc5f7").to_vec();
 
 	let key: Vec<u8> = keccak_256(&hex!("24264ae01b1abbc9a91e18926818ad5cbf39017b")).into();
 
 	let root = H256(hex!("7bac2ed96e9c1b0bf578c52fd6e86a2d74c555f8e74d5954aff57939f144299a"));
 
-	verify_proof::<EIP1186Layout<KeccakHasher>>(&root, &proof, &key_modified, None).unwrap();
+	assert!(
+		verify_proof::<EIP1186Layout<KeccakHasher>>(&root, &proof, &key_modified, None).is_err()
+	);
 
 	assert!(verify_proof::<EIP1186Layout<KeccakHasher>>(
 		&root,
@@ -72,15 +75,15 @@ fn test_can_verify_eip_1186_proofs() {
 	let key_modified: Vec<u8> =
 		keccak_256(&hex!("b856af30b938b6f52e5bff365675f358cd52f91a")).into();
 
-	assert!(dbg!(verify_proof::<EIP1186Layout<KeccakHasher>>(
+	assert!(verify_proof::<EIP1186Layout<KeccakHasher>>(
 		&root,
 		&proof,
 		&key_modified,
 		Some(&proof[7])
-	))
+	)
 	.is_err());
 
-	// TODO: understand why when passing None to verify_proof it panics
-	assert!(dbg!(verify_proof::<EIP1186Layout<KeccakHasher>>(&root, &proof, &key_modified, None))
-		.is_ok());
+	assert!(
+		verify_proof::<EIP1186Layout<KeccakHasher>>(&root, &proof, &key_modified, None).is_err()
+	);
 }

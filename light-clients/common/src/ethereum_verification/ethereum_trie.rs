@@ -2,7 +2,7 @@ extern crate alloc;
 
 use crate::ethereum_verification::node_codec;
 
-use std::marker::PhantomData;
+use core::marker::PhantomData;
 
 /// Taken from https://github.com/paritytech/trie/blob/aa3168d6de01793e71ebd906d3a82ae4b363db59/trie-eip1186/src/eip1186.rs
 use hash_db::Hasher;
@@ -13,6 +13,8 @@ use trie_db::{
 	CError, NibbleSlice, NodeCodec, TrieHash, TrieLayout,
 };
 
+use crate::alloc::{string::ToString, vec::Vec};
+
 /// Errors that may occur during proof verification. Most of the errors types simply indicate that
 /// the proof is invalid with respect to the statement being verified, and the exact error type can
 /// be used for debugging.
@@ -20,7 +22,7 @@ use trie_db::{
 pub enum VerifyError<'a, HO, CE> {
 	/// The proof does not contain any value for the given key
 	/// the error carries the nibbles left after traversing the trie
-	NonExistingValue(NibbleSlice<'a>),
+	NonExistingValue(alloc::string::String),
 	/// The proof contains a value for the given key
 	/// while we were expecting to find a non-existence proof
 	ExistingValue(Vec<u8>),
@@ -136,7 +138,7 @@ where
 	if expected_value.is_none() {
 		Ok(())
 	} else {
-		Err(VerifyError::NonExistingValue(key))
+		Err(VerifyError::NonExistingValue("TODO".to_string()))
 	}
 }
 
@@ -153,7 +155,7 @@ where
 	if key != nib && expected_value.is_none() {
 		return Ok(())
 	} else if key != nib {
-		return Err(VerifyError::NonExistingValue(key))
+		return Err(VerifyError::NonExistingValue("todo".to_string()))
 	}
 	match_value::<L>(Some(data), key, expected_value, proof)
 }
@@ -170,7 +172,7 @@ where
 	if !key.starts_with(nib) && expected_value.is_none() {
 		return Ok(())
 	} else if !key.starts_with(nib) {
-		return Err(VerifyError::NonExistingValue(key))
+		return Err(VerifyError::NonExistingValue("todo".to_string()))
 	}
 	key.advance(nib.len());
 
@@ -199,7 +201,7 @@ where
 	if !key.starts_with(&nib) && expected_value.is_none() {
 		return Ok(())
 	} else if !key.starts_with(&nib) && expected_value.is_some() {
-		return Err(VerifyError::NonExistingValue(key))
+		return Err(VerifyError::NonExistingValue("todo".to_string()))
 	}
 	key.advance(nib.len());
 
@@ -253,7 +255,7 @@ where
 			if expected_value.is_none() {
 				Ok(())
 			} else {
-				Err(VerifyError::NonExistingValue(key))
+				Err(VerifyError::NonExistingValue("todo".to_string()))
 			},
 		None => panic!("key index is out of range in children array"),
 	}
@@ -270,7 +272,7 @@ where
 {
 	match (maybe_data, proof.first(), expected_value) {
 		(None, _, None) => Ok(()),
-		(None, _, Some(_)) => Err(VerifyError::NonExistingValue(key)),
+		(None, _, Some(_)) => Err(VerifyError::NonExistingValue("TODO".to_string())),
 		(Some(Value::Inline(inline_data)), _, Some(value)) =>
 			if inline_data == value {
 				Ok(())

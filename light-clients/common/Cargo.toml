@@ -10,7 +10,7 @@ anyhow = { version = "1.0.65", default-features = false }
 codec = { version = "3.2.1", package = "parity-scale-codec", default-features = false }
 serde = { version = "1.0.144", default-features = false, features = ["derive"] }
 derive_more = { version = "0.99.17", default-features = false, features = ["from"] }
-hash-db = { version = "0.16.0", default-features = false }
+hash-db = { version = "0.15.2", default-features = false }
 
 # substrate
 sp-core = { git = "https://github.com/paritytech/substrate", branch = "polkadot-v0.9.36", default-features = false }
@@ -28,8 +28,8 @@ hex = { version = "0.4.3" , default-features = false}
 hex-literal = { version = "0.4.1" , default-features = false}
 primitive-types = { version = "0.12.1" , default-features = false}
 rlp = { version = "0.5.2" , default-features = false}
-rlp-derive = { version = "0.1.0" , default-features = false}
-tiny-keccak = { version = "2.0.2", features = ["keccak"] }
+rlp-derive = { version = "0.1.0" , default-features = false }
+tiny-keccak = { version = "2.0.2", features = ["keccak"], default-features = false }
 trie-db = { version = "0.26.0" , default-features = false}
 
 
@@ -44,4 +44,4 @@ std = [
     "sp-storage/std",
     "sp-trie/std",
 ]
-ethereum = []
+ethereum = ["std"]

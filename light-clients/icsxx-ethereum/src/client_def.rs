@@ -46,7 +46,8 @@ use ibc::{
 	Height,
 };
 use light_client_common::{
-	state_machine, verify_delay_passed, verify_membership, verify_non_membership,
+	state_machine, verify_delay_passed, verify_membership_ethereum, verify_non_membership,
+	verify_non_membership_ethereum, KeccakHasher,
 };
 use sync_committee_verifier::{verify_sync_committee_attestation, LightClientState};
 use tendermint_proto::Protobuf;
@@ -183,16 +184,16 @@ where
 		consensus_height: Height,
 		expected_consensus_state: &Ctx::AnyConsensusState,
 	) -> Result<(), Ics02Error> {
-		// client_state.verify_height(height)?;
-		// let path = ClientConsensusStatePath {
-		// 	client_id: client_id.clone(),
-		// 	epoch: consensus_height.revision_number,
-		// 	height: consensus_height.revision_height,
-		// };
-		// let value = expected_consensus_state.encode_to_vec().map_err(Ics02Error::encode)?;
-		// verify_membership::<H::BlakeTwo256, _>(prefix, proof, root, path, value)
-		// 	.map_err(Error::Anyhow)?;
-		unimplemented!()
+		client_state.verify_height(height)?;
+		let path = ClientConsensusStatePath {
+			client_id: client_id.clone(),
+			epoch: consensus_height.revision_number,
+			height: consensus_height.revision_height,
+		};
+		let value = expected_consensus_state.encode_to_vec().map_err(Ics02Error::encode)?;
+		verify_membership_ethereum::<KeccakHasher, _>(prefix, proof, root, path, value)
+			.map_err(Error::Anyhow)?;
+		Ok(())
 	}
 
 	fn verify_connection_state<Ctx: ReaderContext>(
@@ -207,11 +208,11 @@ where
 		connection_id: &ConnectionId,
 		expected_connection_end: &ConnectionEnd,
 	) -> Result<(), Ics02Error> {
-		// client_state.verify_height(height)?;
-		// let path = ConnectionsPath(connection_id.clone());
-		// let value = expected_connection_end.encode_vec().map_err(Ics02Error::encode)?;
-		// verify_membership::<H::BlakeTwo256, _>(prefix, proof, root, path, value)
-		// 	.map_err(Error::Anyhow)?;
+		client_state.verify_height(height)?;
+		let path = ConnectionsPath(connection_id.clone());
+		let value = expected_connection_end.encode_vec().map_err(Ics02Error::encode)?;
+		verify_membership_ethereum::<KeccakHasher, _>(prefix, proof, root, path, value)
+			.map_err(Error::Anyhow)?;
 		Ok(())
 	}
 
@@ -228,11 +229,11 @@ where
 		channel_id: &ChannelId,
 		expected_channel_end: &ChannelEnd,
 	) -> Result<(), Ics02Error> {
-		// client_state.verify_height(height)?;
-		// let path = ChannelEndsPath(port_id.clone(), *channel_id);
-		// let value = expected_channel_end.encode_vec().map_err(Ics02Error::encode)?;
-		// verify_membership::<H::BlakeTwo256, _>(prefix, proof, root, path, value)
-		// 	.map_err(Error::Anyhow)?;
+		client_state.verify_height(height)?;
+		let path = ChannelEndsPath(port_id.clone(), *channel_id);
+		let value = expected_channel_end.encode_vec().map_err(Ics02Error::encode)?;
+		verify_membership_ethereum::<KeccakHasher, _>(prefix, proof, root, path, value)
+			.map_err(Error::Anyhow)?;
 		Ok(())
 	}
 
@@ -247,11 +248,11 @@ where
 		client_id: &ClientId,
 		expected_client_state: &Ctx::AnyClientState,
 	) -> Result<(), Ics02Error> {
-		// client_state.verify_height(height)?;
-		// let path = ClientStatePath(client_id.clone());
-		// let value = expected_client_state.encode_to_vec().map_err(Ics02Error::encode)?;
-		// verify_membership::<H::BlakeTwo256, _>(prefix, proof, root, path, value)
-		// 	.map_err(Error::Anyhow)?;
+		client_state.verify_height(height)?;
+		let path = ClientStatePath(client_id.clone());
+		let value = expected_client_state.encode_to_vec().map_err(Ics02Error::encode)?;
+		verify_membership_ethereum::<KeccakHasher, _>(prefix, proof, root, path, value)
+			.map_err(Error::Anyhow)?;
 		Ok(())
 	}
 
@@ -269,20 +270,20 @@ where
 		sequence: Sequence,
 		commitment: PacketCommitment,
 	) -> Result<(), Ics02Error> {
-		// client_state.verify_height(height)?;
+		client_state.verify_height(height)?;
 		verify_delay_passed::<H, _>(ctx, height, connection_end).map_err(Error::Anyhow)?;
-		//
-		// let commitment_path =
-		// 	CommitmentsPath { port_id: port_id.clone(), channel_id: *channel_id, sequence };
-		//
-		// verify_membership::<H::BlakeTwo256, _>(
-		// 	connection_end.counterparty().prefix(),
-		// 	proof,
-		// 	root,
-		// 	commitment_path,
-		// 	commitment.into_vec(),
-		// )
-		// .map_err(Error::Anyhow)?;
+
+		let commitment_path =
+			CommitmentsPath { port_id: port_id.clone(), channel_id: *channel_id, sequence };
+
+		verify_membership_ethereum::<KeccakHasher, _>(
+			connection_end.counterparty().prefix(),
+			proof,
+			root,
+			commitment_path,
+			commitment.into_vec(),
+		)
+		.map_err(Error::Anyhow)?;
 		Ok(())
 	}
 
@@ -300,18 +301,18 @@ where
 		sequence: Sequence,
 		ack: AcknowledgementCommitment,
 	) -> Result<(), Ics02Error> {
-		// client_state.verify_height(height)?;
-		// verify_delay_passed::<H, _>(ctx, height, connection_end).map_err(Error::Anyhow)?;
-		//
-		// let ack_path = AcksPath { port_id: port_id.clone(), channel_id: *channel_id, sequence };
-		// verify_membership::<H::BlakeTwo256, _>(
-		// 	connection_end.counterparty().prefix(),
-		// 	proof,
-		// 	root,
-		// 	ack_path,
-		// 	ack.into_vec(),
-		// )
-		// .map_err(Error::Anyhow)?;
+		client_state.verify_height(height)?;
+		verify_delay_passed::<H, _>(ctx, height, connection_end).map_err(Error::Anyhow)?;
+
+		let ack_path = AcksPath { port_id: port_id.clone(), channel_id: *channel_id, sequence };
+		verify_membership_ethereum::<KeccakHasher, _>(
+			connection_end.counterparty().prefix(),
+			proof,
+			root,
+			ack_path,
+			ack.into_vec(),
+		)
+		.map_err(Error::Anyhow)?;
 		Ok(())
 	}
 
@@ -334,7 +335,7 @@ where
 		// let seq_bytes = codec::Encode::encode(&u64::from(sequence));
 		//
 		// let seq_path = SeqRecvsPath(port_id.clone(), *channel_id);
-		// verify_membership::<H::BlakeTwo256, _>(
+		// verify_membership_ethereum::<KeccakHasher, _>(
 		// 	connection_end.counterparty().prefix(),
 		// 	proof,
 		// 	root,
@@ -358,18 +359,18 @@ where
 		channel_id: &ChannelId,
 		sequence: Sequence,
 	) -> Result<(), Ics02Error> {
-		// client_state.verify_height(height)?;
-		// verify_delay_passed::<H, _>(ctx, height, connection_end).map_err(Error::Anyhow)?;
-		//
-		// let receipt_path =
-		// 	ReceiptsPath { port_id: port_id.clone(), channel_id: *channel_id, sequence };
-		// verify_non_membership::<H::BlakeTwo256, _>(
-		// 	connection_end.counterparty().prefix(),
-		// 	proof,
-		// 	root,
-		// 	receipt_path,
-		// )
-		// .map_err(Error::Anyhow)?;
+		client_state.verify_height(height)?;
+		verify_delay_passed::<H, _>(ctx, height, connection_end).map_err(Error::Anyhow)?;
+
+		let receipt_path =
+			ReceiptsPath { port_id: port_id.clone(), channel_id: *channel_id, sequence };
+		verify_non_membership_ethereum::<KeccakHasher, _>(
+			connection_end.counterparty().prefix(),
+			proof,
+			root,
+			receipt_path,
+		)
+		.map_err(Error::Anyhow)?;
 		Ok(())
 	}
 }

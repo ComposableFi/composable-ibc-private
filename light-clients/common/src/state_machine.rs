@@ -23,9 +23,13 @@ use sp_storage::ChildInfo;
 use sp_trie::{KeySpacedDB, LayoutV0, StorageProof, Trie, TrieDBBuilder};
 
 #[derive(Debug, derive_more::From, derive_more::Display)]
-pub enum Error {
+pub enum Error<H>
+where
+	H: Hasher,
+	H::Out: Debug,
+{
 	#[display(fmt = "Trie Error: {:?}", _0)]
-	Trie(String),
+	Trie(Box<sp_trie::TrieError<LayoutV0<H>>>),
 	#[display(fmt = "Error verifying key: {key:?}, Expected: {expected:?}, Got: {got:?}")]
 	ValueMismatch { key: Option<String>, expected: Option<Vec<u8>>, got: Option<Vec<u8>> },
 	#[display(fmt = "Couldn't find child root in proof")]
@@ -40,7 +44,7 @@ pub fn read_child_proof_check<H, I>(
 	proof: StorageProof,
 	child_info: ChildInfo,
 	items: I,
-) -> Result<(), Error>
+) -> Result<(), Error<H>>
 where
 	H: Hasher,
 	H::Out: Debug,
@@ -83,7 +87,7 @@ pub fn read_proof_check<H, I>(
 	root: &<H as Hasher>::Out,
 	proof: StorageProof,
 	keys: I,
-) -> Result<BTreeMap<Vec<u8>, Option<Vec<u8>>>, Error>
+) -> Result<BTreeMap<Vec<u8>, Option<Vec<u8>>>, Error<H>>
 where
 	H: Hasher + sp_core::Hasher,
 	<H as Hasher>::Out: Debug,
