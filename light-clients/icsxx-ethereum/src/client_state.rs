@@ -21,7 +21,10 @@ use crate::{
 use alloc::{format, string::ToString, vec::Vec};
 use anyhow::anyhow;
 use core::{fmt::Debug, marker::PhantomData, time::Duration};
-use ethereum_consensus::primitives::Hash32;
+use ethereum_consensus::{
+	altair::mainnet::UPDATE_TIMEOUT,
+	primitives::{Hash32, Slot},
+};
 use ibc::{
 	core::{ics02_client::client_state::ClientType, ics24_host::identifier::ChainId},
 	Height,
@@ -105,14 +108,6 @@ impl<H> ClientState<H> {
 		self
 	}
 
-	/// Check if the state is expired when `elapsed` time has passed since the latest consensus
-	/// state timestamp
-	pub fn expired(&self, elapsed: Duration) -> bool {
-		// elapsed > self.relay_chain.trusting_period()
-		// TODO
-		false
-	}
-
 	pub fn with_frozen_height(self, h: Height) -> Result<Self, Error> {
 		if h == Height::zero() {
 			return Err(Error::Custom(
@@ -159,8 +154,11 @@ where
 		self.upgrade(upgrade_height, upgrade_options, chain_id)
 	}
 
-	fn expired(&self, elapsed: Duration) -> bool {
-		self.expired(elapsed)
+	fn expired(&self, _elapsed: Duration) -> bool {
+		// https://github.com/ethereum/consensus-specs/blob/dev/specs/altair/light-client/sync-protocol.md#process_light_client_store_force_update
+
+		// TODO: how do I get the current slot in this context?
+		return current_slot > self.inner.finalized_header.slot + UPDATE_TIMEOUT as _
 	}
 
 	fn encode_to_vec(&self) -> Result<Vec<u8>, tendermint_proto::Error> {
