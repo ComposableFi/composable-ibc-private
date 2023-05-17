@@ -56,12 +56,13 @@ pub struct UpgradeOptions {
 impl<H: Clone> ClientState<H> {
 	/// Verify that the client is at a sufficient height and unfrozen at the given height
 	pub fn verify_height(&self, height: Height) -> Result<(), Error> {
-		// let latest_para_height = Height::new(self.para_id.into(),
-		// self.latest_para_height.into()); if latest_para_height < height {
-		// 	return Err(Error::Custom(format!(
-		// 		"Insufficient height, known height: {latest_para_height}, given height: {height}"
-		// 	)))
-		// }
+		let latest_para_height =
+			Height::new(self.inner.latest_finalized_epoch.into(), self.latest_height.into());
+		if latest_para_height < height {
+			return Err(Error::Custom(format!(
+				"Insufficient height, known height: {latest_para_height}, given height: {height}"
+			)))
+		}
 
 		match self.frozen_height {
 			Some(frozen_height) if frozen_height <= height =>
@@ -157,6 +158,7 @@ where
 	fn expired(&self, _elapsed: Duration) -> bool {
 		// https://github.com/ethereum/consensus-specs/blob/dev/specs/altair/light-client/sync-protocol.md#process_light_client_store_force_update
 
+		// TODO: do we need to do anything with frozen height as well here?
 		// TODO: how do I get the current slot in this context?
 		return current_slot > self.inner.finalized_header.slot + UPDATE_TIMEOUT as _
 	}
