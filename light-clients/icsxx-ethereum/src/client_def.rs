@@ -15,7 +15,7 @@
 
 use crate::{client_state::ClientState, consensus_state::ConsensusState, error::Error};
 use ibc::core::ics02_client::{
-	client_consensus::ConsensusState as _, client_state::ClientState as _,
+	client_consensus::ConsensusState as _, client_state::ClientState as _,,
 };
 
 use crate::client_message::{ClientMessage, Misbehaviour};
@@ -329,20 +329,18 @@ where
 		channel_id: &ChannelId,
 		sequence: Sequence,
 	) -> Result<(), Ics02Error> {
-		// client_state.verify_height(height)?;
-		// verify_delay_passed::<H, _>(ctx, height, connection_end).map_err(Error::Anyhow)?;
-		//
-		// let seq_bytes = codec::Encode::encode(&u64::from(sequence));
-		//
-		// let seq_path = SeqRecvsPath(port_id.clone(), *channel_id);
-		// verify_membership_ethereum::<KeccakHasher, _>(
-		// 	connection_end.counterparty().prefix(),
-		// 	proof,
-		// 	root,
-		// 	seq_path,
-		// 	seq_bytes,
-		// )
-		// .map_err(Error::Anyhow)?;
+		client_state.verify_height(height)?;
+		verify_delay_passed::<H, _>(ctx, height, connection_end).map_err(Error::Anyhow)?;
+		let seq_bytes = codec::Encode::encode(&u64::from(sequence));
+		let seq_path = SeqRecvsPath(port_id.clone(), *channel_id);
+		verify_membership_ethereum::<KeccakHasher, _>(
+			connection_end.counterparty().prefix(),
+			proof,
+			root,
+			seq_path,
+			seq_bytes,
+		)
+		.map_err(Error::Anyhow)?;
 		Ok(())
 	}
 
