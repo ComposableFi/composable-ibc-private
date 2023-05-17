@@ -23,6 +23,7 @@ use anyhow::anyhow;
 use core::{fmt::Debug, marker::PhantomData, time::Duration};
 use ethereum_consensus::{
 	altair::mainnet::UPDATE_TIMEOUT,
+	configs::mainnet::SECONDS_PER_SLOT,
 	primitives::{Hash32, Slot},
 };
 use ibc::{
@@ -156,12 +157,10 @@ where
 		self.upgrade(upgrade_height, upgrade_options, chain_id)
 	}
 
-	fn expired(&self, _elapsed: Duration) -> bool {
+	fn expired(&self, elapsed: Duration) -> bool {
 		// https://github.com/ethereum/consensus-specs/blob/dev/specs/altair/light-client/sync-protocol.md#process_light_client_store_force_update
-
-		// TODO: do we need to do anything with frozen height as well here?
-		// TODO: how do I get the current slot in this context?
-		return current_slot > self.inner.finalized_header.slot + UPDATE_TIMEOUT as _
+		let elapsed_slots = elapsed.as_secs() / SECONDS_PER_SLOT;
+		return elapsed_slots > UPDATE_TIMEOUT as u64
 	}
 
 	fn encode_to_vec(&self) -> Result<Vec<u8>, tendermint_proto::Error> {

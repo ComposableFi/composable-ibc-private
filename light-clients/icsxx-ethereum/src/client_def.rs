@@ -15,7 +15,7 @@
 
 use crate::{client_state::ClientState, consensus_state::ConsensusState, error::Error};
 use ibc::core::ics02_client::{
-	client_consensus::ConsensusState as _, client_state::ClientState as _,,
+	client_consensus::ConsensusState as _, client_state::ClientState as ICS02ClientState,
 };
 
 use crate::client_message::{ClientMessage, Misbehaviour};
