@@ -4844,6 +4844,7 @@ dependencies = [
  "jsonrpsee-ws-client",
  "light-client-common",
  "log",
+ "parity-scale-codec",
  "prost 0.11.6",
  "prost-build",
  "prost-types",

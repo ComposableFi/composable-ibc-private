@@ -128,7 +128,7 @@ where
 }
 
 fn process_empty<'a, L>(
-	key: NibbleSlice<'a>,
+	_key: NibbleSlice<'a>,
 	expected_value: Option<&[u8]>,
 	_: &[Vec<u8>],
 ) -> Result<(), VerifyError<'a, TrieHash<L>, CError<L>>>
@@ -263,7 +263,7 @@ where
 
 fn match_value<'a, L>(
 	maybe_data: Option<Value<'a>>,
-	key: NibbleSlice<'a>,
+	_key: NibbleSlice<'a>,
 	expected_value: Option<&[u8]>,
 	proof: &'a [Vec<u8>],
 ) -> Result<(), VerifyError<'a, TrieHash<L>, CError<L>>>

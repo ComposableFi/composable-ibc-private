@@ -29,7 +29,6 @@ mod convert {
 	use ethereum_consensus::{
 		altair::{mainnet::SYNC_COMMITTEE_SIZE, SyncAggregate, SyncCommittee},
 		phase0::BeaconBlockHeader,
-		primitives::Root,
 	};
 	use ssz_rs::{Bitvector, Deserialize, Serialize};
 	use sync_committee_primitives::types::{

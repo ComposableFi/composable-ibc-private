@@ -103,6 +103,7 @@ impl<H> ClientState<H> {
 		_chain_id: ChainId,
 	) -> Self {
 		self.frozen_height = None;
+		// TODO(blas): this needs to be done
 		// Upgrade the client state
 		// self.latest_relay_hash = upgrade_options.latest_relay_hash;
 
