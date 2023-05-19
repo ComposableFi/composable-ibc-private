@@ -73,3 +73,15 @@ typechain-types/
 # foundry
 cache/
 out/
+
+
+# ethereum infra
+infra/eth-pos-devnet/consensus/beacondata
+infra/eth-pos-devnet/consensus/genesis.ssz
+infra/eth-pos-devnet/consensus/validatordata
+infra/eth-pos-devnet/execution/geth
+infra/eth-pos-devnet/execution/geth_password.txt
+infra/eth-pos-devnet/execution/sk.json
+infra/eth-pos-devnet/execution/jwtsecret
+infra/eth-pos-devnet/execution/keystore/
+infra/eth-pos-devnet/execution/geth.ipc
