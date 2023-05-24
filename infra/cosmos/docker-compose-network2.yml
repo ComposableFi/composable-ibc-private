@@ -1,0 +1,11 @@
+---
+version: "3"
+services:
+  node_1_network2:
+    image: banksyd
+    command: sh testnode.sh
+    ports:
+      - 1117:1317 # rest
+      - 21656:26656 # p2p
+      - 21657:26657 # rpc
+      - 9190:9090

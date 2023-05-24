@@ -8,17 +8,4 @@ services:
       - 1317:1317 # rest
       - 26656:26656 # p2p
       - 26657:26657 # rpc
-  node_2:
-    image: banksyd
-    command: sh testnode.sh
-    ports:
-      - 41317:1317 # rest
-      - 46656:26656 # p2p
-      - 46657:26657 # rpc
-  node_3:
-    image: banksyd
-    command: sh testnode.sh
-    ports:
-      - 51317:1317 # rest
-      - 56656:26656 # p2p
-      - 56657:26657 # rpc
+      - 9090:9090
