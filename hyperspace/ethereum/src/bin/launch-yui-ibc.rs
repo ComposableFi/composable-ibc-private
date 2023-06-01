@@ -7,7 +7,7 @@ async fn main() {
     tracing_subscriber::fmt::init();
 
     let path = utils::yui_ibc_solidity_path();
-    let project_output = utils::compile_yui(&path);
+    let project_output = utils::compile_yui(&path, None);
     let (anvil, client) = utils::spawn_anvil();
 
     println!("address: {:?}", anvil.endpoint());

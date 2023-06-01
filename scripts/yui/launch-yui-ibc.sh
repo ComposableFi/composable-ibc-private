@@ -36,7 +36,7 @@ forge install
 anvil --mnemonic "$MNEMONIC" --host 0.0.0.0 --port 8545 &
 
 # deploy the IBC contracts
-forge create -r http://localhost:8545 --mnemonic "$MNEMONIC" IBCClient --json > ibc-client.json
+forge create -r http://localhost:8545 --mnemonic "$MNEMONIC" contracts/core/02-client/IBCClient.sol:IBCClient --json > ibc-client.json
 
 forge create -r http://localhost:8545 --mnemonic "$MNEMONIC" IBCConnection --json > ibc-connection.json
 cat ibc-connection.json

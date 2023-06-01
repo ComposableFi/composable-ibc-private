@@ -50,12 +50,12 @@ pub fn spawn_anvil() -> (AnvilInstance, Arc<SignerMiddleware<Provider<Http>, Loc
 }
 
 #[track_caller]
-pub fn compile_yui(path_to_yui: &Path) -> ProjectCompileOutput {
+pub fn compile_yui(path_to_yui: &Path, source : Option<&str>) -> ProjectCompileOutput {
     assert!(path_to_yui.exists(), "path to yui-ibc-solidity does not exist: {}", path_to_yui.display());
-
+	let s = source.unwrap_or("contracts/core");
 	let project_paths = ProjectPathsConfig::builder()
 		.root(&path_to_yui)
-		.sources(path_to_yui.join("contracts/core"))
+		.sources(path_to_yui.join(s))
 		.build()
 		.unwrap();
 
@@ -158,6 +158,13 @@ where
 		.send()
 		.await
 		.expect("failed to deploy OwnableIBCHandler");
+
+	// let contract = project_output.find_first("TendermintLightClient").unwrap();
+	// let (abi, bytecode, _) = contract.clone().into_parts();
+	// let factory = ContractFactory::new(abi.unwrap(), bytecode.unwrap(), client.clone());
+	// let ibc_packet = factory.deploy(
+	// 	Token::Address(ownable_ibc_handler.address()
+	// )).unwrap().send().await.unwrap();
 
 	DeployYuiIbc {
 		ibc_client,
