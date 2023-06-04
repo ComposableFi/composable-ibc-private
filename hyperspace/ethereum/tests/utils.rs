@@ -26,6 +26,7 @@ use ethers::{
 pub fn yui_ibc_solidity_path() -> PathBuf {
 	let base = env!("CARGO_MANIFEST_DIR");
 	let default = PathBuf::from(base).join("yui-ibc-solidity-private");
+	let default = PathBuf::from("/Users/mykyta/development/composable/yui-ibc-solidity-private-2");
 
 	if let Ok(path) = std::env::var("YUI_IBC_SOLIDITY_PATH") {
 		path.into()
@@ -50,8 +51,12 @@ pub fn spawn_anvil() -> (AnvilInstance, Arc<SignerMiddleware<Provider<Http>, Loc
 }
 
 #[track_caller]
-pub fn compile_yui(path_to_yui: &Path, source : Option<&str>) -> ProjectCompileOutput {
-    assert!(path_to_yui.exists(), "path to yui-ibc-solidity does not exist: {}", path_to_yui.display());
+pub fn compile_yui(path_to_yui: &Path, source: Option<&str>) -> ProjectCompileOutput {
+	assert!(
+		path_to_yui.exists(),
+		"path to yui-ibc-solidity does not exist: {}",
+		path_to_yui.display()
+	);
 	let s = source.unwrap_or("contracts/core");
 	let project_paths = ProjectPathsConfig::builder()
 		.root(&path_to_yui)
