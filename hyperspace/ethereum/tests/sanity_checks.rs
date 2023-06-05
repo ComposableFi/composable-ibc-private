@@ -49,8 +49,10 @@ async fn test() {
 	let tendermint_light_client = factory.deploy(
 		(Token::Address(ownable_ibc_handler.address()), Token::Address(update_client_delegate.address()))
 	).unwrap().send().await.unwrap();
-
-	let contract_call = tendermint_light_client.connect(client.clone()).method::<_, H256>("xxxxxxx", "clientId".to_owned()).unwrap();
+	//encode to vec 
+	//decode vec
+	//proto any try from.
+	let contract_call = tendermint_light_client.connect(client.clone()).method::<_, H256>("createClient", ("clientId".to_owned(), Token::Bytes(vec![]), Token::Bytes(vec![]))).unwrap();
 	let gas_estimate = contract_call.estimate_gas().await.unwrap();
 	assert_eq!(gas_estimate.as_u128(), 1);
 	dbg!("gas_estimate");
