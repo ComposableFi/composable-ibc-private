@@ -19,7 +19,7 @@ use ethers::{
 mod utils;
 
 #[tokio::test]
-async fn test() {
+async fn test1() {
 	let path = utils::yui_ibc_solidity_path();
 	let project_output = utils::compile_yui(&path, None);
 	let project_output1 = utils::compile_yui(&path, Some("contracts/clients"));
@@ -52,10 +52,43 @@ async fn test() {
 	//encode to vec 
 	//decode vec
 	//proto any try from.
-	let contract_call = tendermint_light_client.connect(client.clone()).method::<_, H256>("createClient", ("clientId".to_owned(), Token::Bytes(vec![]), Token::Bytes(vec![]))).unwrap();
+
+	let mut file = File::open("/Users/mykyta/development/composable/centauri-private/hyperspace/ethereum/tests/tm_client_state.bin").unwrap();
+
+    // Read the contents of the file into a buffer
+    let mut buffer_client = Vec::new();
+    file.read_to_end(&mut buffer_client).unwrap();
+
+	let mut file = File::open("/Users/mykyta/development/composable/centauri-private/hyperspace/ethereum/tests/tm_client_state.bin").unwrap();
+
+    // Read the contents of the file into a buffer
+    let mut consensus_state = Vec::new();
+    file.read_to_end(&mut consensus_state).unwrap();
+
+
+	let mut file = File::open("/Users/mykyta/development/composable/centauri-private/hyperspace/ethereum/tests/next_validators_hash.bin").unwrap();
+
+    // Read the contents of the file into a buffer
+    let mut next_validator_hash = Vec::new();
+    file.read_to_end(&mut next_validator_hash).unwrap();
+
+	let mut file = File::open("/Users/mykyta/development/composable/centauri-private/hyperspace/ethereum/tests/root_bytes.bin").unwrap();
+
+    // Read the contents of the file into a buffer
+    let mut root_bytes = Vec::new();
+    file.read_to_end(&mut root_bytes).unwrap();
+
+	
+	let contract_call = tendermint_light_client.connect(client.clone()).method::<_, H256>("createClient2", ("clientId".to_owned(), Token::Bytes(next_validator_hash), Token::Bytes(root_bytes), Token::Int(1572707050.into()), Token::Int(1572707050.into()))).unwrap();
 	let gas_estimate = contract_call.estimate_gas().await.unwrap();
-	assert_eq!(gas_estimate.as_u128(), 1);
+
+
+
+	// let contract_call = tendermint_light_client.connect(client.clone()).method::<_, H256>("createClient", ("clientId".to_owned(), Token::Bytes(buffer_client), Token::Bytes(consensus_state))).unwrap();
+	// let gas_estimate = contract_call.estimate_gas().await.unwrap();
 	dbg!("gas_estimate");
 	dbg!(&gas_estimate);
+	assert_eq!(gas_estimate.as_u128(), 1);
+	
 
 }
