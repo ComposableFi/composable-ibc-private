@@ -80,14 +80,14 @@ async fn test1() {
 
 	
 	let contract_call = tendermint_light_client.connect(client.clone()).method::<_, H256>("createClient2", ("clientId".to_owned(), Token::Bytes(root_bytes), Token::Bytes(next_validator_hash), Token::Int(1572707050.into()), Token::Int(1572707050.into()))).unwrap();
-	let gas_estimate = contract_call.estimate_gas().await.unwrap();
-	dbg!(&gas_estimate);
-	assert!(gas_estimate < 27000.into());
+	let gas_estimate_no_protobuf = contract_call.estimate_gas().await.unwrap();
+	dbg!(&gas_estimate_no_protobuf);
+	assert!(gas_estimate_no_protobuf < 27000.into());
 
 	let contract_call = tendermint_light_client.connect(client.clone()).method::<_, H256>("createClient", ("clientId".to_owned(), Token::Bytes(buffer_client), Token::Bytes(consensus_state))).unwrap();
-	let gas_estimate = contract_call.estimate_gas().await.unwrap();
-	assert!(gas_estimate > 26909.into() && gas_estimate < 40000.into());
-	dbg!(&gas_estimate);
+	let gas_estimate_protobuf = contract_call.estimate_gas().await.unwrap();
+	assert!(gas_estimate_protobuf > 26909.into() && gas_estimate_protobuf < 40000.into());
+	dbg!(&gas_estimate_protobuf);
 	// assert_eq!(gas_estimate.as_u128(), 1);
 	
 
