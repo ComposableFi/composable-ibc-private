@@ -88,12 +88,15 @@ async fn test1() {
 	// let v = vec![Token::String("".to_owned()), Token::Int(1572707050.into())];
 	// let client_state_input = Token::Tuple(v);
 	let client_state_input = (
-        "Hello, world!".to_string(),
-		(Token::Uint(U256::from(123)), Token::Uint(U256::from(123))),
-		Token::Int(U256::from(123)),
-		Token::Int(U256::from(123)),
-		true,
-		true
+        "chain id!".to_string(), 									//chain_id
+		(Token::Uint(U256::from(123)), Token::Uint(U256::from(123))),   //trust_level
+		(Token::Int(U256::from(123)), Token::Int(U256::from(123))),     //trusting_period
+		(Token::Int(U256::from(123)), Token::Int(U256::from(123))),     //unbonding_period
+		(Token::Int(U256::from(123)), Token::Int(U256::from(123))),     //max_clock_drift
+		Token::Int(U256::from(123)),									//frozen_height
+		Token::Int(U256::from(123)),									//latest_height				
+		true,															//allow_update_after_expiry
+		true															//allow_update_after_misbehaviour
     );
 	let contract_call = tendermint_light_client.connect(client.clone()).method::<_, H256>("createClient3", ("clientId".to_owned(), Token::Bytes(root_bytes), Token::Bytes(next_validator_hash), Token::Int(1572707050.into()), Token::Int(1572707050.into()), client_state_input)).unwrap();
 	let gas_estimate_no_protobuf = contract_call.estimate_gas().await.unwrap();
