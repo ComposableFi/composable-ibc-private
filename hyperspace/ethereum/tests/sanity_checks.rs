@@ -104,7 +104,8 @@ async fn test1() {
 	// assert!(gas_estimate_no_protobuf < 27000.into());
 	/* ____________________________________________ */
 	
-
+	// dbg!(&buffer_client);
+	// dbg!(&consensus_state);
 	let contract_call = tendermint_light_client.connect(client.clone()).method::<_, H256>("createClient", ("clientId".to_owned(), Token::Bytes(buffer_client), Token::Bytes(consensus_state))).unwrap();
 	let gas_estimate_protobuf = contract_call.estimate_gas().await.unwrap();
 	// assert!(gas_estimate_protobuf > 26909.into() && gas_estimate_protobuf < 40000.into());
