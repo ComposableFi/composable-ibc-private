@@ -88,7 +88,7 @@ async fn test1() {
 	// let v = vec![Token::String("".to_owned()), Token::Int(1572707050.into())];
 	// let client_state_input = Token::Tuple(v);
 	let client_state_input = (
-        "Hello, world!".to_string(), 									//chain_id
+        "chain id!".to_string(), 									//chain_id
 		(Token::Uint(U256::from(123)), Token::Uint(U256::from(123))),   //trust_level
 		(Token::Int(U256::from(123)), Token::Int(U256::from(123))),     //trusting_period
 		(Token::Int(U256::from(123)), Token::Int(U256::from(123))),     //unbonding_period
