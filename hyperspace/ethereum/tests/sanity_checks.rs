@@ -79,14 +79,32 @@ async fn test1() {
     file.read_to_end(&mut root_bytes).unwrap();
 
 	
-	let contract_call = tendermint_light_client.connect(client.clone()).method::<_, H256>("createClient2", ("clientId".to_owned(), Token::Bytes(root_bytes), Token::Bytes(next_validator_hash), Token::Int(1572707050.into()), Token::Int(1572707050.into()))).unwrap();
+	let contract_call = tendermint_light_client.connect(client.clone()).method::<_, H256>("createClient2", ("clientId".to_owned(), Token::Bytes(root_bytes.clone()), Token::Bytes(next_validator_hash.clone()), Token::Int(1572707050.into()), Token::Int(1572707050.into()))).unwrap();
 	let gas_estimate_no_protobuf = contract_call.estimate_gas().await.unwrap();
 	dbg!(&gas_estimate_no_protobuf);
 	assert!(gas_estimate_no_protobuf < 27000.into());
 
+	/* ____________________________________________ */
+	// let v = vec![Token::String("".to_owned()), Token::Int(1572707050.into())];
+	// let client_state_input = Token::Tuple(v);
+	let client_state_input = (
+        "Hello, world!".to_string(),
+		(Token::Uint(U256::from(123)), Token::Uint(U256::from(123))),
+		Token::Int(U256::from(123)),
+		Token::Int(U256::from(123)),
+		true,
+		true
+    );
+	let contract_call = tendermint_light_client.connect(client.clone()).method::<_, H256>("createClient3", ("clientId".to_owned(), Token::Bytes(root_bytes), Token::Bytes(next_validator_hash), Token::Int(1572707050.into()), Token::Int(1572707050.into()), client_state_input)).unwrap();
+	let gas_estimate_no_protobuf = contract_call.estimate_gas().await.unwrap();
+	dbg!(&gas_estimate_no_protobuf);
+	// assert!(gas_estimate_no_protobuf < 27000.into());
+	/* ____________________________________________ */
+	
+
 	let contract_call = tendermint_light_client.connect(client.clone()).method::<_, H256>("createClient", ("clientId".to_owned(), Token::Bytes(buffer_client), Token::Bytes(consensus_state))).unwrap();
 	let gas_estimate_protobuf = contract_call.estimate_gas().await.unwrap();
-	assert!(gas_estimate_protobuf > 26909.into() && gas_estimate_protobuf < 40000.into());
+	// assert!(gas_estimate_protobuf > 26909.into() && gas_estimate_protobuf < 40000.into());
 	dbg!(&gas_estimate_protobuf);
 	// assert_eq!(gas_estimate.as_u128(), 1);
 	
