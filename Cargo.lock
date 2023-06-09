@@ -674,7 +674,7 @@ dependencies = [
  "fnv",
  "futures",
  "log",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "parking_lot 0.12.1",
  "sc-client-api",
  "sc-consensus",
@@ -707,7 +707,7 @@ dependencies = [
  "futures",
  "jsonrpsee",
  "log",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "parking_lot 0.12.1",
  "sc-rpc",
  "serde",
@@ -735,7 +735,7 @@ dependencies = [
  "mmr-gadget",
  "pallet-beefy-mmr",
  "pallet-mmr",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "rs_merkle",
  "serde_json",
  "sp-beefy",
@@ -757,7 +757,7 @@ dependencies = [
  "ckb-merkle-mountain-range 0.3.2",
  "derive_more",
  "light-client-common",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "rs_merkle",
  "serde",
  "sp-beefy",
@@ -793,7 +793,7 @@ dependencies = [
  "once_cell",
  "pallet-beefy-mmr",
  "pallet-mmr",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "rs_merkle",
  "serde_json",
  "sp-beefy",
@@ -868,15 +868,27 @@ dependencies = [
 
 [[package]]
 name = "bitvec"
+version = "0.20.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7774144344a4faa177370406a7ff5f1da24303817368584c6206c8303eb07848"
+dependencies = [
+ "funty 1.1.0",
+ "radium 0.6.2",
+ "tap",
+ "wyz 0.2.0",
+]
+
+[[package]]
+name = "bitvec"
 version = "1.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1bc2832c24239b0141d5674bb9174f9d68a8b5b3f2753311927c172ca46f7e9c"
 dependencies = [
- "funty",
+ "funty 2.0.0",
  "radium 0.7.0",
  "serde",
  "tap",
- "wyz",
+ "wyz 0.5.1",
 ]
 
 [[package]]
@@ -906,6 +918,7 @@ version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4152116fd6e9dadb291ae18fc1ec3575ed6d84c29642d97890f4b4a3417297e4"
 dependencies = [
+ "block-padding 0.2.1",
  "generic-array 0.14.7",
 ]
 
@@ -1312,7 +1325,7 @@ dependencies = [
  "frame-metadata",
  "hex",
  "jsonrpsee",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "serde_json",
  "subxt-codegen",
  "syn 1.0.109",
@@ -1372,7 +1385,7 @@ dependencies = [
  "serde",
  "serde_derive",
  "sha2 0.10.6",
- "sha3",
+ "sha3 0.10.8",
  "thiserror",
 ]
 
@@ -1814,7 +1827,7 @@ name = "cumulus-primitives-core"
 version = "0.1.0"
 source = "git+https://github.com/paritytech/cumulus?branch=polkadot-v0.9.38#9b4e0247137f158d1a35118197d34adfa58858b7"
 dependencies = [
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "polkadot-core-primitives",
  "polkadot-parachain",
  "polkadot-primitives",
@@ -2365,7 +2378,7 @@ dependencies = [
  "rand 0.8.5",
  "rlp",
  "serde",
- "sha3",
+ "sha3 0.10.8",
  "zeroize",
 ]
 
@@ -2473,9 +2486,25 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.6",
- "sha3",
+ "sha3 0.10.8",
  "thiserror",
  "uuid 0.8.2",
+]
+
+[[package]]
+name = "ethabi"
+version = "15.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f76ef192b63e8a44b3d08832acebbb984c3fba154b5c26f70037c860202a0d4b"
+dependencies = [
+ "anyhow",
+ "ethereum-types 0.12.1",
+ "hex",
+ "serde",
+ "serde_json",
+ "sha3 0.9.1",
+ "thiserror",
+ "uint",
 ]
 
 [[package]]
@@ -2484,15 +2513,28 @@ version = "18.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7413c5f74cc903ea37386a8965a936cbeb334bd270862fdece542c1b2dcbc898"
 dependencies = [
- "ethereum-types",
+ "ethereum-types 0.14.1",
  "hex",
  "once_cell",
  "regex",
  "serde",
  "serde_json",
- "sha3",
+ "sha3 0.10.8",
  "thiserror",
  "uint",
+]
+
+[[package]]
+name = "ethbloom"
+version = "0.11.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bfb684ac8fa8f6c5759f788862bb22ec6fe3cb392f6bfd08e3c64b603661e3f8"
+dependencies = [
+ "crunchy",
+ "fixed-hash 0.7.0",
+ "impl-rlp",
+ "impl-serde 0.3.2",
+ "tiny-keccak",
 ]
 
 [[package]]
@@ -2502,8 +2544,8 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c22d4b5885b6aa2fe5e8b9329fb8d232bf739e434e6b87347c63bdd00c120f60"
 dependencies = [
  "crunchy",
- "fixed-hash",
- "impl-codec",
+ "fixed-hash 0.8.0",
+ "impl-codec 0.6.0",
  "impl-rlp",
  "impl-serde 0.4.0",
  "scale-info",
@@ -2512,16 +2554,30 @@ dependencies = [
 
 [[package]]
 name = "ethereum-types"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "05136f7057fe789f06e6d41d07b34e6f70d8c86e5693b60f97aaa6553553bdaf"
+dependencies = [
+ "ethbloom 0.11.1",
+ "fixed-hash 0.7.0",
+ "impl-rlp",
+ "impl-serde 0.3.2",
+ "primitive-types 0.10.1",
+ "uint",
+]
+
+[[package]]
+name = "ethereum-types"
 version = "0.14.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "02d215cbf040552efcbe99a38372fe80ab9d00268e20012b79fcd0f073edd8ee"
 dependencies = [
- "ethbloom",
- "fixed-hash",
- "impl-codec",
+ "ethbloom 0.13.0",
+ "fixed-hash 0.8.0",
+ "impl-codec 0.6.0",
  "impl-rlp",
  "impl-serde 0.4.0",
- "primitive-types",
+ "primitive-types 0.12.1",
  "scale-info",
  "uint",
 ]
@@ -2624,7 +2680,7 @@ dependencies = [
  "cargo_metadata",
  "chrono",
  "elliptic-curve 0.13.5",
- "ethabi",
+ "ethabi 18.0.0",
  "generic-array 0.14.7",
  "hex",
  "k256 0.13.1",
@@ -2893,9 +2949,21 @@ dependencies = [
  "futures-timer",
  "log",
  "num-traits",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "parking_lot 0.12.1",
  "scale-info",
+]
+
+[[package]]
+name = "fixed-hash"
+version = "0.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cfcf0ed7fe52a17a03854ec54a9f76d6d84508d1c0e66bc1793301c73fc8493c"
+dependencies = [
+ "byteorder",
+ "rand 0.8.5",
+ "rustc-hex",
+ "static_assertions",
 ]
 
 [[package]]
@@ -2972,7 +3040,7 @@ name = "fork-tree"
 version = "3.0.0"
 source = "git+https://github.com/paritytech/substrate?branch=polkadot-v0.9.38#bcff60a227d455d95b4712b6cb356ce56b1ff672"
 dependencies = [
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
 ]
 
 [[package]]
@@ -3156,7 +3224,7 @@ dependencies = [
  "frame-system",
  "linregress",
  "log",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "paste",
  "scale-info",
  "serde",
@@ -3178,7 +3246,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "878babb0b136e731cc77ec2fd883ff02745ff21e6fb662729953d44923df009c"
 dependencies = [
  "cfg-if 1.0.0",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "scale-info",
  "serde",
 ]
@@ -3195,7 +3263,7 @@ dependencies = [
  "k256 0.11.6",
  "log",
  "once_cell",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "paste",
  "scale-info",
  "serde",
@@ -3259,7 +3327,7 @@ source = "git+https://github.com/paritytech/substrate?branch=polkadot-v0.9.38#bc
 dependencies = [
  "frame-support",
  "log",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "scale-info",
  "serde",
  "sp-core 7.0.0",
@@ -3279,6 +3347,12 @@ dependencies = [
  "libc",
  "winapi",
 ]
+
+[[package]]
+name = "funty"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fed34cd105917e91daa4da6b3728c47b068749d6a62c59811f06ed2ac71d9da7"
 
 [[package]]
 name = "funty"
@@ -3602,7 +3676,7 @@ dependencies = [
  "hash-db",
  "light-client-common",
  "log",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "sp-core 7.0.0",
  "sp-finality-grandpa",
  "sp-io 7.0.0",
@@ -3631,7 +3705,7 @@ dependencies = [
  "jsonrpsee-ws-client",
  "light-client-common",
  "log",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "polkadot-core-primitives",
  "sc-finality-grandpa-rpc",
  "serde",
@@ -3660,7 +3734,7 @@ dependencies = [
  "jsonrpsee",
  "jsonrpsee-ws-client",
  "light-client-common",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "rand 0.8.5",
  "sc-finality-grandpa-rpc",
  "serde",
@@ -4129,7 +4203,7 @@ dependencies = [
  "once_cell",
  "pallet-ibc",
  "pallet-ibc-ping",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "prometheus",
  "prost",
  "rand 0.8.5",
@@ -4173,7 +4247,7 @@ dependencies = [
  "k256 0.11.6",
  "log",
  "pallet-ibc",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "prost",
  "ripemd",
  "rs_merkle",
@@ -4201,6 +4275,7 @@ dependencies = [
  "async-stream",
  "async-trait",
  "cast",
+ "ethabi 15.0.0",
  "ethers",
  "futures",
  "git2",
@@ -4213,6 +4288,7 @@ dependencies = [
  "ibc-rpc",
  "ics07-tendermint",
  "pallet-ibc",
+ "parity-scale-codec 2.3.1",
  "prost",
  "serde",
  "serde_json",
@@ -4277,7 +4353,7 @@ dependencies = [
  "pallet-mmr",
  "pallet-transaction-payment-rpc",
  "pallet-transaction-payment-rpc-runtime-api",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "polkadot-core-primitives",
  "prost",
  "rs_merkle",
@@ -4315,7 +4391,7 @@ dependencies = [
  "ibc-rpc",
  "log",
  "pallet-ibc",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "rand 0.8.5",
  "subxt",
  "thiserror",
@@ -4359,8 +4435,8 @@ dependencies = [
  "log",
  "modelator",
  "num-traits",
- "parity-scale-codec",
- "primitive-types",
+ "parity-scale-codec 3.5.0",
+ "primitive-types 0.12.1",
  "prost",
  "safe-regex",
  "scale-info",
@@ -4368,7 +4444,7 @@ dependencies = [
  "serde_derive",
  "serde_json",
  "sha2 0.10.6",
- "sha3",
+ "sha3 0.10.8",
  "sp-core 7.0.0",
  "sp-std 5.0.0",
  "subtle-encoding",
@@ -4402,12 +4478,12 @@ dependencies = [
  "frame-support",
  "hex",
  "ibc",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "ripemd",
  "scale-info",
  "serde",
  "sha2 0.10.6",
- "sha3",
+ "sha3 0.10.8",
  "sp-core 7.0.0",
  "sp-io 7.0.0",
  "sp-runtime 7.0.0",
@@ -4442,7 +4518,7 @@ dependencies = [
  "ibc-runtime-api",
  "jsonrpsee",
  "pallet-ibc",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "sc-chain-spec",
  "sc-client-api",
  "serde",
@@ -4461,7 +4537,7 @@ version = "0.1.0"
 dependencies = [
  "ibc-primitives",
  "pallet-ibc",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "sp-api",
  "sp-std 5.0.0",
 ]
@@ -4517,7 +4593,7 @@ dependencies = [
  "jsonrpsee-ws-client",
  "light-client-common",
  "log",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "prost",
  "prost-build",
  "prost-types",
@@ -4552,7 +4628,7 @@ dependencies = [
  "ibc-derive",
  "ibc-proto",
  "light-client-common",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "prost",
  "prost-build",
  "prost-types",
@@ -4582,7 +4658,7 @@ dependencies = [
  "prost",
  "ripemd",
  "sha2 0.10.6",
- "sha3",
+ "sha3 0.10.8",
 ]
 
 [[package]]
@@ -4643,11 +4719,20 @@ dependencies = [
 
 [[package]]
 name = "impl-codec"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "161ebdfec3c8e3b52bf61c4f3550a1eea4f9579d10dc1b936f3171ebdcd6c443"
+dependencies = [
+ "parity-scale-codec 2.3.1",
+]
+
+[[package]]
+name = "impl-codec"
 version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ba6a270039626615617f3f36d15fc827041df3b78c439da2cadfa47455a77f2f"
 dependencies = [
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
 ]
 
 [[package]]
@@ -5026,7 +5111,7 @@ dependencies = [
  "ecdsa 0.14.8",
  "elliptic-curve 0.12.3",
  "sha2 0.10.6",
- "sha3",
+ "sha3 0.10.8",
 ]
 
 [[package]]
@@ -5682,7 +5767,7 @@ dependencies = [
  "hash-db",
  "ibc",
  "ibc-proto",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "serde",
  "sp-beefy",
  "sp-core 7.0.0",
@@ -5972,7 +6057,7 @@ source = "git+https://github.com/paritytech/substrate?branch=polkadot-v0.9.38#bc
 dependencies = [
  "futures",
  "log",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "sc-client-api",
  "sc-offchain",
  "sp-api",
@@ -5991,7 +6076,7 @@ source = "git+https://github.com/paritytech/substrate?branch=polkadot-v0.9.38#bc
 dependencies = [
  "anyhow",
  "jsonrpsee",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "serde",
  "sp-api",
  "sp-blockchain",
@@ -6518,7 +6603,7 @@ dependencies = [
  "arrayvec 0.7.2",
  "auto_impl",
  "bytes",
- "ethereum-types",
+ "ethereum-types 0.14.1",
  "open-fastrlp-derive",
 ]
 
@@ -6569,7 +6654,7 @@ dependencies = [
  "frame-support",
  "frame-system",
  "orml-traits",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "scale-info",
  "serde",
  "sp-runtime 7.0.0",
@@ -6585,7 +6670,7 @@ dependencies = [
  "impl-trait-for-tuples",
  "num-traits",
  "orml-utilities",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "scale-info",
  "serde",
  "sp-core 7.0.0",
@@ -6601,7 +6686,7 @@ version = "0.4.1-dev"
 source = "git+https://github.com/open-web3-stack/open-runtime-module-library?branch=polkadot-v0.9.38#241d5cdc98cca53b8cf990853943c9ae1193a70e"
 dependencies = [
  "frame-support",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "scale-info",
  "serde",
  "sp-io 7.0.0",
@@ -6661,7 +6746,7 @@ dependencies = [
  "frame-benchmarking",
  "frame-support",
  "frame-system",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "scale-info",
  "sp-core 7.0.0",
  "sp-runtime 7.0.0",
@@ -6676,7 +6761,7 @@ dependencies = [
  "frame-support",
  "frame-system",
  "log",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "scale-info",
  "sp-runtime 7.0.0",
  "sp-std 5.0.0",
@@ -6690,7 +6775,7 @@ dependencies = [
  "frame-support",
  "frame-system",
  "pallet-session",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "scale-info",
  "serde",
  "sp-beefy",
@@ -6711,7 +6796,7 @@ dependencies = [
  "pallet-beefy",
  "pallet-mmr",
  "pallet-session",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "scale-info",
  "serde",
  "sp-beefy",
@@ -6753,7 +6838,7 @@ dependencies = [
  "pallet-ibc-ping",
  "pallet-timestamp",
  "parachain-info",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "prost",
  "scale-info",
  "serde",
@@ -6782,7 +6867,7 @@ dependencies = [
  "ibc",
  "ibc-primitives",
  "log",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "scale-info",
  "serde",
  "sp-core 7.0.0",
@@ -6798,7 +6883,7 @@ dependencies = [
  "frame-benchmarking",
  "frame-support",
  "frame-system",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "scale-info",
  "sp-core 7.0.0",
  "sp-io 7.0.0",
@@ -6817,7 +6902,7 @@ dependencies = [
  "impl-trait-for-tuples",
  "log",
  "pallet-timestamp",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "scale-info",
  "sp-core 7.0.0",
  "sp-io 7.0.0",
@@ -6837,7 +6922,7 @@ dependencies = [
  "frame-support",
  "frame-system",
  "log",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "scale-info",
  "sp-inherents",
  "sp-io 7.0.0",
@@ -6853,7 +6938,7 @@ source = "git+https://github.com/paritytech/substrate?branch=polkadot-v0.9.38#bc
 dependencies = [
  "frame-support",
  "frame-system",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "scale-info",
  "serde",
  "sp-core 7.0.0",
@@ -6869,7 +6954,7 @@ source = "git+https://github.com/paritytech/substrate?branch=polkadot-v0.9.38#bc
 dependencies = [
  "jsonrpsee",
  "pallet-transaction-payment-rpc-runtime-api",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "sp-api",
  "sp-blockchain",
  "sp-core 7.0.0",
@@ -6884,7 +6969,7 @@ version = "4.0.0-dev"
 source = "git+https://github.com/paritytech/substrate?branch=polkadot-v0.9.38#bcff60a227d455d95b4712b6cb356ce56b1ff672"
 dependencies = [
  "pallet-transaction-payment",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "sp-api",
  "sp-runtime 7.0.0",
  "sp-weights 4.0.0",
@@ -6898,8 +6983,22 @@ dependencies = [
  "cumulus-primitives-core",
  "frame-support",
  "frame-system",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "scale-info",
+]
+
+[[package]]
+name = "parity-scale-codec"
+version = "2.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "373b1a4c1338d9cd3d1fa53b3a11bdab5ab6bd80a20f7f7becd76953ae2be909"
+dependencies = [
+ "arrayvec 0.7.2",
+ "bitvec 0.20.4",
+ "byte-slice-cast",
+ "impl-trait-for-tuples",
+ "parity-scale-codec-derive 2.3.1",
+ "serde",
 ]
 
 [[package]]
@@ -6913,8 +7012,20 @@ dependencies = [
  "byte-slice-cast",
  "bytes",
  "impl-trait-for-tuples",
- "parity-scale-codec-derive",
+ "parity-scale-codec-derive 3.1.4",
  "serde",
+]
+
+[[package]]
+name = "parity-scale-codec-derive"
+version = "2.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1557010476e0595c9b568d16dcfb81b93cdeb157612726f5170d31aa707bed27"
+dependencies = [
+ "proc-macro-crate",
+ "proc-macro2",
+ "quote",
+ "syn 1.0.109",
 ]
 
 [[package]]
@@ -7269,7 +7380,7 @@ name = "polkadot-core-primitives"
 version = "0.9.38"
 source = "git+https://github.com/paritytech/polkadot?branch=release-v0.9.38#097ffd245c42aeff28cf80f8a3568e1bee2e7da7"
 dependencies = [
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "scale-info",
  "sp-core 7.0.0",
  "sp-runtime 7.0.0",
@@ -7283,7 +7394,7 @@ source = "git+https://github.com/paritytech/polkadot?branch=release-v0.9.38#097f
 dependencies = [
  "derive_more",
  "frame-support",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "polkadot-core-primitives",
  "scale-info",
  "serde",
@@ -7299,7 +7410,7 @@ source = "git+https://github.com/paritytech/polkadot?branch=release-v0.9.38#097f
 dependencies = [
  "bitvec 1.0.1",
  "hex-literal 0.3.4",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "polkadot-core-primitives",
  "polkadot-parachain",
  "scale-info",
@@ -7433,12 +7544,25 @@ dependencies = [
 
 [[package]]
 name = "primitive-types"
+version = "0.10.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "05e4722c697a58a99d5d06a08c30821d7c082a4632198de1eaa5a6c22ef42373"
+dependencies = [
+ "fixed-hash 0.7.0",
+ "impl-codec 0.5.1",
+ "impl-rlp",
+ "impl-serde 0.3.2",
+ "uint",
+]
+
+[[package]]
+name = "primitive-types"
 version = "0.12.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f3486ccba82358b11a77516035647c34ba167dfa53312630de83b12bd4f3d66"
 dependencies = [
- "fixed-hash",
- "impl-codec",
+ "fixed-hash 0.8.0",
+ "impl-codec 0.6.0",
  "impl-rlp",
  "impl-serde 0.4.0",
  "scale-info",
@@ -7712,6 +7836,12 @@ name = "radium"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "def50a86306165861203e7f84ecffbbdfdea79f0e51039b33de1e952358c47ac"
+
+[[package]]
+name = "radium"
+version = "0.6.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "643f8f41a8ebc4c5dc4515c82bb8abd397b527fc20fd681b7c011c2aee5d44fb"
 
 [[package]]
 name = "radium"
@@ -8027,7 +8157,7 @@ dependencies = [
  "enumn",
  "revm-primitives",
  "serde",
- "sha3",
+ "sha3 0.10.8",
 ]
 
 [[package]]
@@ -8042,7 +8172,7 @@ dependencies = [
  "revm-primitives",
  "ripemd",
  "sha2 0.10.6",
- "sha3",
+ "sha3 0.10.8",
  "substrate-bn",
 ]
 
@@ -8057,15 +8187,15 @@ dependencies = [
  "bytes",
  "derive_more",
  "enumn",
- "fixed-hash",
+ "fixed-hash 0.8.0",
  "hashbrown 0.13.2",
  "hex",
  "hex-literal 0.4.1",
- "primitive-types",
+ "primitive-types 0.12.1",
  "rlp",
  "ruint",
  "serde",
- "sha3",
+ "sha3 0.10.8",
 ]
 
 [[package]]
@@ -8191,7 +8321,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9d470e29e933dac4101180fd6574971892315c414cf2961a192729089687cc9b"
 dependencies = [
  "derive_more",
- "primitive-types",
+ "primitive-types 0.12.1",
  "rlp",
  "ruint-macro",
  "rustc_version",
@@ -8558,7 +8688,7 @@ name = "sc-block-builder"
 version = "0.10.0-dev"
 source = "git+https://github.com/paritytech/substrate?branch=polkadot-v0.9.38#bcff60a227d455d95b4712b6cb356ce56b1ff672"
 dependencies = [
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "sc-client-api",
  "sp-api",
  "sp-block-builder",
@@ -8603,7 +8733,7 @@ dependencies = [
  "fnv",
  "futures",
  "log",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "parking_lot 0.12.1",
  "sc-executor",
  "sc-transaction-pool-api",
@@ -8652,7 +8782,7 @@ version = "0.10.0-dev"
 source = "git+https://github.com/paritytech//substrate.git?branch=polkadot-v0.9.38#bcff60a227d455d95b4712b6cb356ce56b1ff672"
 dependencies = [
  "lru",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "parking_lot 0.12.1",
  "sc-executor-common",
  "sc-executor-wasmi",
@@ -8727,7 +8857,7 @@ dependencies = [
  "futures",
  "futures-timer",
  "log",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "parking_lot 0.12.1",
  "rand 0.8.5",
  "sc-block-builder",
@@ -8762,7 +8892,7 @@ dependencies = [
  "futures",
  "jsonrpsee",
  "log",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "sc-client-api",
  "sc-finality-grandpa",
  "sc-rpc",
@@ -8806,7 +8936,7 @@ dependencies = [
  "libp2p",
  "log",
  "lru",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "parking_lot 0.12.1",
  "pin-project",
  "rand 0.8.5",
@@ -8842,7 +8972,7 @@ dependencies = [
  "futures-timer",
  "libp2p",
  "linked_hash_set",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "prost-build",
  "sc-consensus",
  "sc-peerset",
@@ -8889,7 +9019,7 @@ dependencies = [
  "libp2p",
  "num_cpus",
  "once_cell",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "parking_lot 0.12.1",
  "rand 0.8.5",
  "sc-client-api",
@@ -8925,7 +9055,7 @@ dependencies = [
  "futures",
  "jsonrpsee",
  "log",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "parking_lot 0.12.1",
  "sc-block-builder",
  "sc-chain-spec",
@@ -8953,7 +9083,7 @@ version = "0.10.0-dev"
 source = "git+https://github.com/paritytech/substrate?branch=polkadot-v0.9.38#bcff60a227d455d95b4712b6cb356ce56b1ff672"
 dependencies = [
  "jsonrpsee",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "sc-chain-spec",
  "sc-transaction-pool-api",
  "scale-info",
@@ -9076,7 +9206,7 @@ version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8dd7aca73785181cc41f0bbe017263e682b585ca660540ba569133901d013ecf"
 dependencies = [
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "scale-info",
  "serde",
 ]
@@ -9087,7 +9217,7 @@ version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d823d4be477fc33321f93d08fb6c2698273d044f01362dc27573a750deb7c233"
 dependencies = [
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "scale-bits",
  "scale-info",
  "thiserror",
@@ -9102,7 +9232,7 @@ dependencies = [
  "bitvec 1.0.1",
  "cfg-if 1.0.0",
  "derive_more",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "scale-info-derive",
  "serde",
 ]
@@ -9127,7 +9257,7 @@ checksum = "16a5e7810815bd295da73e4216d1dfbced3c7c7c7054d70fa5f6e4c58123fff4"
 dependencies = [
  "either",
  "frame-metadata",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "scale-bits",
  "scale-decode",
  "scale-info",
@@ -9524,6 +9654,18 @@ dependencies = [
 
 [[package]]
 name = "sha3"
+version = "0.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f81199417d4e5de3f04b1e871023acea7389672c4135918f05aa9cbf2f2fa809"
+dependencies = [
+ "block-buffer 0.9.0",
+ "digest 0.9.0",
+ "keccak",
+ "opaque-debug 0.3.0",
+]
+
+[[package]]
+name = "sha3"
 version = "0.10.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "75872d278a8f37ef87fa0ddbda7802605cb18344497949862c0d4dcb291eba60"
@@ -9733,7 +9875,7 @@ source = "git+https://github.com/paritytech//substrate.git?branch=polkadot-v0.9.
 dependencies = [
  "hash-db",
  "log",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "sp-api-proc-macro",
  "sp-core 7.0.0",
  "sp-runtime 7.0.0",
@@ -9761,7 +9903,7 @@ name = "sp-application-crypto"
 version = "7.0.0"
 source = "git+https://github.com/paritytech//substrate.git?branch=polkadot-v0.9.38#bcff60a227d455d95b4712b6cb356ce56b1ff672"
 dependencies = [
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "scale-info",
  "serde",
  "sp-core 7.0.0",
@@ -9775,7 +9917,7 @@ version = "12.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a72575f160b1b134ee277a2ab46af4361c072a3fe661c48e474255406cb01c97"
 dependencies = [
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "scale-info",
  "serde",
  "sp-core 11.0.0",
@@ -9790,7 +9932,7 @@ source = "git+https://github.com/paritytech//substrate.git?branch=polkadot-v0.9.
 dependencies = [
  "integer-sqrt",
  "num-traits",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "scale-info",
  "serde",
  "sp-std 5.0.0",
@@ -9805,7 +9947,7 @@ checksum = "2038010f7514d50775dcbd3edb569e17fa9bda63128580a9e172abb1795f2c1d"
 dependencies = [
  "integer-sqrt",
  "num-traits",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "scale-info",
  "serde",
  "sp-std 6.0.0",
@@ -9817,7 +9959,7 @@ name = "sp-authority-discovery"
 version = "4.0.0-dev"
 source = "git+https://github.com/paritytech/substrate?branch=polkadot-v0.9.38#bcff60a227d455d95b4712b6cb356ce56b1ff672"
 dependencies = [
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "scale-info",
  "sp-api",
  "sp-application-crypto 7.0.0",
@@ -9830,7 +9972,7 @@ name = "sp-beefy"
 version = "4.0.0-dev"
 source = "git+https://github.com/paritytech/substrate?branch=polkadot-v0.9.38#bcff60a227d455d95b4712b6cb356ce56b1ff672"
 dependencies = [
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "scale-info",
  "serde",
  "sp-api",
@@ -9847,7 +9989,7 @@ name = "sp-block-builder"
 version = "4.0.0-dev"
 source = "git+https://github.com/paritytech/substrate?branch=polkadot-v0.9.38#bcff60a227d455d95b4712b6cb356ce56b1ff672"
 dependencies = [
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "sp-api",
  "sp-inherents",
  "sp-runtime 7.0.0",
@@ -9862,7 +10004,7 @@ dependencies = [
  "futures",
  "log",
  "lru",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "parking_lot 0.12.1",
  "sp-api",
  "sp-consensus",
@@ -9880,7 +10022,7 @@ dependencies = [
  "async-trait",
  "futures",
  "log",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "sp-core 7.0.0",
  "sp-inherents",
  "sp-runtime 7.0.0",
@@ -9895,7 +10037,7 @@ name = "sp-consensus-slots"
 version = "0.10.0-dev"
 source = "git+https://github.com/paritytech/substrate?branch=polkadot-v0.9.38#bcff60a227d455d95b4712b6cb356ce56b1ff672"
 dependencies = [
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "scale-info",
  "serde",
  "sp-std 5.0.0",
@@ -9921,9 +10063,9 @@ dependencies = [
  "libsecp256k1",
  "log",
  "merlin",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "parking_lot 0.12.1",
- "primitive-types",
+ "primitive-types 0.12.1",
  "rand 0.8.5",
  "regex",
  "scale-info",
@@ -9964,9 +10106,9 @@ dependencies = [
  "libsecp256k1",
  "log",
  "merlin",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "parking_lot 0.12.1",
- "primitive-types",
+ "primitive-types 0.12.1",
  "rand 0.8.5",
  "regex",
  "scale-info",
@@ -9996,7 +10138,7 @@ dependencies = [
  "byteorder",
  "digest 0.10.7",
  "sha2 0.10.6",
- "sha3",
+ "sha3 0.10.8",
  "sp-std 5.0.0",
  "twox-hash",
 ]
@@ -10011,7 +10153,7 @@ dependencies = [
  "byteorder",
  "digest 0.10.7",
  "sha2 0.10.6",
- "sha3",
+ "sha3 0.10.8",
  "sp-std 6.0.0",
  "twox-hash",
 ]
@@ -10085,7 +10227,7 @@ version = "0.13.0"
 source = "git+https://github.com/paritytech//substrate.git?branch=polkadot-v0.9.38#bcff60a227d455d95b4712b6cb356ce56b1ff672"
 dependencies = [
  "environmental",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "sp-std 5.0.0",
  "sp-storage 7.0.0",
 ]
@@ -10097,7 +10239,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dc754e1cec66b93df0b48a8986d019c1a2a90431c42cf2614cc35a291597c329"
 dependencies = [
  "environmental",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "sp-std 6.0.0",
  "sp-storage 9.0.0",
 ]
@@ -10109,7 +10251,7 @@ source = "git+https://github.com/paritytech/substrate?branch=polkadot-v0.9.38#bc
 dependencies = [
  "finality-grandpa",
  "log",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "scale-info",
  "serde",
  "sp-api",
@@ -10127,7 +10269,7 @@ source = "git+https://github.com/paritytech/substrate?branch=polkadot-v0.9.38#bc
 dependencies = [
  "async-trait",
  "impl-trait-for-tuples",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "sp-core 7.0.0",
  "sp-runtime 7.0.0",
  "sp-std 5.0.0",
@@ -10145,7 +10287,7 @@ dependencies = [
  "futures",
  "libsecp256k1",
  "log",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "secp256k1",
  "sp-core 7.0.0",
  "sp-externalities 0.13.0",
@@ -10171,7 +10313,7 @@ dependencies = [
  "futures",
  "libsecp256k1",
  "log",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "secp256k1",
  "sp-core 11.0.0",
  "sp-externalities 0.15.0",
@@ -10204,7 +10346,7 @@ dependencies = [
  "async-trait",
  "futures",
  "merlin",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "parking_lot 0.12.1",
  "schnorrkel",
  "serde",
@@ -10222,7 +10364,7 @@ dependencies = [
  "async-trait",
  "futures",
  "merlin",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "parking_lot 0.12.1",
  "schnorrkel",
  "sp-core 11.0.0",
@@ -10255,7 +10397,7 @@ source = "git+https://github.com/paritytech/substrate?branch=polkadot-v0.9.38#bc
 dependencies = [
  "ckb-merkle-mountain-range 0.5.2",
  "log",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "scale-info",
  "serde",
  "sp-api",
@@ -10316,7 +10458,7 @@ dependencies = [
  "hash256-std-hasher",
  "impl-trait-for-tuples",
  "log",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "paste",
  "rand 0.8.5",
  "scale-info",
@@ -10339,7 +10481,7 @@ dependencies = [
  "hash256-std-hasher",
  "impl-trait-for-tuples",
  "log",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "paste",
  "rand 0.8.5",
  "scale-info",
@@ -10359,8 +10501,8 @@ source = "git+https://github.com/paritytech//substrate.git?branch=polkadot-v0.9.
 dependencies = [
  "bytes",
  "impl-trait-for-tuples",
- "parity-scale-codec",
- "primitive-types",
+ "parity-scale-codec 3.5.0",
+ "primitive-types 0.12.1",
  "sp-externalities 0.13.0",
  "sp-runtime-interface-proc-macro 6.0.0",
  "sp-std 5.0.0",
@@ -10378,8 +10520,8 @@ checksum = "f3858935567385728ea45f6d159f9970b0b278eb22a8e77625bbf4a63e43a85a"
 dependencies = [
  "bytes",
  "impl-trait-for-tuples",
- "parity-scale-codec",
- "primitive-types",
+ "parity-scale-codec 3.5.0",
+ "primitive-types 0.12.1",
  "sp-externalities 0.15.0",
  "sp-runtime-interface-proc-macro 7.0.0",
  "sp-std 6.0.0",
@@ -10419,7 +10561,7 @@ name = "sp-session"
 version = "4.0.0-dev"
 source = "git+https://github.com/paritytech/substrate?branch=polkadot-v0.9.38#bcff60a227d455d95b4712b6cb356ce56b1ff672"
 dependencies = [
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "scale-info",
  "sp-api",
  "sp-core 7.0.0",
@@ -10433,7 +10575,7 @@ name = "sp-staking"
 version = "4.0.0-dev"
 source = "git+https://github.com/paritytech/substrate?branch=polkadot-v0.9.38#bcff60a227d455d95b4712b6cb356ce56b1ff672"
 dependencies = [
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "scale-info",
  "sp-core 7.0.0",
  "sp-runtime 7.0.0",
@@ -10447,7 +10589,7 @@ source = "git+https://github.com/paritytech//substrate.git?branch=polkadot-v0.9.
 dependencies = [
  "hash-db",
  "log",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "parking_lot 0.12.1",
  "rand 0.8.5",
  "smallvec",
@@ -10468,7 +10610,7 @@ checksum = "f1fd4c600df0b5abf26c19b6c61d928b64e0c2b8a709a3dbef872be0507cd1ca"
 dependencies = [
  "hash-db",
  "log",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "parking_lot 0.12.1",
  "rand 0.8.5",
  "smallvec",
@@ -10505,7 +10647,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5dab53af846068e3e0716d3ccc70ea0db44035c79b2ed5821aaa6635039efa37"
 dependencies = [
  "impl-serde 0.3.2",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "ref-cast",
  "serde",
  "sp-debug-derive 4.0.0",
@@ -10518,7 +10660,7 @@ version = "7.0.0"
 source = "git+https://github.com/paritytech//substrate.git?branch=polkadot-v0.9.38#bcff60a227d455d95b4712b6cb356ce56b1ff672"
 dependencies = [
  "impl-serde 0.4.0",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "ref-cast",
  "serde",
  "sp-debug-derive 5.0.0",
@@ -10532,7 +10674,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9acb4059eb0ae4fa8cf9ca9119b0178ad312a592d4c6054bd17b411034f233e9"
 dependencies = [
  "impl-serde 0.4.0",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "ref-cast",
  "serde",
  "sp-debug-derive 6.0.0",
@@ -10547,7 +10689,7 @@ dependencies = [
  "async-trait",
  "futures-timer",
  "log",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "sp-inherents",
  "sp-runtime 7.0.0",
  "sp-std 5.0.0",
@@ -10559,7 +10701,7 @@ name = "sp-tracing"
 version = "6.0.0"
 source = "git+https://github.com/paritytech//substrate.git?branch=polkadot-v0.9.38#bcff60a227d455d95b4712b6cb356ce56b1ff672"
 dependencies = [
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "sp-std 5.0.0",
  "tracing",
  "tracing-core",
@@ -10572,7 +10714,7 @@ version = "7.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b22d28a0bc2365dfb86644d14f2682a79da35891d4656d4896fb09fb05ff1e6c"
 dependencies = [
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "sp-std 6.0.0",
  "tracing",
  "tracing-core",
@@ -10590,7 +10732,7 @@ dependencies = [
  "lazy_static",
  "memory-db",
  "nohash-hasher",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "parking_lot 0.12.1",
  "scale-info",
  "schnellru",
@@ -10615,7 +10757,7 @@ dependencies = [
  "lru",
  "memory-db",
  "nohash-hasher",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "parking_lot 0.12.1",
  "scale-info",
  "sp-core 11.0.0",
@@ -10632,7 +10774,7 @@ version = "5.0.0"
 source = "git+https://github.com/paritytech//substrate.git?branch=polkadot-v0.9.38#bcff60a227d455d95b4712b6cb356ce56b1ff672"
 dependencies = [
  "impl-serde 0.4.0",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "parity-wasm",
  "scale-info",
  "serde",
@@ -10648,7 +10790,7 @@ name = "sp-version-proc-macro"
 version = "4.0.0-dev"
 source = "git+https://github.com/paritytech//substrate.git?branch=polkadot-v0.9.38#bcff60a227d455d95b4712b6cb356ce56b1ff672"
 dependencies = [
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "proc-macro2",
  "quote",
  "syn 1.0.109",
@@ -10661,7 +10803,7 @@ source = "git+https://github.com/paritytech//substrate.git?branch=polkadot-v0.9.
 dependencies = [
  "impl-trait-for-tuples",
  "log",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "sp-std 5.0.0",
  "wasmi",
  "wasmtime",
@@ -10675,7 +10817,7 @@ checksum = "3ebc377987d42f8fc20e3f4ec4fd1147dd098fe90bcb4269e1eddb04e920f889"
 dependencies = [
  "impl-trait-for-tuples",
  "log",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "sp-std 6.0.0",
  "wasmi",
  "wasmtime",
@@ -10686,7 +10828,7 @@ name = "sp-weights"
 version = "4.0.0"
 source = "git+https://github.com/paritytech//substrate.git?branch=polkadot-v0.9.38#bcff60a227d455d95b4712b6cb356ce56b1ff672"
 dependencies = [
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "scale-info",
  "serde",
  "smallvec",
@@ -10702,7 +10844,7 @@ version = "8.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "90eca2a19f48978e9cd605e23905d0602419f7880a9360ac717b03412e9c7916"
 dependencies = [
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "scale-info",
  "serde",
  "smallvec",
@@ -10883,7 +11025,7 @@ source = "git+https://github.com/chevdor/subwasm?rev=f3cfa4b75eca99172425c6a249c
 dependencies = [
  "blake2",
  "hex",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "sp-core 7.0.0",
  "sp-io 7.0.0",
  "sp-runtime 7.0.0",
@@ -10934,9 +11076,9 @@ dependencies = [
  "hex",
  "impl-serde 0.4.0",
  "jsonrpsee",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "parking_lot 0.12.1",
- "primitive-types",
+ "primitive-types 0.12.1",
  "scale-bits",
  "scale-decode",
  "scale-info",
@@ -10962,7 +11104,7 @@ dependencies = [
  "heck",
  "hex",
  "jsonrpsee",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "proc-macro-error",
  "proc-macro2",
  "quote",
@@ -10976,7 +11118,7 @@ dependencies = [
 name = "subxt-generated"
 version = "0.1.0"
 dependencies = [
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "subxt",
 ]
 
@@ -10997,7 +11139,7 @@ version = "0.26.0"
 source = "git+https://github.com/paritytech/subxt?rev=d92352ad739836a4100e1ef1db607acc82ed8c5a#d92352ad739836a4100e1ef1db607acc82ed8c5a"
 dependencies = [
  "frame-metadata",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "scale-info",
  "sp-core-hashing 6.0.0",
 ]
@@ -11805,7 +11947,7 @@ checksum = "2cddb76a030b141d9639470eca2a236f3057a651bba78227cfa77830037a8286"
 dependencies = [
  "byteorder",
  "hex",
- "primitive-types",
+ "primitive-types 0.12.1",
  "protobuf",
  "rusb",
  "thiserror",
@@ -12324,7 +12466,7 @@ dependencies = [
  "frame-metadata",
  "hex",
  "log",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "sc-executor",
  "sc-executor-common",
  "sp-core 7.0.0",
@@ -13159,6 +13301,12 @@ dependencies = [
 
 [[package]]
 name = "wyz"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "85e60b0d1b5f99db2556934e21937020776a5d31520bf169e851ac44e6420214"
+
+[[package]]
+name = "wyz"
 version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "05f360fc0b24296329c78fda852a1e9ae82de9cf7b27dae4b7f62f118f77b9ed"
@@ -13233,7 +13381,7 @@ dependencies = [
  "derivative",
  "impl-trait-for-tuples",
  "log",
- "parity-scale-codec",
+ "parity-scale-codec 3.5.0",
  "scale-info",
  "serde",
  "sp-core 7.0.0",
@@ -13362,11 +13510,6 @@ dependencies = [
  "libc",
  "pkg-config",
 ]
-
-[[patch.unused]]
-name = "try-runtime-cli"
-version = "0.10.0-dev"
-source = "git+https://github.com/paritytech//substrate.git?branch=polkadot-v0.9.38#bcff60a227d455d95b4712b6cb356ce56b1ff672"
 
 [[patch.unused]]
 name = "librocksdb-sys"
@@ -13507,3 +13650,8 @@ source = "git+https://github.com/paritytech/substrate?branch=polkadot-v0.9.38#bc
 name = "wasm-opt-sys"
 version = "0.112.0"
 source = "git+https://github.com/brson/wasm-opt-rs?branch=master#66b161e294bb332947f8319993ae1f8d3498e1e8"
+
+[[patch.unused]]
+name = "try-runtime-cli"
+version = "0.10.0-dev"
+source = "git+https://github.com/paritytech//substrate.git?branch=polkadot-v0.9.38#bcff60a227d455d95b4712b6cb356ce56b1ff672"

@@ -18,8 +18,37 @@ use ethers::{
 
 mod utils;
 
+use parity_scale_codec::{Encode, Decode};
+// Define your struct
+#[derive(Encode, Decode, Debug)]
+struct Data {
+    chain_id: String,
+    frozen_height: i64,
+    latest_height: i64,
+    allow_update_after_expiry: bool,
+    allow_update_after_misbehaviour: bool,
+}
+
 #[tokio::test]
 async fn test1() {
+	// Create an instance of your struct
+    let data = Data {
+        chain_id: "myChainId".into(),
+        frozen_height: 123,
+        latest_height: 456,
+        allow_update_after_expiry: true,
+        allow_update_after_misbehaviour: false,
+    };
+
+    // Encode your struct into ABI format
+    let encoded_data = ethabi::encode(&[
+        ethabi::Token::String(data.chain_id.clone()),
+        ethabi::Token::Int(data.frozen_height.into()),
+        ethabi::Token::Int(data.latest_height.into()),
+        ethabi::Token::Bool(data.allow_update_after_expiry),
+        ethabi::Token::Bool(data.allow_update_after_misbehaviour),
+    ]);
+
 	let path = utils::yui_ibc_solidity_path();
 	let project_output = utils::compile_yui(&path, None);
 	let project_output1 = utils::compile_yui(&path, Some("contracts/clients"));
@@ -44,7 +73,95 @@ async fn test1() {
 	let r = contract.clone();
 	let (abi, bytecode, _) = r.into_parts();
 
+	let gnark = project_output1.find_first("Verifier").unwrap();
+	dbg!(&gnark);
+	let r_gnark = gnark.clone();
+	let (abi_gnark, bytecode_gnark, _) = r_gnark.into_parts();
 
+
+	// let a: [U256; 2] = [U256::zero(), U256::zero()]; // replace with your input
+    // let b: [[U256; 2]; 2] = [[U256::zero(), U256::zero()]; 2]; // replace with your input
+    // let c: [U256; 2] = [U256::zero(), U256::zero()]; // replace with your input
+    // let input: [U256; 6] = [U256::zero(), U256::zero(), U256::zero(), U256::zero(), U256::zero(), U256::zero()]; // replace with your input
+	// let x = Token::Uint(.into());
+
+	// 2023/06/09 14:15:54 a[0]
+	// 2023/06/09 14:15:54 19775969722488860919448019442069674103691875348459911445580774761199919192548
+	// 2023/06/09 14:15:54 a[1]
+	// 2023/06/09 14:15:54 13963889741307519768086176210870775929813756311552047297548010659397332699881
+	// 2023/06/09 14:15:54 b[0][0]
+	// 2023/06/09 14:15:54 8158424872603398827856387041452282186417441121307900374643664016398355777689
+	// 2023/06/09 14:15:54 b[0][1]
+	// 2023/06/09 14:15:54 14271382774776609182781331129170567361829016501858118912585676129063470471695
+	// 2023/06/09 14:15:54 b[1][0]
+	// 2023/06/09 14:15:54 14390974665894839917593052555395663703444735048240081373524574413071035140333
+	// 2023/06/09 14:15:54 b[1][1]
+	// 2023/06/09 14:15:54 18166045322299851595612447046323056372230632643219958970957415576576201335910
+	// 2023/06/09 14:15:54 c[0]
+	// 2023/06/09 14:15:54 19453065496634452424104192110991787093840907703762526958010202698037764465245
+	// 2023/06/09 14:15:54 c[1]
+	// 2023/06/09 14:15:54 1068534449828019191594112755228626672083236972213645157803973454611724393540
+
+
+	let a0 = U256::from_dec_str("19775969722488860919448019442069674103691875348459911445580774761199919192548").unwrap();
+	let a1 = U256::from_dec_str("13963889741307519768086176210870775929813756311552047297548010659397332699881").unwrap();
+
+	let b00 = U256::from_dec_str("8158424872603398827856387041452282186417441121307900374643664016398355777689").unwrap();
+	let b01 = U256::from_dec_str("14271382774776609182781331129170567361829016501858118912585676129063470471695").unwrap();
+	let b10 = U256::from_dec_str("14390974665894839917593052555395663703444735048240081373524574413071035140333").unwrap();
+	let b11 = U256::from_dec_str("18166045322299851595612447046323056372230632643219958970957415576576201335910").unwrap();
+
+	let c0 = U256::from_dec_str("19453065496634452424104192110991787093840907703762526958010202698037764465245").unwrap();
+	let c1 = U256::from_dec_str("1068534449828019191594112755228626672083236972213645157803973454611724393540").unwrap();
+
+	//[17136577934914219913504041225821222454082076594281657927449517532836506636001 
+	// 13322221426052090166898675366839438021087185017185640871891512565247689026762 
+	// 9640892734368441233037445447631389227245892942700118573489290373351007247240 
+	// 11181190648517095998873636002066116243922897515972579420002377057293937175502 
+	// 2347522825055256630937845075102532349015474061928723227279581634310429978479 
+	// 8012705047206801719748989610201378468279629732516925523415161225150924641347]
+	let i0 = U256::from_dec_str("17136577934914219913504041225821222454082076594281657927449517532836506636001").unwrap();
+	let i1 = U256::from_dec_str("13322221426052090166898675366839438021087185017185640871891512565247689026762").unwrap();
+	let i2 = U256::from_dec_str("9640892734368441233037445447631389227245892942700118573489290373351007247240").unwrap();
+	let i3 = U256::from_dec_str("11181190648517095998873636002066116243922897515972579420002377057293937175502").unwrap();
+	let i4 = U256::from_dec_str("2347522825055256630937845075102532349015474061928723227279581634310429978479").unwrap();
+	let i5 = U256::from_dec_str("8012705047206801719748989610201378468279629732516925523415161225150924641347").unwrap();
+
+
+	// [14899552237010334322758057052182258824538341748682037553436860824125301920197 10329754289407730059139612550115333784593437141857435958972315550223594101261 10381421329597925586303914819318104900925890981901832838284069585569410388076 6860913933565417219789844351496418529423853659485848274998570724372699915971 105308149872541418120654986437116770025325818873326583103741078567386445815 18566207489241127997914882325744320030499397737741579390625921814408017465261]
+
+	let a: [U256; 2] = [a0, a1]; // replace with your input
+    let b: [[U256; 2]; 2] = [[b00, b01], [b10, b11]]; // replace with your input
+    let c: [U256; 2] = [c0, c1]; // replace with your input
+    // let input: [U256; 6] = [i0, i1, i4, i2, i3, i5]; // replace with your input
+    let input: [U256; 6] = [i0, i1, i2, i3, i4, i5]; // replace with your input
+
+	let factory = ContractFactory::new(abi_gnark.unwrap(), bytecode_gnark.unwrap(), client.clone());
+	let verifier_gnark = factory.deploy(
+		()
+	).unwrap().send().await.unwrap();
+
+	// let contract_call = verifier_gnark.connect(client.clone()).method::<_, H256>("verifyProofX", ()).unwrap();
+	// let verifyProofX_gas_cost = contract_call.estimate_gas().await.unwrap();
+	// dbg!(&verifyProofX_gas_cost);
+
+	let contract_call = verifier_gnark.connect(client.clone()).method::<_, H256>("verifyProofX", (a, b, c, input)).unwrap();
+	let verifyProofX_gas_cost = contract_call.estimate_gas().await.unwrap();
+	dbg!(&verifyProofX_gas_cost);
+
+	let contract_call = verifier_gnark.connect(client.clone()).method::<_, H256>("verifyProof", (a, b, c, input)).unwrap();
+	contract_call.call().await.unwrap();
+	dbg!(&verifyProofX_gas_cost);
+
+    // // call the function
+    // let contract_call = gnark.connect(client.clone()).method::<_, H256>("createClient3", ("clientId".to_owned(), Token::Bytes(root_bytes), Token::Bytes(next_validator_hash), Token::Int(1572707050.into()), Token::Int(1572707050.into()), client_state_input)).unwrap();
+	// let gas_estimate_no_protobuf = contract_call.estimate_gas().await.unwrap();
+	// dbg!(&gas_estimate_no_protobuf);
+
+
+	return;
+
+	/*
 	let factory = ContractFactory::new(abi.unwrap(), bytecode.unwrap(), client.clone());
 	let tendermint_light_client = factory.deploy(
 		(Token::Address(ownable_ibc_handler.address()), Token::Address(update_client_delegate.address()))
@@ -106,11 +223,46 @@ async fn test1() {
 	
 	// dbg!(&buffer_client);
 	// dbg!(&consensus_state);
-	let contract_call = tendermint_light_client.connect(client.clone()).method::<_, H256>("createClient", ("clientId".to_owned(), Token::Bytes(buffer_client), Token::Bytes(consensus_state))).unwrap();
+	let contract_call = tendermint_light_client.connect(client.clone()).method::<_, H256>("createClient", ("clientId".to_owned(), Token::Bytes(buffer_client.clone()), Token::Bytes(consensus_state.clone()))).unwrap();
 	let gas_estimate_protobuf = contract_call.estimate_gas().await.unwrap();
 	// assert!(gas_estimate_protobuf > 26909.into() && gas_estimate_protobuf < 40000.into());
+	dbg!(&buffer_client.len());
+	dbg!(&encoded_data.len());
 	dbg!(&gas_estimate_protobuf);
 	// assert_eq!(gas_estimate.as_u128(), 1);
-	
 
+	let contract_call = tendermint_light_client.connect(client.clone()).method::<_, H256>("createClientStorage", ("clientId".to_owned(), Token::Bytes(buffer_client.clone()), Token::Bytes(consensus_state))).unwrap();
+	let gas_estimate_proto_storage = contract_call.estimate_gas().await.unwrap();
+	dbg!(&gas_estimate_proto_storage);
+
+
+	/* ____________________________________________ */
+	let contract_call = tendermint_light_client.connect(client.clone()).method::<_, H256>("createClient4", ("clientId".to_owned(), Token::Bytes(encoded_data.clone()))).unwrap();
+	let gas_estimate_abi_encode_no_storage = contract_call.estimate_gas().await.unwrap();
+	dbg!(&gas_estimate_abi_encode_no_storage);
+	/* ____________________________________________ */
+
+	// let contract_call = tendermint_light_client.connect(client.clone()).method::<_, H256>("createClient5", ("clientId".to_owned(), Token::Bytes(encoded_data))).unwrap();
+    // let chunk_size = encoded_data.len() / 3;
+    // let first_chunk = encoded_data.chunks(chunk_size).next().unwrap_or(&[]);
+    // let encoded_data: Vec<_> = first_chunk.iter().cloned().collect();
+	dbg!(&encoded_data.len());
+	let contract_call = tendermint_light_client.connect(client.clone()).method::<_, H256>("createClient5", ("clientId".to_owned(), Token::Bytes(encoded_data))).unwrap();
+	let gas_estimate_abi_encode_storage = contract_call.estimate_gas().await.unwrap();
+	dbg!(&gas_estimate_abi_encode_storage);
+
+    let encoded_data = data.encode();
+	let scale_codec_len = encoded_data.len();
+	dbg!(&scale_codec_len);
+
+	let contract_call = tendermint_light_client.connect(client.clone()).method::<_, H256>("createClient5", ("clientId".to_owned(), Token::Bytes(encoded_data))).unwrap();
+	let gas_estimate_abi_scale_decoded_store = contract_call.estimate_gas().await.unwrap();
+	dbg!(&gas_estimate_abi_scale_decoded_store);
+
+    // // Decode data
+    // let decoded_data: Data = Decode::decode(&mut &encoded_data[..]).unwrap();
+
+    // println!("{:?}", decoded_data);
+
+	*/
 }
