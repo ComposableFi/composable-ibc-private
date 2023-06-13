@@ -215,9 +215,9 @@ async fn test1() {
 
 	
 	let contract_call = tendermint_light_client.connect(client.clone()).method::<_, H256>("createClient2", ("clientId".to_owned(), Token::Bytes(root_bytes.clone()), Token::Bytes(next_validator_hash.clone()), Token::Int(1572707050.into()), Token::Int(1572707050.into()))).unwrap();
-	let gas_estimate_no_protobuf = contract_call.estimate_gas().await.unwrap();
-	dbg!(&gas_estimate_no_protobuf);
-	assert!(gas_estimate_no_protobuf < 27000.into());
+	let gas_estimate_no_protobuf_sol_struct_no_storage = contract_call.estimate_gas().await.unwrap();
+	dbg!(&gas_estimate_no_protobuf_sol_struct_no_storage);
+	assert!(gas_estimate_no_protobuf_sol_struct_no_storage < 27000.into());
 
 	/* ____________________________________________ */
 	// let v = vec![Token::String("".to_owned()), Token::Int(1572707050.into())];
@@ -234,19 +234,19 @@ async fn test1() {
 		true															//allow_update_after_misbehaviour
     );
 	let contract_call = tendermint_light_client.connect(client.clone()).method::<_, H256>("createClient3", ("clientId".to_owned(), Token::Bytes(root_bytes), Token::Bytes(next_validator_hash), Token::Int(1572707050.into()), Token::Int(1572707050.into()), client_state_input)).unwrap();
-	let gas_estimate_no_protobuf = contract_call.estimate_gas().await.unwrap();
-	dbg!(&gas_estimate_no_protobuf);
+	let gas_estimate_no_protobuf_store_sol_struct = contract_call.estimate_gas().await.unwrap();
+	dbg!(&gas_estimate_no_protobuf_store_sol_struct);
 	// assert!(gas_estimate_no_protobuf < 27000.into());
 	/* ____________________________________________ */
 	
 	// dbg!(&buffer_client);
 	// dbg!(&consensus_state);
 	let contract_call = tendermint_light_client.connect(client.clone()).method::<_, H256>("createClient", ("clientId".to_owned(), Token::Bytes(buffer_client.clone()), Token::Bytes(consensus_state.clone()))).unwrap();
-	let gas_estimate_protobuf = contract_call.estimate_gas().await.unwrap();
+	let gas_estimate_protobuf_no_storage = contract_call.estimate_gas().await.unwrap();
 	// assert!(gas_estimate_protobuf > 26909.into() && gas_estimate_protobuf < 40000.into());
 	dbg!(&buffer_client.len());
 	dbg!(&encoded_data.len());
-	dbg!(&gas_estimate_protobuf);
+	dbg!(&gas_estimate_protobuf_no_storage);
 	// assert_eq!(gas_estimate.as_u128(), 1);
 
 	let contract_call = tendermint_light_client.connect(client.clone()).method::<_, H256>("createClientStorage", ("clientId".to_owned(), Token::Bytes(buffer_client.clone()), Token::Bytes(consensus_state))).unwrap();
