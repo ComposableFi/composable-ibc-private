@@ -54,7 +54,7 @@ async fn test1() {
 	dbg!(&replaced);
 
 
-	return;
+	// return;
 
 
     // Encode your struct into ABI format
@@ -162,14 +162,14 @@ async fn test1() {
 	// let verifyProofX_gas_cost = contract_call.estimate_gas().await.unwrap();
 	// dbg!(&verifyProofX_gas_cost);
 
-	let contract_call = verifier_gnark.connect(client.clone()).method::<_, H256>("verifyProofX", (a, b, c, input)).unwrap();
-	let verifyProofX_gas_cost = contract_call.estimate_gas().await.unwrap();
-	dbg!(&verifyProofX_gas_cost);
+	// let contract_call = verifier_gnark.connect(client.clone()).method::<_, H256>("verifyProofX", (a, b, c, input)).unwrap();
+	// let verifyProofX_gas_cost = contract_call.estimate_gas().await.unwrap();
+	// dbg!(&verifyProofX_gas_cost);
 
-	let contract_call = verifier_gnark.connect(client.clone()).method::<_, H256>("verifyProof", (a, b, c, input)).unwrap();
+	// let contract_call = verifier_gnark.connect(client.clone()).method::<_, H256>("verifyProof", (a, b, c, input)).unwrap();
 	// contract_call.call().await.unwrap();
 	// let x = contract_call.estimate_gas().await.unwrap();
-	dbg!(&verifyProofX_gas_cost);
+	// dbg!(&verifyProofX_gas_cost);
 
     // // call the function
     // let contract_call = gnark.connect(client.clone()).method::<_, H256>("createClient3", ("clientId".to_owned(), Token::Bytes(root_bytes), Token::Bytes(next_validator_hash), Token::Int(1572707050.into()), Token::Int(1572707050.into()), client_state_input)).unwrap();
@@ -177,9 +177,9 @@ async fn test1() {
 	// dbg!(&gas_estimate_no_protobuf);
 
 
-	return;
+	// return;
 
-	/*
+	
 	let factory = ContractFactory::new(abi.unwrap(), bytecode.unwrap(), client.clone());
 	let tendermint_light_client = factory.deploy(
 		(Token::Address(ownable_ibc_handler.address()), Token::Address(update_client_delegate.address()))
@@ -281,6 +281,4 @@ async fn test1() {
     // let decoded_data: Data = Decode::decode(&mut &encoded_data[..]).unwrap();
 
     // println!("{:?}", decoded_data);
-
-	*/
 }
