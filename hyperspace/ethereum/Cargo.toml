@@ -22,7 +22,7 @@ cast = { git = "https://github.com/foundry-rs/foundry", version = "0.2.0" }
 anyhow = "1.0.65"
 async-stream = "0.3.5"
 async-trait = "0.1.53"
-ethers = { version = "2.0.2", features = ["ws"] }
+ethers = { version = "2.0.7", features = ["ws"] }
 futures = "0.3.28"
 hex = "0.4.3"
 http = "0.2.9"

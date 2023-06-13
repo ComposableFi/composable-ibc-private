@@ -40,6 +40,23 @@ async fn test1() {
         allow_update_after_misbehaviour: false,
     };
 
+	let mut file = File::open("/Users/mykyta/development/composable/centauri-private/hyperspace/ethereum/tests/input").unwrap();
+
+    let mut data1 = Vec::new();
+    file.read_to_end(&mut data1).unwrap();
+
+	let output = String::from_utf8(data1).unwrap();
+
+	// dbg!(&output);
+
+	let replaced = output.replace(" ", ",");
+
+	dbg!(&replaced);
+
+
+	return;
+
+
     // Encode your struct into ABI format
     let encoded_data = ethabi::encode(&[
         ethabi::Token::String(data.chain_id.clone()),
@@ -150,7 +167,8 @@ async fn test1() {
 	dbg!(&verifyProofX_gas_cost);
 
 	let contract_call = verifier_gnark.connect(client.clone()).method::<_, H256>("verifyProof", (a, b, c, input)).unwrap();
-	contract_call.call().await.unwrap();
+	// contract_call.call().await.unwrap();
+	// let x = contract_call.estimate_gas().await.unwrap();
 	dbg!(&verifyProofX_gas_cost);
 
     // // call the function
