@@ -13512,11 +13512,6 @@ dependencies = [
 ]
 
 [[patch.unused]]
-name = "try-runtime-cli"
-version = "0.10.0-dev"
-source = "git+https://github.com/paritytech//substrate.git?branch=polkadot-v0.9.38#bcff60a227d455d95b4712b6cb356ce56b1ff672"
-
-[[patch.unused]]
 name = "librocksdb-sys"
 version = "0.11.0+8.1.1"
 source = "git+https://github.com/rust-rocksdb/rust-rocksdb?branch=master#b5394123662b6e373576c205351d148494bd7556"
@@ -13655,3 +13650,8 @@ source = "git+https://github.com/paritytech/substrate?branch=polkadot-v0.9.38#bc
 name = "wasm-opt-sys"
 version = "0.112.0"
 source = "git+https://github.com/brson/wasm-opt-rs?branch=master#66b161e294bb332947f8319993ae1f8d3498e1e8"
+
+[[patch.unused]]
+name = "try-runtime-cli"
+version = "0.10.0-dev"
+source = "git+https://github.com/paritytech//substrate.git?branch=polkadot-v0.9.38#bcff60a227d455d95b4712b6cb356ce56b1ff672"

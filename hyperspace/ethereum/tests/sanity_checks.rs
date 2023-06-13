@@ -19,10 +19,26 @@ use ethers::{
 mod utils;
 
 use parity_scale_codec::{Encode, Decode};
+
+#[derive(Encode, Decode, Debug, Default)]
+struct FractionData {
+    numerator: u64,
+    denominator: u64,
+}
+#[derive(Encode, Decode, Debug, Default)]
+struct DurationData {
+    seconds: i64,
+    nanos: i32,
+}
+
 // Define your struct
 #[derive(Encode, Decode, Debug)]
 struct Data {
     chain_id: String,
+	trust_level : FractionData,
+    trusting_period : DurationData,
+    unbonding_period : DurationData,
+    max_clock_drift : DurationData,
     frozen_height: i64,
     latest_height: i64,
     allow_update_after_expiry: bool,
@@ -34,6 +50,10 @@ async fn test1() {
 	// Create an instance of your struct
     let data = Data {
         chain_id: "myChainId".into(),
+		trust_level: FractionData::default(),
+		trusting_period: DurationData::default(),
+		unbonding_period: DurationData::default(),
+		max_clock_drift: DurationData::default(),
         frozen_height: 123,
         latest_height: 456,
         allow_update_after_expiry: true,
@@ -281,4 +301,80 @@ async fn test1() {
     // let decoded_data: Data = Decode::decode(&mut &encoded_data[..]).unwrap();
 
     // println!("{:?}", decoded_data);
+}
+
+#[tokio::test]
+async fn test2() {
+	// Create an instance of your struct
+    let data = Data {
+        chain_id: "myChainId".into(),
+		trust_level: FractionData::default(),
+		trusting_period: DurationData::default(),
+		unbonding_period: DurationData::default(),
+		max_clock_drift: DurationData::default(),
+        frozen_height: 123,
+        latest_height: 456,
+        allow_update_after_expiry: true,
+        allow_update_after_misbehaviour: false,
+    };
+
+	let encoded_data = ethabi::encode(&[
+        // ethabi::Token::String(data.chain_id.clone()),
+		// ethabi::Token::Tuple(vec![
+		// 	ethabi::Token::Uint(data.trust_level.numerator.into()),
+		// 	ethabi::Token::Uint(data.trust_level.denominator.into()),
+		// ]),
+		// ethabi::Token::Tuple(vec![
+		// 	ethabi::Token::Int(data.trusting_period.seconds.into()),
+		// 	ethabi::Token::Int(data.trusting_period.nanos.into()),
+		// ]),
+		// ethabi::Token::Tuple(vec![
+		// 	ethabi::Token::Int(data.unbonding_period.seconds.into()),
+		// 	ethabi::Token::Int(data.unbonding_period.nanos.into()),
+		// ]),
+		// ethabi::Token::Tuple(vec![
+		// 	ethabi::Token::Int(data.max_clock_drift.seconds.into()),
+		// 	ethabi::Token::Int(data.max_clock_drift.nanos.into()),
+		// ]),
+        ethabi::Token::Int(data.frozen_height.into()),
+        ethabi::Token::Int(data.latest_height.into()),
+        ethabi::Token::Bool(data.allow_update_after_expiry),
+        ethabi::Token::Bool(data.allow_update_after_misbehaviour),
+    ]);
+	
+
+	let path = utils::yui_ibc_solidity_path();
+	let project_output = utils::compile_yui(&path, None);
+	let project_output1 = utils::compile_yui(&path, Some("contracts/clients"));
+
+	let (anvil, client) = utils::spawn_anvil();
+	let utils::DeployYuiIbc {
+		ibc_client,
+		ibc_connection,
+		ibc_channel_handshake,
+		ibc_packet,
+		ownable_ibc_handler,
+	} = utils::deploy_yui_ibc(project_output, client.clone()).await;
+
+	let upd = project_output1.find_first("DelegateTendermintUpdate").unwrap();
+	let (abi, bytecode, _) = upd.clone().into_parts();
+	let factory = ContractFactory::new(abi.unwrap(), bytecode.unwrap(), client.clone());
+	let update_client_delegate = factory.deploy(()).unwrap().send().await.unwrap();
+
+
+	let contract = project_output1.find_first("TendermintLightClientProd").unwrap();
+	dbg!(&contract);
+	let r = contract.clone();
+	let (abi, bytecode, _) = r.into_parts();
+
+	let factory = ContractFactory::new(abi.unwrap(), bytecode.unwrap(), client.clone());
+	let tendermint_light_client = factory.deploy(
+		(Token::Address(ownable_ibc_handler.address()), Token::Address(update_client_delegate.address()))
+	).unwrap().send().await.unwrap();
+
+	dbg!(&encoded_data.len());
+	let contract_call = tendermint_light_client.connect(client.clone()).method::<_, H256>("createClient", ("clientId".to_owned(), Token::Bytes(encoded_data.clone()),Token::Bytes(encoded_data.clone()))).unwrap();
+	let gas_estimate_abi_encode_no_storage = contract_call.estimate_gas().await.unwrap();
+	dbg!(&gas_estimate_abi_encode_no_storage);
+
 }
