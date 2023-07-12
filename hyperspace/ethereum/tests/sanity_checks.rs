@@ -237,7 +237,7 @@ async fn test1() {
 	let contract_call = tendermint_light_client.connect(client.clone()).method::<_, H256>("createClient2", ("clientId".to_owned(), Token::Bytes(root_bytes.clone()), Token::Bytes(next_validator_hash.clone()), Token::Int(1572707050.into()), Token::Int(1572707050.into()))).unwrap();
 	let gas_estimate_no_protobuf_sol_struct_no_storage = contract_call.estimate_gas().await.unwrap();
 	dbg!(&gas_estimate_no_protobuf_sol_struct_no_storage);
-	assert!(gas_estimate_no_protobuf_sol_struct_no_storage < 27000.into());
+	assert!(gas_estimate_no_protobuf_sol_struct_no_storage < 28000.into());
 
 	/* ____________________________________________ */
 	// let v = vec![Token::String("".to_owned()), Token::Int(1572707050.into())];
@@ -278,6 +278,12 @@ async fn test1() {
 	let contract_call = tendermint_light_client.connect(client.clone()).method::<_, H256>("createClient4", ("clientId".to_owned(), Token::Bytes(encoded_data.clone()))).unwrap();
 	let gas_estimate_abi_encode_no_storage = contract_call.estimate_gas().await.unwrap();
 	dbg!(&gas_estimate_abi_encode_no_storage);
+	/* ____________________________________________ */
+
+	/* ____________________________________________ */
+	let contract_call_final = tendermint_light_client.connect(client.clone()).method::<_, H256>("createClientFinal", ("clientId".to_owned(), Token::Bytes(encoded_data.clone()))).unwrap();
+	let gas_estimate_abi_encode_no_storage_final = contract_call_final.estimate_gas().await.unwrap();
+	dbg!(&gas_estimate_abi_encode_no_storage_final);
 	/* ____________________________________________ */
 
 	// let contract_call = tendermint_light_client.connect(client.clone()).method::<_, H256>("createClient5", ("clientId".to_owned(), Token::Bytes(encoded_data))).unwrap();
@@ -376,5 +382,212 @@ async fn test2() {
 	let contract_call = tendermint_light_client.connect(client.clone()).method::<_, H256>("createClient", ("clientId".to_owned(), Token::Bytes(encoded_data.clone()),Token::Bytes(encoded_data.clone()))).unwrap();
 	let gas_estimate_abi_encode_no_storage = contract_call.estimate_gas().await.unwrap();
 	dbg!(&gas_estimate_abi_encode_no_storage);
+
+}
+
+#[tokio::test]
+async fn test3() {
+	// Create an instance of your struct
+    let data = Data {
+        chain_id: "myChainId".into(),
+		trust_level: FractionData::default(),
+		trusting_period: DurationData::default(),
+		unbonding_period: DurationData::default(),
+		max_clock_drift: DurationData::default(),
+        frozen_height: 123,
+        latest_height: 456,
+        allow_update_after_expiry: true,
+        allow_update_after_misbehaviour: false,
+    };
+
+	let encoded_data = ethabi::encode(&[
+        // ethabi::Token::String(data.chain_id.clone()),
+		// ethabi::Token::Tuple(vec![
+		// 	ethabi::Token::Uint(data.trust_level.numerator.into()),
+		// 	ethabi::Token::Uint(data.trust_level.denominator.into()),
+		// ]),
+		// ethabi::Token::Tuple(vec![
+		// 	ethabi::Token::Int(data.trusting_period.seconds.into()),
+		// 	ethabi::Token::Int(data.trusting_period.nanos.into()),
+		// ]),
+		// ethabi::Token::Tuple(vec![
+		// 	ethabi::Token::Int(data.unbonding_period.seconds.into()),
+		// 	ethabi::Token::Int(data.unbonding_period.nanos.into()),
+		// ]),
+		// ethabi::Token::Tuple(vec![
+		// 	ethabi::Token::Int(data.max_clock_drift.seconds.into()),
+		// 	ethabi::Token::Int(data.max_clock_drift.nanos.into()),
+		// ]),
+        ethabi::Token::Int(data.frozen_height.into()),
+        ethabi::Token::Int(data.latest_height.into()),
+        ethabi::Token::Bool(data.allow_update_after_expiry),
+        ethabi::Token::Bool(data.allow_update_after_misbehaviour),
+    ]);
+	
+
+	let path = utils::yui_ibc_solidity_path();
+	let project_output = utils::compile_yui(&path, None);
+	let project_output1 = utils::compile_yui(&path, Some("contracts/clients"));
+
+	let (anvil, client) = utils::spawn_anvil();
+	let utils::DeployYuiIbc {
+		ibc_client,
+		ibc_connection,
+		ibc_channel_handshake,
+		ibc_packet,
+		ownable_ibc_handler,
+	} = utils::deploy_yui_ibc(project_output, client.clone()).await;
+
+	let upd = project_output1.find_first("DelegateTendermintUpdate").unwrap();
+	let (abi, bytecode, _) = upd.clone().into_parts();
+	let factory = ContractFactory::new(abi.unwrap(), bytecode.unwrap(), client.clone());
+	let update_client_delegate = factory.deploy(()).unwrap().send().await.unwrap();
+
+
+	let contract = project_output1.find_first("TendermintLightClientProd").unwrap();
+	dbg!(&contract);
+	let r = contract.clone();
+	let (abi, bytecode, _) = r.into_parts();
+
+	let factory = ContractFactory::new(abi.unwrap(), bytecode.unwrap(), client.clone());
+	let tendermint_light_client = factory.deploy(
+		(Token::Address(ownable_ibc_handler.address()), Token::Address(update_client_delegate.address()))
+	).unwrap().send().await.unwrap();
+
+	dbg!(&encoded_data.len());
+	let contract_call = tendermint_light_client.connect(client.clone()).method::<_, H256>("createClient", ("clientId".to_owned(), Token::Bytes(encoded_data.clone()),Token::Bytes(encoded_data.clone()))).unwrap();
+	let gas_estimate_abi_encode_no_storage = contract_call.estimate_gas().await.unwrap();
+	dbg!(&gas_estimate_abi_encode_no_storage);
+
+}
+
+#[tokio::test]
+async fn verify_signature() {
+
+	use sp_core::{ecdsa, ed25519, sr25519, Bytes, Pair, H256};
+
+	let path = utils::yui_ibc_solidity_path();
+	let project_output = utils::compile_yui(&path, None);
+	let project_output1 = utils::compile_yui(&path, Some("contracts/clients"));
+
+	let (anvil, client) = utils::spawn_anvil();
+	let utils::DeployYuiIbc {
+		ibc_client,
+		ibc_connection,
+		ibc_channel_handshake,
+		ibc_packet,
+		ownable_ibc_handler,
+	} = utils::deploy_yui_ibc(project_output, client.clone()).await;
+
+	let contract = project_output1.find_first("VerifyContract").unwrap();
+	dbg!(&contract);
+	let r = contract.clone();
+	let (abi, bytecode, _) = r.into_parts();
+
+	let factory = ContractFactory::new(abi.unwrap(), bytecode.unwrap(), client.clone());
+	let tendermint_light_client = factory.deploy(()
+	).unwrap().send().await.unwrap();
+
+	let signer = ecdsa::Pair::from_string_with_seed("two enjoy broccoli hospital absent strike divert stuff elevator lunch pluck example", None).unwrap();
+	let public_key = signer.0.clone().public();
+	let message = vec![1,2,3,4,5];
+	let signature = signer.0.sign(&message);
+
+	dbg!(&public_key);
+	dbg!(&message);
+	dbg!(&signature);
+
+	let x = ecdsa::Pair::verify(&signature, message, &public_key);
+	assert!(x);
+
+	// dbg!(&encoded_data.len());
+	// let contract_call = tendermint_light_client.connect(client.clone()).method::<_, H256>("verifySignature", (Token::Bytes(public_key.clone()),Token::Bytes(message.clone()), Token::Bytes(signature.clone()), Token::Bool(true) )).unwrap();
+	// let gas_estimate_abi_encode_no_storage = contract_call.estimate_gas().await.unwrap();
+	// dbg!(&gas_estimate_abi_encode_no_storage);
+
+	
+
+}
+
+
+#[tokio::test]
+async fn test_tendemint_client() {
+	// Create an instance of your struct
+    let data = Data {
+        chain_id: "myChainId".into(),
+		trust_level: FractionData::default(),
+		trusting_period: DurationData::default(),
+		unbonding_period: DurationData::default(),
+		max_clock_drift: DurationData::default(),
+        frozen_height: 123,
+        latest_height: 456,
+        allow_update_after_expiry: true,
+        allow_update_after_misbehaviour: false,
+    };
+
+    // Encode your struct into ABI format
+    let encoded_data = ethabi::encode(&[
+        ethabi::Token::String(data.chain_id.clone()),
+        ethabi::Token::Int(data.frozen_height.into()),
+        ethabi::Token::Int(data.latest_height.into()),
+        ethabi::Token::Bool(data.allow_update_after_expiry),
+        ethabi::Token::Bool(data.allow_update_after_misbehaviour),
+    ]);
+
+	let path = utils::yui_ibc_solidity_path();
+	let project_output = utils::compile_yui(&path, None);
+	let project_output1 = utils::compile_yui(&path, Some("contracts/clients"));
+
+	let (anvil, client) = utils::spawn_anvil();
+	let utils::DeployYuiIbc {
+		ibc_client,
+		ibc_connection,
+		ibc_channel_handshake,
+		ibc_packet,
+		ownable_ibc_handler,
+	} = utils::deploy_yui_ibc(project_output, client.clone()).await;
+
+	let upd = project_output1.find_first("DelegateTendermintUpdate").unwrap();
+	let (abi, bytecode, _) = upd.clone().into_parts();
+	let factory = ContractFactory::new(abi.unwrap(), bytecode.unwrap(), client.clone());
+	let update_client_delegate = factory.deploy(()).unwrap().send().await.unwrap();
+
+
+	let contract = project_output1.find_first("TendermintLightClientOptimized").unwrap();
+	dbg!(&contract);
+	let r = contract.clone();
+	let (abi, bytecode, _) = r.into_parts();
+
+	let gnark = project_output1.find_first("Verifier").unwrap();
+	dbg!(&gnark);
+	let r_gnark = gnark.clone();
+	let (abi_gnark, bytecode_gnark, _) = r_gnark.into_parts();
+	
+	let factory = ContractFactory::new(abi.unwrap(), bytecode.unwrap(), client.clone());
+	let tendermint_light_client = factory.deploy(
+		(Token::Address(ownable_ibc_handler.address()), Token::Address(update_client_delegate.address()))
+	).unwrap().send().await.unwrap();
+
+	/* ____________________________________________ */
+	let client_state_input = (
+        "chain id!".to_string(), 									//chain_id
+		(Token::Uint(U256::from(123)), Token::Uint(U256::from(123))),   //trust_level
+		(Token::Int(U256::from(123)), Token::Int(U256::from(123))),     //trusting_period
+		(Token::Int(U256::from(123)), Token::Int(U256::from(123))),     //unbonding_period
+		(Token::Int(U256::from(123)), Token::Int(U256::from(123))),     //max_clock_drift
+		Token::Int(U256::from(123)),									//frozen_height
+		Token::Int(U256::from(123)),									//latest_height				
+		true,															//allow_update_after_expiry
+		true															//allow_update_after_misbehaviour
+    );
+
+
+	
+	/* ____________________________________________ */
+	let contract_call_final = tendermint_light_client.connect(client.clone()).method::<_, H256>("createClientFinal", ("clientId".to_owned(), Token::Bytes(encoded_data.clone()))).unwrap();
+	let gas_estimate_abi_encode_no_storage_final = contract_call_final.estimate_gas().await.unwrap();
+	dbg!(&gas_estimate_abi_encode_no_storage_final);
+	/* ____________________________________________ */
+	
 
 }

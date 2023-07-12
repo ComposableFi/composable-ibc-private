@@ -35,6 +35,7 @@ tracing = "0.1.36"
 tracing-subscriber = "0.3.17"
 ethabi = "15.0.0"
 parity-scale-codec = "2.0.0"
+sp-core = { git = "https://github.com/paritytech/substrate", branch = "polkadot-v0.9.39", features = ["full_crypto"] }
 
 [dev-dependencies]
 toml = "0.7.3"
