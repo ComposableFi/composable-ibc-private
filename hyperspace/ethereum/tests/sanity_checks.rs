@@ -1,5 +1,6 @@
 use std::{path::PathBuf, sync::Arc, time::Duration, fs::File, io::Read};
 
+use ethabi::ParamType;
 use ethers::{
 	contract::{abigen, ContractFactory},
 	core::utils::Anvil,
@@ -525,14 +526,7 @@ async fn test_tendemint_client() {
         allow_update_after_misbehaviour: false,
     };
 
-    // Encode your struct into ABI format
-    let encoded_data = ethabi::encode(&[
-        ethabi::Token::String(data.chain_id.clone()),
-        ethabi::Token::Int(data.frozen_height.into()),
-        ethabi::Token::Int(data.latest_height.into()),
-        ethabi::Token::Bool(data.allow_update_after_expiry),
-        ethabi::Token::Bool(data.allow_update_after_misbehaviour),
-    ]);
+    
 
 	let path = utils::yui_ibc_solidity_path();
 	let project_output = utils::compile_yui(&path, None);
@@ -582,9 +576,33 @@ async fn test_tendemint_client() {
     );
 
 
-	
+	// Encode your struct into ABI format
+    let encoded_data = ethabi::encode(&[
+        // ethabi::Token::String(data.chain_id.clone()),
+        // ethabi::Token::Int(data.frozen_height.into()),
+        // ethabi::Token::Int(data.latest_height.into()),
+        // ethabi::Token::Bool(data.allow_update_after_expiry),
+        // ethabi::Token::Bool(data.allow_update_after_misbehaviour),
+    ]);
+
+	// let encoded = abi
+	// 	.encode("Data2", &[Token::String(data.chain_id)])
+	// 	.expect("Failed to encode struct");
+	// let client_state_bytes: Vec<u8> = encoded.try_into().unwrap();
+
+	let param_types = vec![ParamType::String];
+	let tokens = vec![ ethabi::Token::Bool(true), ethabi::Token::Bool(true)];
+	let encoded = ethabi::encode(&tokens[..]);
+	let client_state_bytes: Vec<u8> = encoded.into();
+
+	//0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000600000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000013100000000000000000000000000000000000000000000000000000000000000
+	let hex_string = "0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000600000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000013100000000000000000000000000000000000000000000000000000000000000";
+    let byte_vec = hex::decode(&hex_string[2..]).unwrap();
+    
+    println!("Byte Vec: {:?}", byte_vec);
+
 	/* ____________________________________________ */
-	let contract_call_final = tendermint_light_client.connect(client.clone()).method::<_, H256>("createClientFinal", ("clientId".to_owned(), Token::Bytes(encoded_data.clone()))).unwrap();
+	let contract_call_final = tendermint_light_client.connect(client.clone()).method::<_, H256>("createClientFinal", ("clientId".to_owned(), Token::Bytes(byte_vec.clone()))).unwrap();
 	let gas_estimate_abi_encode_no_storage_final = contract_call_final.estimate_gas().await.unwrap();
 	dbg!(&gas_estimate_abi_encode_no_storage_final);
 	/* ____________________________________________ */
