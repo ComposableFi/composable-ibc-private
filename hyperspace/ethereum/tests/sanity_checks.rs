@@ -21,19 +21,22 @@ mod utils;
 
 use parity_scale_codec::{Encode, Decode};
 
-#[derive(Encode, Decode, Debug, Default)]
+// #[derive(Encode, Decode, Debug, Default)]
+#[derive(Debug, Default)]
 struct FractionData {
     numerator: u64,
     denominator: u64,
 }
-#[derive(Encode, Decode, Debug, Default)]
+#[derive(Debug, Default)]
+// #[derive(Encode, Decode, Debug, Default)]
 struct DurationData {
     seconds: i64,
     nanos: i32,
 }
 
 // Define your struct
-#[derive(Encode, Decode, Debug)]
+// #[derive(Encode, Decode, Debug)]
+#[derive(Debug)]
 struct Data {
     chain_id: String,
 	trust_level : FractionData,
@@ -262,12 +265,12 @@ async fn test1() {
 	
 	// dbg!(&buffer_client);
 	// dbg!(&consensus_state);
-	let contract_call = tendermint_light_client.connect(client.clone()).method::<_, H256>("createClient", ("clientId".to_owned(), Token::Bytes(buffer_client.clone()), Token::Bytes(consensus_state.clone()))).unwrap();
-	let gas_estimate_protobuf_no_storage = contract_call.estimate_gas().await.unwrap();
-	// assert!(gas_estimate_protobuf > 26909.into() && gas_estimate_protobuf < 40000.into());
-	dbg!(&buffer_client.len());
-	dbg!(&encoded_data.len());
-	dbg!(&gas_estimate_protobuf_no_storage);
+	// let contract_call = tendermint_light_client.connect(client.clone()).method::<_, H256>("createClient", ("clientId".to_owned(), Token::Bytes(buffer_client.clone()), Token::Bytes(consensus_state.clone()))).unwrap();
+	// let gas_estimate_protobuf_no_storage = contract_call.estimate_gas().await.unwrap();
+	// // assert!(gas_estimate_protobuf > 26909.into() && gas_estimate_protobuf < 40000.into());
+	// dbg!(&buffer_client.len());
+	// dbg!(&encoded_data.len());
+	// dbg!(&gas_estimate_protobuf_no_storage);
 	// assert_eq!(gas_estimate.as_u128(), 1);
 
 	let contract_call = tendermint_light_client.connect(client.clone()).method::<_, H256>("createClientStorage", ("clientId".to_owned(), Token::Bytes(buffer_client.clone()), Token::Bytes(consensus_state))).unwrap();
@@ -282,9 +285,9 @@ async fn test1() {
 	/* ____________________________________________ */
 
 	/* ____________________________________________ */
-	let contract_call_final = tendermint_light_client.connect(client.clone()).method::<_, H256>("createClientFinal", ("clientId".to_owned(), Token::Bytes(encoded_data.clone()))).unwrap();
-	let gas_estimate_abi_encode_no_storage_final = contract_call_final.estimate_gas().await.unwrap();
-	dbg!(&gas_estimate_abi_encode_no_storage_final);
+	// let contract_call_final = tendermint_light_client.connect(client.clone()).method::<_, H256>("createClientFinal", ("clientId".to_owned(), Token::Bytes(encoded_data.clone()))).unwrap();
+	// let gas_estimate_abi_encode_no_storage_final = contract_call_final.estimate_gas().await.unwrap();
+	// dbg!(&gas_estimate_abi_encode_no_storage_final);
 	/* ____________________________________________ */
 
 	// let contract_call = tendermint_light_client.connect(client.clone()).method::<_, H256>("createClient5", ("clientId".to_owned(), Token::Bytes(encoded_data))).unwrap();
@@ -296,7 +299,8 @@ async fn test1() {
 	let gas_estimate_abi_encode_storage = contract_call.estimate_gas().await.unwrap();
 	dbg!(&gas_estimate_abi_encode_storage);
 
-    let encoded_data = data.encode();
+    // let encoded_data = data.encode();
+    let encoded_data = vec![]; //TODO: encode data
 	let scale_codec_len = encoded_data.len();
 	dbg!(&scale_codec_len);
 
@@ -480,7 +484,7 @@ async fn verify_signature() {
 		ownable_ibc_handler,
 	} = utils::deploy_yui_ibc(project_output, client.clone()).await;
 
-	let contract = project_output1.find_first("VerifyContract").unwrap();
+	let contract = project_output1.find_first("VerifyContract2").unwrap();
 	dbg!(&contract);
 	let r = contract.clone();
 	let (abi, bytecode, _) = r.into_parts();
@@ -547,16 +551,11 @@ async fn test_tendemint_client() {
 	let update_client_delegate = factory.deploy(()).unwrap().send().await.unwrap();
 
 
-	let contract = project_output1.find_first("TendermintLightClientOptimized").unwrap();
-	dbg!(&contract);
+	let contract = project_output1.find_first("TendermintLightClientAbiEncode").unwrap();
+	// dbg!(&contract);
 	let r = contract.clone();
 	let (abi, bytecode, _) = r.into_parts();
 
-	let gnark = project_output1.find_first("Verifier").unwrap();
-	dbg!(&gnark);
-	let r_gnark = gnark.clone();
-	let (abi_gnark, bytecode_gnark, _) = r_gnark.into_parts();
-	
 	let factory = ContractFactory::new(abi.unwrap(), bytecode.unwrap(), client.clone());
 	let tendermint_light_client = factory.deploy(
 		(Token::Address(ownable_ibc_handler.address()), Token::Address(update_client_delegate.address()))
@@ -597,15 +596,89 @@ async fn test_tendemint_client() {
 
 	//0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000600000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000013100000000000000000000000000000000000000000000000000000000000000
 	let hex_string = "0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000600000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000013100000000000000000000000000000000000000000000000000000000000000";
+	
     let byte_vec = hex::decode(&hex_string[2..]).unwrap();
     
-    println!("Byte Vec: {:?}", byte_vec);
+    // println!("Byte Vec: {:?}", byte_vec);
 
 	/* ____________________________________________ */
 	let contract_call_final = tendermint_light_client.connect(client.clone()).method::<_, H256>("createClientFinal", ("clientId".to_owned(), Token::Bytes(byte_vec.clone()))).unwrap();
 	let gas_estimate_abi_encode_no_storage_final = contract_call_final.estimate_gas().await.unwrap();
 	dbg!(&gas_estimate_abi_encode_no_storage_final);
 	/* ____________________________________________ */
+
+	//CLIENT STATE 
+	//   ["chain_id", [1,1], [1,1], [1,1], [1,1], 1, 1, true, true]
+	let encoded_client_state = "0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000001a00000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000008636861696e5f6964000000000000000000000000000000000000000000000000";
+	let byte_vec = hex::decode(&encoded_client_state[2..]).unwrap();
+	/* ____________________________________________ */
+	let contract_call_final = 
+	tendermint_light_client.connect(client.clone()).method::<_, H256>
+	("createClientNew", ("clientId".to_owned(), Token::Bytes(byte_vec.clone()), Token::Bytes(byte_vec.clone()))).unwrap();
+	let gas_estimate_abi_encode_no_storage_final = contract_call_final.estimate_gas().await.unwrap();
+	dbg!(&gas_estimate_abi_encode_no_storage_final);
+	/* ____________________________________________ */
+
 	
+	/* ____________________________________________ */
+
+	let encoded_data = ethabi::encode(&[
+        ethabi::Token::Bool(true),
+        ethabi::Token::Bool(true),
+    ]);
+	let contract_call_final = 
+	tendermint_light_client.connect(client.clone()).method::<_, H256>
+	("testABI", ("clientId".to_owned(), Token::Bytes(encoded_data.clone()))).unwrap();
+	let gas_estimate_abi_encode_no_storage_final = contract_call_final.estimate_gas().await.unwrap();
+	dbg!(&gas_estimate_abi_encode_no_storage_final);
+	/* ____________________________________________ */
+
+}
+
+
+#[tokio::test]
+async fn test_tendemint_client_simple() {
+
+	let path = utils::yui_ibc_solidity_path();
+	let project_output = utils::compile_yui(&path, None);
+	let project_output1 = utils::compile_yui(&path, Some("contracts/clients"));
+
+	let (anvil, client) = utils::spawn_anvil();
+	let utils::DeployYuiIbc {
+		ibc_client,
+		ibc_connection,
+		ibc_channel_handshake,
+		ibc_packet,
+		ownable_ibc_handler,
+	} = utils::deploy_yui_ibc(project_output, client.clone()).await;
+
+	let upd = project_output1.find_first("DelegateTendermintUpdate").unwrap();
+	let (abi, bytecode, _) = upd.clone().into_parts();
+	let factory = ContractFactory::new(abi.unwrap(), bytecode.unwrap(), client.clone());
+	let update_client_delegate = factory.deploy(()).unwrap().send().await.unwrap();
+
+
+	let contract = project_output1.find_first("TendermintLightClientSimple").unwrap();
+	// dbg!(&contract);
+	let r = contract.clone();
+	let (abi, bytecode, _) = r.into_parts();
+
+	let factory = ContractFactory::new(abi.unwrap(), bytecode.unwrap(), client.clone());
+	let tendermint_light_client = factory.deploy(
+		(Token::Address(ownable_ibc_handler.address()), Token::Address(update_client_delegate.address()))
+	).unwrap().send().await.unwrap();
+
+	
+	let mut file = File::open("/Users/mykyta/development/composable/centauri-eth/signedheader_header_vec").unwrap();
+	let mut light_header_data = Vec::new();
+    file.read_to_end(&mut light_header_data).unwrap();
+	dbg!(light_header_data.len());
+
+	let contract_call_final = 
+	tendermint_light_client.connect(client.clone()).method::<_, H256>
+	("light_header_data", (Token::Bytes(light_header_data.clone()))).unwrap();
+	let gas_estimate_abi_encode_no_storage_final = contract_call_final.estimate_gas().await.unwrap();
+	dbg!(&gas_estimate_abi_encode_no_storage_final);
+
 
 }
