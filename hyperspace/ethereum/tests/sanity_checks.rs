@@ -681,4 +681,23 @@ async fn test_tendemint_client_simple() {
 	dbg!(&gas_estimate_abi_encode_no_storage_final);
 
 
+
+
+
+
+	let mut file = File::open("/Users/mykyta/development/composable/centauri-eth/commit_sig_data").unwrap();
+	let mut light_header_data = Vec::new();
+    file.read_to_end(&mut light_header_data).unwrap();
+	dbg!(light_header_data.len());
+
+	let contract_call_final = 
+	tendermint_light_client.connect(client.clone()).method::<_, H256>
+	("commit_sig_data", (Token::Bytes(light_header_data.clone()))).unwrap();
+	let gas_estimate_abi_encode_no_storage_final = contract_call_final.estimate_gas().await.unwrap();
+	dbg!(&gas_estimate_abi_encode_no_storage_final);
+
+
+
+
+
 }
