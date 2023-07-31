@@ -711,3 +711,111 @@ async fn test_tendemint_client_simple() {
 	dbg!(&gas_estimate_abi_encode_no_storage_final);
 
 }
+
+
+#[tokio::test]
+async fn test_tendemint_client_create() {
+
+	let path = utils::yui_ibc_solidity_path();
+	let project_output = utils::compile_yui(&path, None);
+	let project_output1 = utils::compile_yui(&path, Some("contracts/clients"));
+
+	let (anvil, client) = utils::spawn_anvil();
+	let utils::DeployYuiIbc {
+		ibc_client,
+		ibc_connection,
+		ibc_channel_handshake,
+		ibc_packet,
+		ownable_ibc_handler,
+	} = utils::deploy_yui_ibc(project_output, client.clone()).await;
+
+	let upd = project_output1.find_first("DelegateTendermintUpdate").unwrap();
+	let (abi, bytecode, _) = upd.clone().into_parts();
+	let factory = ContractFactory::new(abi.unwrap(), bytecode.unwrap(), client.clone());
+	let update_client_delegate = factory.deploy(()).unwrap().send().await.unwrap();
+
+
+	let contract = project_output1.find_first("TendermintLightClientSimple").unwrap();
+	// dbg!(&contract);
+	let r = contract.clone();
+	let (abi, bytecode, _) = r.into_parts();
+
+	let factory = ContractFactory::new(abi.unwrap(), bytecode.unwrap(), client.clone());
+	let tendermint_light_client = factory.deploy(
+		(Token::Address(ownable_ibc_handler.address()), Token::Address(update_client_delegate.address()))
+	).unwrap().send().await.unwrap();
+
+	use ethers::abi::encode as ethers_encode;
+	use ethers::abi::Token as EthersToken;
+
+	let client_state_data = EthersToken::Tuple(
+		[
+			//chain_id
+			EthersToken::String("cosmos-chain-id".to_string()),
+			//trust_level
+			EthersToken::Tuple(
+				[
+					//numerator
+					EthersToken::Uint(1.into()),
+					//denominator
+					EthersToken::Uint(2.into()),
+				].to_vec()),
+			//trusting_period
+			EthersToken::Tuple(
+			[
+				EthersToken::Int(1.into()),
+				EthersToken::Int(2.into()),
+			].to_vec()),
+			//unbonding_period
+			EthersToken::Tuple(
+				[
+					EthersToken::Int(1.into()),
+					EthersToken::Int(2.into()),
+				].to_vec()),
+			//max_clock_drift	
+			EthersToken::Tuple(
+				[
+					EthersToken::Int(1.into()),
+					EthersToken::Int(2.into()),
+				].to_vec()),
+			//frozen_height
+			EthersToken::Int(10.into()),
+			//latest_height
+			EthersToken::Int(100.into()),
+			//allow_update_after_expiry
+			EthersToken::Bool(true),
+			//allow_update_after_misbehaviour
+			EthersToken::Bool(true),
+		].to_vec());
+
+	let consensus_state_data = EthersToken::Tuple(
+		[
+			//timestamp	
+			EthersToken::Tuple(
+				[
+					EthersToken::Int(1.into()),
+					EthersToken::Int(2.into()),
+				].to_vec()),
+			//root
+			EthersToken::Tuple(
+				[
+					EthersToken::Bytes(vec![1,2,3,4,5,6,7,8,9,10]),
+				].to_vec()),
+			//next_validators_hash
+			EthersToken::Bytes(vec![1,2,3,4,5,6,7,8,9,10]),
+		].to_vec());
+
+
+	let commit_sig_data = &[client_state_data];
+	let commit_sig_data_vec = ethers_encode(commit_sig_data);
+
+	let consensus_state_data = &[consensus_state_data];
+	let consensus_state_data_vec = ethers_encode(consensus_state_data);
+
+	let contract_call_final = 
+	tendermint_light_client.connect(client.clone()).method::<_, H256>
+	("createClientSimple", (Token::String("client-id-1".to_string()) ,Token::Bytes(commit_sig_data_vec.clone()), Token::Bytes(consensus_state_data_vec.clone()))).unwrap();
+	let gas_estimate_abi_encode_no_storage_final = contract_call_final.estimate_gas().await.unwrap();
+	dbg!(&gas_estimate_abi_encode_no_storage_final);
+
+}
