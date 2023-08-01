@@ -812,10 +812,27 @@ async fn test_tendemint_client_create() {
 	let consensus_state_data = &[consensus_state_data];
 	let consensus_state_data_vec = ethers_encode(consensus_state_data);
 
-	let contract_call_final = 
-	tendermint_light_client.connect(client.clone()).method::<_, H256>
-	("createClientSimple", (Token::String("client-id-1".to_string()) ,Token::Bytes(commit_sig_data_vec.clone()), Token::Bytes(consensus_state_data_vec.clone()))).unwrap();
+	let contract = 
+	tendermint_light_client.connect(client.clone());
+	let contract_call_final = contract.method::<_, bool>
+	("createClientSimple2", (Token::String("client-id-1".to_string()) ,Token::Bytes(commit_sig_data_vec.clone()), Token::Bytes(consensus_state_data_vec.clone()))).unwrap();
 	let gas_estimate_abi_encode_no_storage_final = contract_call_final.estimate_gas().await.unwrap();
 	dbg!(&gas_estimate_abi_encode_no_storage_final);
+	let gas_estimate_abi_encode_no_storage_final = contract_call_final.send().await.unwrap();
+	dbg!(&gas_estimate_abi_encode_no_storage_final);
+
+	//wait 20 sec to make sure the block is finalized
+	std::thread::sleep(std::time::Duration::from_secs(20));
+
+	//call the contract again to update the client
+
+	let contract_call_final = 
+	contract.method::<_, bool>
+	("updateClientSimple", (Token::String("client-id-1".to_string()) ,Token::Bytes(vec![1,2,3,4,5,6,7,8,9,10]), Token::Bytes(commit_sig_data_vec.clone()))).unwrap();
+	let gas_estimate_abi_encode_no_storage_final = contract_call_final.estimate_gas().await.unwrap();
+	// let gas_estimate_abi_encode_no_storage_final = contract_call_final.call().await.unwrap();
+	dbg!(&gas_estimate_abi_encode_no_storage_final);
+
+
 
 }
