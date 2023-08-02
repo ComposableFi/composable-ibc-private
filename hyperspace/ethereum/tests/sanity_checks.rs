@@ -788,6 +788,46 @@ async fn test_tendemint_client_create() {
 			EthersToken::Bool(true),
 		].to_vec());
 
+		let client_state_data2 = EthersToken::Tuple(
+			[
+				//chain_id
+				EthersToken::String("cosmos-chain-id".to_string()),
+				//trust_level
+				EthersToken::Tuple(
+					[
+						//numerator
+						EthersToken::Uint(1.into()),
+						//denominator
+						EthersToken::Uint(2.into()),
+					].to_vec()),
+				//trusting_period
+				EthersToken::Tuple(
+				[
+					EthersToken::Int(1.into()),
+					EthersToken::Int(2.into()),
+				].to_vec()),
+				//unbonding_period
+				EthersToken::Tuple(
+					[
+						EthersToken::Int(1.into()),
+						EthersToken::Int(2.into()),
+					].to_vec()),
+				//max_clock_drift	
+				EthersToken::Tuple(
+					[
+						EthersToken::Int(1.into()),
+						EthersToken::Int(2.into()),
+					].to_vec()),
+				//frozen_height
+				EthersToken::Int(15.into()),
+				//latest_height
+				EthersToken::Int(100.into()),
+				//allow_update_after_expiry
+				EthersToken::Bool(true),
+				//allow_update_after_misbehaviour
+				EthersToken::Bool(true),
+			].to_vec());
+
 	let consensus_state_data = EthersToken::Tuple(
 		[
 			//timestamp	
@@ -807,7 +847,9 @@ async fn test_tendemint_client_create() {
 
 
 	let commit_sig_data = &[client_state_data];
+	let commit_sig_data2 = &[client_state_data2];
 	let commit_sig_data_vec = ethers_encode(commit_sig_data);
+	let commit_sig_data_vec2 = ethers_encode(commit_sig_data2);
 
 	let consensus_state_data = &[consensus_state_data];
 	let consensus_state_data_vec = ethers_encode(consensus_state_data);
@@ -826,13 +868,104 @@ async fn test_tendemint_client_create() {
 
 	//call the contract again to update the client
 
+	// let contract_call_final = 
+	// contract.method::<_, bool>
+	// ("updateClientSimple", (Token::String("client-id-1".to_string()) ,Token::Bytes(vec![1,2,3,4,5,6,7,8,9,10]), Token::Bytes(commit_sig_data_vec.clone()))).unwrap();
+	// let gas_estimate_abi_encode_no_storage_final = contract_call_final.estimate_gas().await.unwrap();
+	// // let gas_estimate_abi_encode_no_storage_final = contract_call_final.call().await.unwrap();
+	// dbg!(&gas_estimate_abi_encode_no_storage_final);
+
+
+	let _signedheader_header = 
+		EthersToken::Tuple([
+			//version
+			EthersToken::Tuple(
+			[
+				EthersToken::Uint(1.into()),
+				EthersToken::Uint(1.into()),
+			].to_vec()),
+			//chain_id
+			EthersToken::String("".into()),
+			//height
+			EthersToken::Int(100.into()),
+			//time
+			EthersToken::Tuple(
+			[
+				EthersToken::Int(100.into()),
+				EthersToken::Int(100.into()),
+			].to_vec()),
+			// //last_block_id
+			EthersToken::Tuple(
+			[
+				EthersToken::Bytes(vec![1,2,3].into()),
+				//part_set_header
+				EthersToken::Tuple(
+					[
+						EthersToken::Uint(100.into()),
+						EthersToken::Bytes(vec![1,2,3].into()),
+					].to_vec()),
+			].to_vec()),
+			//last_commit_hash
+			EthersToken::Bytes(vec![1,2,3].into()),
+			//data_hash
+			EthersToken::Bytes(vec![1,2,3].into()),
+			//validators_hash
+			EthersToken::Bytes(vec![1,2,3].into()),
+			//next_validators_hash
+			EthersToken::Bytes(vec![1,2,3].into()),
+			//consensus_hash
+			EthersToken::Bytes(vec![1,2,3].into()),
+			//app_hash
+			EthersToken::Bytes(vec![1,2,3].into()),
+			//last_results_hash
+			EthersToken::Bytes(vec![1,2,3].into()),
+			//evidence_hash
+			EthersToken::Bytes(vec![1,2,3].into()),
+			//proposer_address
+			EthersToken::Bytes(vec![1,2,3].into()),
+		].to_vec());
+	
+
+	let _signedheader_comit = 
+		EthersToken::Tuple([
+			//height
+			EthersToken::Int(100.into()),
+			//round
+			EthersToken::Int(100.into()),
+			//block_id
+			EthersToken::Tuple(
+			[
+				EthersToken::Bytes(vec![1,2,3].into()),
+				//part_set_header
+				EthersToken::Tuple(
+					[
+						//total
+						EthersToken::Uint(100.into()),
+						//hash
+						EthersToken::Bytes(vec![1,2,3].into()),
+					].to_vec()),
+			].to_vec()),
+		].to_vec());
+	
+
+	let tm_header = &[
+		EthersToken::Tuple([
+			EthersToken::Tuple([
+				_signedheader_header,
+				_signedheader_comit
+			].to_vec()),
+			EthersToken::Int(100.into()),
+		].to_vec()),
+	];
+
+	let tm_header_bytes = ethers_encode(tm_header);
+
 	let contract_call_final = 
 	contract.method::<_, bool>
-	("updateClientSimple", (Token::String("client-id-1".to_string()) ,Token::Bytes(vec![1,2,3,4,5,6,7,8,9,10]), Token::Bytes(commit_sig_data_vec.clone()))).unwrap();
+	("updateClientSimple", (Token::String("client-id-1".to_string()) ,Token::Bytes(tm_header_bytes), Token::Bytes(commit_sig_data_vec2.clone()))).unwrap();
 	let gas_estimate_abi_encode_no_storage_final = contract_call_final.estimate_gas().await.unwrap();
 	// let gas_estimate_abi_encode_no_storage_final = contract_call_final.call().await.unwrap();
 	dbg!(&gas_estimate_abi_encode_no_storage_final);
-
 
 
 }
