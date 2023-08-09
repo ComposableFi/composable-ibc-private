@@ -65,10 +65,10 @@ where
 	loop {
 		tokio::select! {
 			// new finality event from chain A
-			result = chain_a_finality.next(), if !first_executed => {
-				first_executed = true;
-				process_finality_event(&mut chain_a, &mut chain_b, &mut chain_a_metrics, mode, result, &mut chain_a_finality, &mut chain_b_finality).await?;
-			}
+			// result = chain_a_finality.next(), if !first_executed => {
+			// 	first_executed = true;
+			// 	process_finality_event(&mut chain_a, &mut chain_b, &mut chain_a_metrics, mode, result, &mut chain_a_finality, &mut chain_b_finality).await?;
+			// }
 			// new finality event from chain B
 			result = chain_b_finality.next() => {
 				first_executed = false;
