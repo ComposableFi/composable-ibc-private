@@ -110,11 +110,15 @@ where
 				let Event { data, events: _, query: _ } = &event;
 				let height = match &data {
 					EventData::NewBlock { block, .. } =>
+					{
+						dbg!(block);
 						block
 							.as_ref()
 							.expect("NewBlock event should always have a block; qed")
 							.header
-							.height,
+							.height
+					},
+							
 					_ => unreachable!(),
 				};
 				height
