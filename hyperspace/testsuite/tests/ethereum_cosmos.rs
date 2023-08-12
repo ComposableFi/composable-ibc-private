@@ -21,7 +21,7 @@ use hyperspace_core::{
 };
 use hyperspace_cosmos::client::{CosmosClient, CosmosClientConfig};
 use hyperspace_parachain::{finality_protocol::FinalityProtocol, ParachainClientConfig};
-use hyperspace_primitives::{utils::create_clients, CommonClientConfig, IbcProvider};
+use hyperspace_primitives::{utils::{create_clients, create_client_on_a}, CommonClientConfig, IbcProvider};
 use hyperspace_testsuite::{
 	ibc_channel_close, ibc_messaging_packet_height_timeout_with_connection_delay,
 	ibc_messaging_packet_timeout_on_channel_close,
@@ -185,9 +185,9 @@ async fn setup_clients() -> (AnyChain, AnyChain) {
 		return (chain_a_wrapped, chain_b_wrapped)
 	}
 
-	let (client_b, client_a) =
-		create_clients(&mut chain_b_wrapped, &mut chain_a_wrapped).await.unwrap();
-	chain_a_wrapped.set_client_id(client_a);
+	let (client_b) =
+		create_client_on_a(&mut chain_b_wrapped, &mut chain_a_wrapped).await.unwrap();
+	// chain_a_wrapped.set_client_id(client_a);
 	chain_b_wrapped.set_client_id(client_b);
 	(chain_a_wrapped, chain_b_wrapped)
 }
