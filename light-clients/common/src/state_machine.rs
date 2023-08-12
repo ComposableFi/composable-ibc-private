@@ -46,10 +46,11 @@ where
 	H::Out: Debug,
 	I: IntoIterator<Item = (Vec<u8>, Option<Vec<u8>>)>,
 {
+	use crate::alloc::string::ToString;
 	let memory_db = proof.into_memory_db::<H>();
 	let trie = TrieDBBuilder::<LayoutV0<H>>::new(&memory_db, &root).build();
 	let child_root = trie
-		.get(child_info.prefixed_storage_key().as_slice()).map_err(|e| Error::Trie(format!("{e}")))?
+		.get(child_info.prefixed_storage_key().as_slice()).map_err(|e| Error::Trie(format!("E")))?
 		.map(|r| {
 			let mut hash = H::Out::default();
 
@@ -61,9 +62,10 @@ where
 
 	let child_db = KeySpacedDB::new(&memory_db, child_info.keyspace());
 	let child_trie = TrieDBBuilder::<LayoutV0<H>>::new(&child_db, &child_root).build();
-
+	
+	use alloc::format;
 	for (key, value) in items {
-		let recovered = child_trie.get(&key).map_err(|e| Error::Trie(format!("{e}")))?.and_then(|val| Decode::decode(&mut &val[..]).ok());
+		let recovered = child_trie.get(&key).map_err(|e| Error::Trie(format!("{:#?}", e)))?.and_then(|val| Decode::decode(&mut &val[..]).ok());
 
 		if recovered != value {
 			Err(Error::ValueMismatch {
@@ -98,8 +100,9 @@ where
 	let trie = TrieDBBuilder::<LayoutV0<H>>::new(&db, root).build();
 	let mut result = BTreeMap::new();
 
+	use alloc::format;
 	for key in keys.into_iter() {
-		let value = trie.get(key.as_ref()).map_err(|e| Error::Trie(format!("{e}")))?.and_then(|val| Decode::decode(&mut &val[..]).ok());
+		let value = trie.get(key.as_ref()).map_err(|e| Error::Trie(format!("{:#?}", e)))?.and_then(|val| Decode::decode(&mut &val[..]).ok());
 		result.insert(key.as_ref().to_vec(), value);
 	}
 

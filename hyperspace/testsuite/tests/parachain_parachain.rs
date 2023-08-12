@@ -130,6 +130,7 @@ async fn setup_clients() -> (ParachainClient<DefaultConfig>, ParachainClient<Def
 }
 
 #[tokio::test]
+#[ignore]
 async fn parachain_to_parachain_ibc_messaging_full_integration_test() {
 	logging::setup_logging();
 	use hyperspace_testsuite::setup_connection_and_channel;

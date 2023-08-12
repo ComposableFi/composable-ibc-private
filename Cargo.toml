@@ -41,14 +41,14 @@ members = [
     "hyperspace/primitives",
     # "hyperspace/parachain",
     # "hyperspace/cosmos",
-    # "hyperspace/testsuite",
+    "hyperspace/testsuite",
     # "hyperspace/metrics",
     "hyperspace/ethereum",
 
     # utilities
     # "utils/subxt/codegen",
     # "utils/subxt/generated",
-    # "utils/parachain-node",
+    "utils/parachain-node",
     # "utils/parachain-node/runtime",
     #     "utils/simnode"
 ]
