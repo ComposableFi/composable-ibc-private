@@ -140,6 +140,24 @@ pub fn compile_yui(path_to_yui: &Path, sources: &str) -> ProjectCompileOutput {
 	compile_solc(project_paths)
 }
 
+#[track_caller]
+pub fn compile_yui_test(path_to_yui: &Path, sources: Option<&str>) -> ProjectCompileOutput {
+	assert!(
+		path_to_yui.exists(),
+		"path to yui-ibc-solidity does not exist: {}",
+		path_to_yui.display()
+	);
+
+	let s = sources.unwrap_or("contracts/core");
+	let project_paths = ProjectPathsConfig::builder()
+		.root(&path_to_yui)
+		.sources(path_to_yui.join(s))
+		.build()
+		.unwrap();
+
+	compile_solc(project_paths)
+}
+
 #[allow(dead_code)]
 pub async fn deploy_contract<M, T>(
 	contract: &ConfigurableContractArtifact,

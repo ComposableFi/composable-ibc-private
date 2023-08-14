@@ -171,14 +171,25 @@ async fn setup_clients() -> (AnyChain, AnyChain) {
 // #[ignore]
 async fn parachain_to_cosmos_ibc_messaging_full_integration_test() {
 	logging::setup_logging();
+	use hyperspace_ethereum::tests::utils as utils;
 
-	let path = hyperspace_ethereum::tests::utils::yui_ibc_solidity_path_test();
+	let path = utils::yui_ibc_solidity_path_test();
+	let project_output = utils::compile_yui(&path, "contracts/core");
+	let project_output1 = utils::compile_yui_test(&path, Some("contracts/clients"));
+	let (anvil, client) = utils::spawn_anvil();
+	let utils::DeployYuiIbc {
+		ibc_client,
+		ibc_connection,
+		ibc_channel_handshake,
+		ibc_packet,
+		ibc_handler,
+	} = utils::deploy_yui_ibc(&project_output, client.clone()).await;
 
 	let asset_id_a = AnyAssetId::Parachain(1);
 	let asset_id_b = AnyAssetId::Cosmos(
 		"ibc/47B97D8FF01DA03FCB2F4B1FFEC931645F254E21EF465FA95CBA6888CB964DC4".to_string(),
 	);
-	let (mut chain_a, mut chain_b) = setup_clients().await;
+	// let (mut chain_a, mut chain_b) = setup_clients().await;
 	// let (handle, channel_a, channel_b, connection_id_a, connection_id_b) =
 	// 	setup_connection_and_channel(&mut chain_a, &mut chain_b, Duration::from_secs(60 * 2)).await;
 	// handle.abort();
