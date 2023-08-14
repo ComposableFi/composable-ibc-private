@@ -89,31 +89,6 @@ async fn setup_clients() -> (AnyChain, AnyChain) {
 		wasm_code_id: None,
 	};
 
-	// let mut config_b = CosmosClientConfig {
-	// 	name: "cosmos".to_string(),
-	// 	rpc_url: args.chain_b.clone().parse().unwrap(),
-	// 	grpc_url: args.cosmos_grpc.clone().parse().unwrap(),
-	// 	websocket_url: args.cosmos_ws.clone().parse().unwrap(),
-	// 	chain_id: "ibcgo-1".to_string(),
-	// 	client_id: None,
-	// 	connection_id: None,
-	// 	account_prefix: "cosmos".to_string(),
-	// 	fee_denom: "stake".to_string(),
-	// 	fee_amount: "4000".to_string(),
-	// 	gas_limit: (i64::MAX - 1) as u64,
-	// 	store_prefix: args.connection_prefix_b,
-	// 	max_tx_size: 200000,
-	// 	mnemonic:
-	// 		"oxygen fall sure lava energy veteran enroll frown question detail include maximum"
-	// 			.to_string(),
-	// 	wasm_code_id: None,
-	// 	channel_whitelist: vec![],
-	// 	common: CommonClientConfig {
-	// 		skip_optional_client_updates: true,
-	// 		max_packets_to_process: 200,
-	// 	},
-	// };
-
 	let mut config_b = CosmosClientConfig {
 		name: "cosmos".to_string(),
 		rpc_url: "https://rpc-composable-ia.cosmosia.notional.ventures".to_string().parse().unwrap(),
@@ -196,6 +171,8 @@ async fn setup_clients() -> (AnyChain, AnyChain) {
 // #[ignore]
 async fn parachain_to_cosmos_ibc_messaging_full_integration_test() {
 	logging::setup_logging();
+
+	let path = hyperspace_ethereum::tests::utils::yui_ibc_solidity_path_test();
 
 	let asset_id_a = AnyAssetId::Parachain(1);
 	let asset_id_b = AnyAssetId::Cosmos(

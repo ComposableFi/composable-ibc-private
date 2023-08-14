@@ -10,9 +10,10 @@ use primitives::IbcProvider;
 use prost::Message;
 use tracing::log;
 
-use hyperspace_ethereum::config::Config;
+use crate::config::Config;
+use super::utils as utils;
+use crate as hyperspace_ethereum;
 
-mod utils;
 
 async fn hyperspace_ethereum_client_fixture<M>(
 	anvil: &ethers::utils::AnvilInstance,
