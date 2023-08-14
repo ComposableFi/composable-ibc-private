@@ -20,12 +20,25 @@ use ethers::{
 use ethers_solc::{artifacts::{
 	output_selection::OutputSelection, Libraries, Optimizer, OptimizerDetails, Settings,
 }, Artifact, Project, ProjectPathsConfig, ProjectCompileOutput, SolcConfig, ConfigurableContractArtifact};
-use hyperspace_ethereum::contract::UnwrapContractError;
+use crate::contract::UnwrapContractError;
 
 #[track_caller]
 pub fn yui_ibc_solidity_path() -> PathBuf {
 	let base = env!("CARGO_MANIFEST_DIR");
 	let default = PathBuf::from(base).join("yui-ibc-solidity");
+
+	if let Ok(path) = std::env::var("YUI_IBC_SOLIDITY_PATH") {
+		path.into()
+	} else {
+		default
+	}
+}
+
+#[track_caller]
+pub fn yui_ibc_solidity_path_test() -> PathBuf {
+	let base = env!("CARGO_MANIFEST_DIR");
+	let default = PathBuf::from(base).join("yui-ibc-solidity-private");
+	let default = PathBuf::from("/Users/mykyta/development/composable/yui-ibc-solidity-private-2");
 
 	if let Ok(path) = std::env::var("YUI_IBC_SOLIDITY_PATH") {
 		path.into()

@@ -1,5 +1,5 @@
 
-#[path = "../../tests/utils.rs"]
+#[path = "../tests/utils.rs"]
 mod utils;
 
 #[tokio::main]

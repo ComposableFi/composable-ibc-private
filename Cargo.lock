@@ -6101,6 +6101,7 @@ dependencies = [
  "hex",
  "hyperspace-core",
  "hyperspace-cosmos",
+ "hyperspace-ethereum",
  "hyperspace-parachain",
  "hyperspace-primitives",
  "ibc",
