@@ -3,12 +3,12 @@
   "id": "rococo_local_testnet",
   "chainType": "Local",
   "bootNodes": [
-    "/ip4/127.0.0.1/tcp/30444/p2p/12D3KooWQLCrNpgt7MWzvpvm34udZNeWnyD7oBVMSFMcMt8ikE3C",
-    "/ip4/127.0.0.1/tcp/30555/p2p/12D3KooWN3CJfzySf5YMiAzh2kmDNLmWnGtfiRhhiDSuc231uSu9",
-    "/ip4/127.0.0.1/tcp/30666/p2p/12D3KooWBjnfqiJqoysZAwRGE36Yd9s5BcDXMdPBLAjSqRTmJosY",
-    "/ip4/127.0.0.1/tcp/30777/p2p/12D3KooWGmEo2DYhRvrUPSHT6eXWdrWVv8M1uWh8CoHE9bXYzsTp",
-    "/ip4/127.0.0.1/tcp/30778/p2p/12D3KooWB9ZC4rJrsjtmdPoQSbs4hCD3rDPnhpccbmmWUKYCUnyo",
-    "/ip4/127.0.0.1/tcp/30779/p2p/12D3KooWN6hRpYnAB8jpqyoYHntCHz9NwzWJsk1x5LtW95DZ9bZq"
+    "/ip4/127.0.0.1/tcp/30444/p2p/12D3KooWHbokkXGJA5gweWvkpyBVoqUjfQsgNFzmWgXDtdntjLQL",
+    "/ip4/127.0.0.1/tcp/30555/p2p/12D3KooWNbF8cNzp11nfAy5n2A5XofkKytLLE7CawyHzGqfmo1Cz",
+    "/ip4/127.0.0.1/tcp/30666/p2p/12D3KooWQTfxDLJ1gfWXUQejDXnBWGchQSbwMbFn9QR46uFL7MfK",
+    "/ip4/127.0.0.1/tcp/30777/p2p/12D3KooWC5zqN1ojmJFbtcB7WVmH7V8nq8ZTMBm8Gc2VFeQnTCvA",
+    "/ip4/127.0.0.1/tcp/30778/p2p/12D3KooWETxgpHw48P8BwPuZhhG85oyqC16MgPDJQRtgExhr7ppC",
+    "/ip4/127.0.0.1/tcp/30779/p2p/12D3KooWPimNLDAY9VP2vRWQoq2LUZ1w7c7cb8V8pL3SACKaJWTC"
   ],
   "telemetryEndpoints": null,
   "protocolId": "dot",
