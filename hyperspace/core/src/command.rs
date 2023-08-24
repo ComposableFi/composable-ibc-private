@@ -25,7 +25,12 @@ use primitives::{
 	Chain, IbcProvider,
 };
 use prometheus::Registry;
-use std::{num::NonZeroU64, path::PathBuf, str::FromStr, time::Duration};
+use std::{
+	num::{NonZeroU32, NonZeroU64},
+	path::PathBuf,
+	str::FromStr,
+	time::Duration,
+};
 
 #[derive(Debug, Parser)]
 pub struct Cli {
@@ -69,7 +74,7 @@ pub struct Cmd {
 	port_id: Option<String>,
 	/// Connection delay period in seconds
 	#[clap(long)]
-	delay_period: Option<std::num::NonZeroU32>,
+	delay_period_seconds: Option<std::num::NonZeroU32>,
 	/// Channel order
 	#[clap(long)]
 	order: Option<String>,
@@ -191,8 +196,8 @@ impl Cmd {
 	}
 
 	pub async fn create_connection(&self) -> Result<Config> {
-		let delay_period_seconds: NonZeroU64 = self.delay_period_seconds.into()
-			.into();
+		let delay_period_seconds: NonZeroU64 =
+			self.delay_period_seconds.unwrap_or(NonZeroU32::MIN).into(); //TODO: not sure if this is correct
 		let delay = Duration::from_secs(delay_period_seconds.into());
 		let mut config = self.parse_config().await?;
 		let mut chain_a = config.chain_a.clone().into_client().await?;
