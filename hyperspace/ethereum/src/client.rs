@@ -1,4 +1,7 @@
 use async_trait::async_trait;
+use cast::revm::db;
+use std::{future::Future, pin::Pin, str::FromStr, sync::Arc};
+
 use ethers::{
 	abi::{AbiEncode, Address, ParamType, ParseError, Token},
 	prelude::signer::SignerMiddlewareError,
@@ -25,7 +28,7 @@ use thiserror::Error;
 
 use crate::config::Config;
 
-pub(crate) type EthRpcClient = ethers::prelude::SignerMiddleware<
+pub type EthRpcClient = ethers::prelude::SignerMiddleware<
 	ethers::providers::Provider<Http>,
 	ethers::signers::Wallet<ethers::prelude::k256::ecdsa::SigningKey>,
 >;
@@ -44,9 +47,10 @@ pub const CHANNELS_STORAGE_INDEX: u32 = 5;
 pub struct EthereumClient {
 	pub http_rpc: Arc<EthRpcClient>,
 	pub(crate) ws_uri: http::Uri,
-	pub(crate) config: Config,
+	pub config: Config,
 	/// Common relayer data
 	pub common_state: CommonClientState,
+	pub prev_state: Arc<std::sync::Mutex<(Vec<u8>, Vec<u8>)>>,
 }
 
 pub type MiddlewareErrorType = SignerMiddlewareError<
@@ -125,6 +129,7 @@ impl EthereumClient {
 			ws_uri: config.ws_rpc_url.clone(),
 			config,
 			common_state: Default::default(),
+			prev_state: Arc::new(std::sync::Mutex::new((vec![], vec![]))),
 		})
 	}
 

@@ -38,7 +38,7 @@ use ibc::{
 };
 use tracing::log;
 
-pub const USE_GETH: bool = true;
+pub const USE_GETH: bool = false;
 
 #[track_caller]
 pub fn yui_ibc_solidity_path() -> PathBuf {
@@ -229,6 +229,7 @@ pub struct DeployYuiIbc<B, M> {
 	pub facet_cuts: Vec<FacetCut>,
 	pub deployed_facets: Vec<ContractInstance<B, M>>,
 	pub diamond: ContractInstance<B, M>,
+	pub tendermint_client: ContractInstance<B, M>,
 }
 
 impl<B, M> DeployYuiIbc<B, M>
@@ -473,6 +474,7 @@ where
 			facet_cuts: self.facet_cuts.clone(),
 			deployed_facets: self.deployed_facets.clone(),
 			diamond: self.diamond.clone(),
+			tendermint_client: self.tendermint_client.clone(),
 		}
 	}
 }
@@ -611,5 +613,5 @@ where
 		.await
 		.unwrap();
 
-	DeployYuiIbc { diamond, facet_cuts, deployed_facets }
+	DeployYuiIbc { diamond, facet_cuts, deployed_facets, tendermint_client }
 }
