@@ -1,7 +1,5 @@
 use async_trait::async_trait;
 use cast::revm::db;
-use std::{future::Future, pin::Pin, str::FromStr, sync::Arc};
-
 use ethers::{
 	abi::{AbiEncode, Address, ParamType, ParseError, Token},
 	prelude::signer::SignerMiddlewareError,
@@ -13,9 +11,6 @@ use ethers::{
 	},
 	utils::keccak256,
 };
-use once_cell::sync::{Lazy, OnceCell};
-use std::{future::Future, ops::Add, pin::Pin, str::FromStr, sync::Arc};
-
 use futures::{Stream, TryFutureExt};
 use ibc::{
 	applications::transfer::{msgs::transfer::MsgTransfer, PrefixedCoin},
@@ -23,7 +18,9 @@ use ibc::{
 	Height,
 };
 use ibc_primitives::Timeout;
+use once_cell::sync::{Lazy, OnceCell};
 use primitives::CommonClientState;
+use std::{future::Future, ops::Add, pin::Pin, str::FromStr, sync::Arc};
 use thiserror::Error;
 
 use crate::config::Config;

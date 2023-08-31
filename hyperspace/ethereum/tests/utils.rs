@@ -613,5 +613,6 @@ where
 		.await
 		.unwrap();
 
+	let tendermint_client = diamond.clone();
 	DeployYuiIbc { diamond, facet_cuts, deployed_facets, tendermint_client }
 }

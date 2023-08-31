@@ -305,10 +305,12 @@ async fn test_deploy_yui_ibc_and_create_eth_client() {
 	//compile and deploy yui ibc contracts
 	let project_output = utils::compile_yui(&path, "contracts/core");
 	let project_output1 = utils::compile_yui(&path, "contracts/clients");
+	let diamond_project_output = utils::compile_yui(&path, "contracts/diamond");
 
 	let (anvil, client) = utils::spawn_anvil();
 
-	let mut yui_ibc = utils::deploy_yui_ibc(&project_output, client.clone()).await;
+	let mut yui_ibc =
+		utils::deploy_yui_ibc(&project_output, &diamond_project_output, client.clone()).await;
 	/* ______________________________________________________________________________ */
 
 	/* ______________________________________________________________________________ */
@@ -332,7 +334,7 @@ async fn test_deploy_yui_ibc_and_create_eth_client() {
 	let factory = ContractFactory::new(abi.unwrap(), bytecode.unwrap(), client.clone());
 	let tendermint_light_client = factory
 		.deploy((
-			Token::Address(yui_ibc.ibc_handler.address()),
+			Token::Address(yui_ibc.diamond.address()),
 			Token::Address(update_client_delegate_contract.address()),
 		))
 		.unwrap()
@@ -359,8 +361,10 @@ async fn test_deploy_yui_ibc_and_create_eth_client() {
 	//create client
 	let signer = Signer::from_str("0CDA3F47EF3C4906693B170EF650EB968C5F4B2C").unwrap();
 
-	let tm = serde_json::from_str::<tendermint::block::signed_header::SignedHeader>(include_str!("/Users/mykyta/development/composable/centauri-private-latest/light-clients/ics07-tendermint/src/mock/signed_header.json"))
-			.unwrap();
+	let tm = serde_json::from_str::<tendermint::block::signed_header::SignedHeader>(include_str!(
+		"../../../light-clients/ics07-tendermint/src/mock/signed_header.json"
+	))
+	.unwrap();
 
 	let tm_header = tm.header.clone();
 
