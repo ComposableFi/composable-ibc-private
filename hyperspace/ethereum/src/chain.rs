@@ -401,8 +401,8 @@ impl Chain for EthereumClient {
 		let contract = crate::contract::get_contract_from_name(
 			self.config.ibc_handler_address.clone(),
 			Arc::clone(&self.http_rpc),
-			"contracts/core",
-			"OwnableIBCHandler"
+			"contracts/diamond",
+			"Diamond"
 		);
 
 		let ibc_handler = IbcHandler::new(contract);

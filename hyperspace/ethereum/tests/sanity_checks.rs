@@ -343,6 +343,7 @@ async fn test_deploy_yui_ibc_and_create_eth_client() {
 		.unwrap();
 
 	//replace the tendermint client address in hyperspace config with a real one
+	hyperspace.config.ibc_handler_address = yui_ibc.diamond.address();
 	hyperspace.config.tendermint_client_address = tendermint_light_client.address();
 	yui_ibc.tendermint_client = tendermint_light_client;
 	/* ______________________________________________________________________________ */

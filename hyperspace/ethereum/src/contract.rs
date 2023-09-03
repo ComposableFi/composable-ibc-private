@@ -1,11 +1,12 @@
 use std::{sync::Arc, path::{Path, PathBuf}};
 
 use ethers::{
-	abi::{Abi, Address, Detokenize, Token, Tokenizable},
+	abi::{Abi, Address, Detokenize, Token, Tokenizable, Tokenize},
 	prelude::Contract,
 	providers::Middleware,
 };
-use ethers_solc::{ProjectCompileOutput, ProjectPathsConfig, SolcConfig, artifacts::{Settings, Optimizer, OptimizerDetails, output_selection::OutputSelection, DebuggingSettings, RevertStrings, Libraries}, EvmVersion, Project, Artifact};
+use ethers::prelude::{ContractInstance, *};
+use ethers_solc::{ProjectCompileOutput, ProjectPathsConfig, SolcConfig, artifacts::{Settings, Optimizer, OptimizerDetails, output_selection::OutputSelection, DebuggingSettings, RevertStrings, Libraries, FunctionCall}, EvmVersion, Project, Artifact};
 
 /// Unwraps a contract error, decoding the revert reason if possible
 pub trait UnwrapContractError<T> {
@@ -40,6 +41,50 @@ pub const IBC_HANDLER_ABI: &str = include_str!("./abi/ibc-handler-abi.json");
 /// A wrapper around the IBC handler contract instance
 pub struct IbcHandler<M> {
 	pub(crate) contract: Contract<M>,
+}
+
+pub struct DiamandHandler<M>{
+	pub deployed_facets: Vec<ContractInstance<M, M>>,
+	pub diamond: ContractInstance<M, M>,
+}
+
+impl<M> DiamandHandler<M>
+where
+	M: Clone + std::borrow::Borrow<M> + Middleware,
+{
+	pub fn new(deployed_facets: Vec<ContractInstance<M, M>>, diamond: ContractInstance<M, M>) -> Self {
+		DiamandHandler {
+			deployed_facets: deployed_facets,
+			diamond,
+		}
+	}
+	pub fn method<T: Tokenize, D: Detokenize>(
+		&self,
+		name: &str,
+		args: T,
+	) -> Result<ethers::prelude::FunctionCall<M, M, D>, AbiError> {
+		let mut contract: Option<&ContractInstance<M, M>> = None;
+
+		let lookup_contracts = self.deployed_facets.iter().chain(std::iter::once(&self.diamond));
+
+		for lookup_contract in lookup_contracts {
+			if lookup_contract.abi().function(name).is_ok() {
+				if contract.is_some() {
+					panic!("ambiguous method name: {}", name);
+				}
+				contract = Some(lookup_contract);
+			}
+		}
+		let contract = contract.take().ok_or_else(|| AbiError::WrongSelector)?;
+
+		let mut f = contract.method(name, args);
+
+		if let Ok(f) = &mut f {
+			f.tx.set_to(self.diamond.address());
+		}
+
+		f
+	}
 }
 
 impl<M> IbcHandler<M>
