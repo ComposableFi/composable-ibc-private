@@ -23,7 +23,7 @@ use primitives::CommonClientState;
 use std::{future::Future, ops::Add, pin::Pin, str::FromStr, sync::Arc};
 use thiserror::Error;
 
-use crate::config::Config;
+use crate::{config::Config};
 
 pub type EthRpcClient = ethers::prelude::SignerMiddleware<
 	ethers::providers::Provider<Http>,

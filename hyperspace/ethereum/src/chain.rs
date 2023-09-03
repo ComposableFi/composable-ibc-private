@@ -401,8 +401,8 @@ impl Chain for EthereumClient {
 		let contract = crate::contract::get_contract_from_name(
 			self.config.ibc_handler_address.clone(),
 			Arc::clone(&self.http_rpc),
-			"contracts/core",
-			"OwnableIBCHandler"
+			"contracts/diamond",
+			"Diamond"
 		);
 
 		let ibc_handler = IbcHandler::new(contract);
@@ -441,7 +441,8 @@ impl Chain for EthereumClient {
 					]
 				);
 
-				let client_id = ibc_handler.create_client(token).await;
+				let client_id = self.config.diamond_handler.as_ref().unwrap().create_client(token).await;
+				// let client_id = ibc_handler.create_client(token).await;
 				dbg!(&client_id);
 
 				/*
@@ -493,8 +494,9 @@ impl Chain for EthereumClient {
 						EthersToken::Bytes(client_state),
 					]
 				);
-				let _ = ibc_handler.update_client(token).await;
 
+				let _ = self.config.diamond_handler.as_ref().unwrap().create_client(token).await;
+				// let _ = ibc_handler.update_client(token).await;
 				thread::sleep(Duration::from_secs(5));
 
 				return Ok(());
