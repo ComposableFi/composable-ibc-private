@@ -1,5 +1,6 @@
 use std::{sync::Arc, path::{Path, PathBuf}};
 
+use ecdsa::SigningKey;
 use ethers::{
 	abi::{Abi, Address, Detokenize, Token, Tokenizable, Tokenize},
 	prelude::Contract,
@@ -43,16 +44,18 @@ pub struct IbcHandler<M> {
 	pub(crate) contract: Contract<M>,
 }
 
-pub struct DiamandHandler<M>{
-	pub deployed_facets: Vec<ContractInstance<M, M>>,
-	pub diamond: ContractInstance<M, M>,
+use ethers::middleware::SignerMiddleware;
+use k256::Secp256k1;
+type EthersContractInstance = ContractInstance<Arc<SignerMiddleware<Provider<Http>, Wallet<SigningKey<Secp256k1>>>>, SignerMiddleware<Provider<Http>, Wallet<SigningKey<Secp256k1>>>>;
+pub struct DiamandHandler{
+	pub deployed_facets: Vec<EthersContractInstance>,
+	pub diamond: EthersContractInstance,
 }
 
-impl<M> DiamandHandler<M>
+impl DiamandHandler
 where
-	M: Clone + std::borrow::Borrow<M> + Middleware,
 {
-	pub fn new(deployed_facets: Vec<ContractInstance<M, M>>, diamond: ContractInstance<M, M>) -> Self {
+	pub fn new(deployed_facets: Vec<EthersContractInstance>, diamond: EthersContractInstance) -> Self {
 		DiamandHandler {
 			deployed_facets: deployed_facets,
 			diamond,
@@ -62,8 +65,8 @@ where
 		&self,
 		name: &str,
 		args: T,
-	) -> Result<ethers::prelude::FunctionCall<M, M, D>, AbiError> {
-		let mut contract: Option<&ContractInstance<M, M>> = None;
+	) -> Result<ethers::prelude::FunctionCall<Arc<SignerMiddleware<Provider<Http>, Wallet<SigningKey<Secp256k1>>>>, SignerMiddleware<Provider<Http>, Wallet<SigningKey<Secp256k1>>>, D>, AbiError> {
+		let mut contract: Option<&EthersContractInstance> = None;
 
 		let lookup_contracts = self.deployed_facets.iter().chain(std::iter::once(&self.diamond));
 

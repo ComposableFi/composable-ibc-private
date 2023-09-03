@@ -2,6 +2,7 @@ use std::{future::Future, ops::Deref, path::PathBuf, str::FromStr, sync::Arc, ti
 
 use crate::utils::USE_GETH;
 use cast::revm::new;
+use ecdsa::SigningKey;
 use elliptic_curve::pkcs8::der::pem;
 use ethers::{
 	abi::{encode_packed, Token},
@@ -9,14 +10,14 @@ use ethers::{
 	core::k256::sha2::{Digest, Sha256},
 	prelude::{ContractFactory, ContractInstance, LocalWallet, TransactionReceipt},
 	types::{H256, U256},
-	utils::{keccak256, Anvil, AnvilInstance},
+	utils::{keccak256, Anvil, AnvilInstance}, signers::Wallet, providers::{Provider, Http},
 };
 use ethers_solc::{Artifact, ProjectCompileOutput, ProjectPathsConfig};
 use hyperspace_cosmos::client::{CosmosClient, CosmosClientConfig};
 use hyperspace_ethereum::{
 	client::EthRpcClient,
 	config::Config,
-	contract::{ibc_handler, IbcHandler, UnwrapContractError},
+	contract::{ibc_handler, IbcHandler, UnwrapContractError, DiamandHandler},
 	yui_types::IntoToken,
 };
 use ibc::{
@@ -311,6 +312,12 @@ async fn test_deploy_yui_ibc_and_create_eth_client() {
 
 	let mut yui_ibc =
 		utils::deploy_yui_ibc(&project_output, &diamond_project_output, client.clone()).await;
+	use ethers::middleware::SignerMiddleware;
+	// type t = ContractInstance<Arc<SignerMiddleware<Provider<Http>, Wallet<SigningKey<Secp256k1>>>>, SignerMiddleware<Provider<Http>, Wallet<SigningKey<Secp256k1>>>>;
+	// let aaaaaaaaaaaaaaaaasssssssssssssssaaar = yui_ibc.clone().diamond;
+
+	let x = DiamandHandler::new(yui_ibc.clone().deployed_facets, yui_ibc.clone().diamond);
+
 	/* ______________________________________________________________________________ */
 
 	/* ______________________________________________________________________________ */
