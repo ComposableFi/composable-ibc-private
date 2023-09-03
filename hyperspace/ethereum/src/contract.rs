@@ -47,6 +47,7 @@ pub struct IbcHandler<M> {
 use ethers::middleware::SignerMiddleware;
 use k256::Secp256k1;
 type EthersContractInstance = ContractInstance<Arc<SignerMiddleware<Provider<Http>, Wallet<SigningKey<Secp256k1>>>>, SignerMiddleware<Provider<Http>, Wallet<SigningKey<Secp256k1>>>>;
+#[derive(Clone, Debug)]
 pub struct DiamandHandler{
 	pub deployed_facets: Vec<EthersContractInstance>,
 	pub diamond: EthersContractInstance,
@@ -87,6 +88,28 @@ where
 		}
 
 		f
+	}
+
+	pub async fn create_client(&self, msg: Token) -> String {
+		let method = self.method::<_, String>("createClient", (msg,)).unwrap();
+
+		let client_id = method.call().await.unwrap_contract_error();
+
+		let receipt = method.send().await.unwrap().await.unwrap().unwrap();
+		assert_eq!(receipt.status, Some(1.into()));
+
+		client_id
+	}
+
+	pub async fn update_client(&self, msg: Token) {
+		let method = self.method::<_, ()>("updateClient", (msg,)).unwrap();
+
+		let gas_estimate_update_client = method.estimate_gas().await.unwrap();
+		dbg!(gas_estimate_update_client);
+		let client_id = method.call().await.unwrap_contract_error();
+
+		let receipt = method.send().await.unwrap().await.unwrap().unwrap();
+		assert_eq!(receipt.status, Some(1.into()));
 	}
 }
 
