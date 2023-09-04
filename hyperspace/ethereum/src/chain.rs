@@ -442,16 +442,7 @@ impl Chain for EthereumClient {
 				);
 
 				let client_id = self.config.diamond_handler.as_ref().unwrap().create_client(token).await;
-				// let client_id = ibc_handler.create_client(token).await;
 				dbg!(&client_id);
-
-				/*
-					.confirmations(6) is used to wait for 6 blocks to be mined
-					but with anvil it is just wait for infinte time
-					just sleep for 10 seconds instead of waiting for 6 blocks
-					let receipt = method.send().await.unwrap();
-					let receipt = receipt.confirmations(6).await.unwrap().unwrap();
-				 */
 
 				thread::sleep(Duration::from_secs(5));
 
@@ -496,7 +487,6 @@ impl Chain for EthereumClient {
 				);
 
 				let _ = self.config.diamond_handler.as_ref().unwrap().update_client(token).await;
-				// let _ = ibc_handler.update_client(token).await;
 				thread::sleep(Duration::from_secs(5));
 
 				return Ok(());
@@ -505,28 +495,9 @@ impl Chain for EthereumClient {
 
 				let msg = MsgConnectionOpenInit::decode_vec(&msg.value).unwrap();
 				let token = msg_connection_open_init_token(msg);
-				// let connection_id = ibc_handler.connection_open_init(token).await;
 				let connection_id = self.config.diamond_handler.as_ref().unwrap().connection_open_init(token).await;
 				dbg!(connection_id);
-
 				return Ok(());
-
-				//there is no ignore field for EthAbiType so it is hard to reuse old struct and to create a tons of new one for each msg type is not a good idea
-				// #[derive(EthAbiType)]
-				// pub struct X{
-				// 	a: String,
-				// 	b: R,
-				// }
-
-				// #[derive(EthAbiType)]
-				// pub struct R{
-				// 	a: String,
-				// 	b: String,
-				// };
-
-				// use ethers::abi::Detokenize;
-				// use ethers::abi::Tokenize;
-				// let r = X::into_tokens(X{a: "hello".to_string(), b : R{ a: "hello".to_string(), b: "hello".to_string()}});
 			}
 			else if msg.type_url == ibc::core::ics03_connection::msgs::conn_open_ack::TYPE_URL{
 				let msg = MsgConnectionOpenAck::<LocalClientTypes>::decode_vec(&msg.value).unwrap();
@@ -630,9 +601,6 @@ impl Chain for EthereumClient {
 				self.config.diamond_handler.as_ref().unwrap().send_and_get_tuple(token, "recvPacket").await;
 				return Ok(());
 			}
-			
-
-
 			unimplemented!("does not support this msg type for now");
 		};
 
