@@ -2,6 +2,7 @@ use std::{future::Future, ops::Deref, path::PathBuf, str::FromStr, sync::Arc, ti
 
 use crate::utils::USE_GETH;
 use cast::revm::new;
+use ecdsa::SigningKey;
 use elliptic_curve::pkcs8::der::pem;
 use ethers::{
 	abi::{encode_packed, Token},
@@ -9,14 +10,14 @@ use ethers::{
 	core::k256::sha2::{Digest, Sha256},
 	prelude::{ContractFactory, ContractInstance, LocalWallet, TransactionReceipt},
 	types::{H256, U256},
-	utils::{keccak256, Anvil, AnvilInstance},
+	utils::{keccak256, Anvil, AnvilInstance}, signers::Wallet, providers::{Provider, Http},
 };
 use ethers_solc::{Artifact, ProjectCompileOutput, ProjectPathsConfig};
 use hyperspace_cosmos::client::{CosmosClient, CosmosClientConfig};
 use hyperspace_ethereum::{
 	client::EthRpcClient,
 	config::Config,
-	contract::{ibc_handler, IbcHandler, UnwrapContractError},
+	contract::{ibc_handler, IbcHandler, UnwrapContractError, DiamandHandler},
 	yui_types::IntoToken,
 };
 use ibc::{
@@ -72,7 +73,7 @@ mod utils;
 async fn hyperspace_ethereum_client_fixture<M>(
 	anvil: &ethers::utils::AnvilInstance,
 	utils::DeployYuiIbc { facet_cuts, deployed_facets, diamond, tendermint_client }: &utils::DeployYuiIbc<Arc<M>, M>,
-	client: Option<Arc<EthRpcClient>>,
+	client: Option<Arc<EthRpcClient>>, diamond_hanlder: Option<DiamandHandler>
 ) -> hyperspace_ethereum::client::EthereumClient {
 	let endpoint = if USE_GETH { "http://localhost:6001".to_string() } else { anvil.endpoint() };
 	let wallet_path = if USE_GETH {
@@ -117,6 +118,7 @@ async fn hyperspace_ethereum_client_fixture<M>(
 		channel_whitelist: vec![],
 		commitment_prefix: "".into(),
 		client_type: "07-tendermint".into(),
+		diamond_handler: diamond_hanlder,
 	})
 	.await
 	.unwrap();
@@ -311,12 +313,15 @@ async fn test_deploy_yui_ibc_and_create_eth_client() {
 
 	let mut yui_ibc =
 		utils::deploy_yui_ibc(&project_output, &diamond_project_output, client.clone()).await;
+
+	let diamond = DiamandHandler::new(yui_ibc.clone().deployed_facets, yui_ibc.clone().diamond);
+
 	/* ______________________________________________________________________________ */
 
 	/* ______________________________________________________________________________ */
 	//create ethereum hyperspace client
 	let mut hyperspace =
-		hyperspace_ethereum_client_fixture(&anvil, &yui_ibc, Some(client.clone())).await;
+		hyperspace_ethereum_client_fixture(&anvil, &yui_ibc, Some(client.clone()), Some(diamond.clone())).await;
 	/* ______________________________________________________________________________ */
 
 	/* ______________________________________________________________________________ */
@@ -343,6 +348,7 @@ async fn test_deploy_yui_ibc_and_create_eth_client() {
 		.unwrap();
 
 	//replace the tendermint client address in hyperspace config with a real one
+	hyperspace.config.ibc_handler_address = yui_ibc.diamond.address();
 	hyperspace.config.tendermint_client_address = tendermint_light_client.address();
 	yui_ibc.tendermint_client = tendermint_light_client;
 	/* ______________________________________________________________________________ */
@@ -394,7 +400,6 @@ async fn test_deploy_yui_ibc_and_create_eth_client() {
 	let msg = Any { type_url: msg.type_url(), value: msg.encode_vec().unwrap() };
 
 	let result = hyperspace.submit(vec![msg]).await.unwrap();
-	// return;
 	/* ______________________________________________________________________________ */
 
 	/* ______________________________________________________________________________ */
@@ -424,7 +429,6 @@ async fn test_deploy_yui_ibc_and_create_eth_client() {
 	assert_eq!(client_state.latest_height.revision_height, header.trusted_height.revision_height);
 	let result = hyperspace.submit(vec![msg]).await.unwrap();
 	/* ______________________________________________________________________________ */
-
 	/* ______________________________________________________________________________ */
 	//create conenction:
 	let msg = MsgConnectionOpenInit {
@@ -476,13 +480,6 @@ async fn test_deploy_yui_ibc_and_create_eth_client() {
 
 	/* ______________________________________________________________________________ */
 	//open try
-	let contract = hyperspace_ethereum::contract::get_contract_from_name(
-		hyperspace.config.ibc_handler_address.clone(),
-		Arc::clone(&hyperspace.http_rpc),
-		"contracts/core",
-		"OwnableIBCHandler",
-	);
-	let ibc_handler = IbcHandler::new(contract);
 
 	use hyperspace_ethereum::yui_types::ics03_connection::conn_open_try::*;
 	let yui_conn_try = YuiMsgConnectionOpenTry {
@@ -524,7 +521,7 @@ async fn test_deploy_yui_ibc_and_create_eth_client() {
 			"failed to verify clientState"
 		);
 	*/
-	ibc_handler.connection_open_try(yui_conn_try.into_token()).await;
+	diamond.connection_open_try(yui_conn_try.into_token()).await;
 	/* ______________________________________________________________________________ */
 
 	/* ______________________________________________________________________________ */
@@ -713,14 +710,14 @@ async fn test_deploy_yui_ibc_and_mock_client() {
 async fn test_hyperspace_ethereum_client() {
 	let DeployYuiIbcMockClient { anvil, yui_ibc, .. } =
 		deploy_yui_ibc_and_mock_client_fixture().await;
-	let _hyperspace = hyperspace_ethereum_client_fixture(&anvil, &yui_ibc, None).await;
+	let _hyperspace = hyperspace_ethereum_client_fixture(&anvil, &yui_ibc, None, None).await;
 }
 
 #[tokio::test]
 #[ignore]
 async fn test_ibc_client() {
 	let deploy = deploy_yui_ibc_and_mock_client_fixture().await;
-	let hyperspace = hyperspace_ethereum_client_fixture(&deploy.anvil, &deploy.yui_ibc, None).await;
+	let hyperspace = hyperspace_ethereum_client_fixture(&deploy.anvil, &deploy.yui_ibc, None, None).await;
 	let client_id = deploy_mock_client_fixture(&deploy).await;
 
 	let r = hyperspace
@@ -767,7 +764,7 @@ async fn test_ibc_client() {
 #[ignore]
 async fn test_ibc_connection() {
 	let deploy = deploy_yui_ibc_and_mock_client_fixture().await;
-	let hyperspace = hyperspace_ethereum_client_fixture(&deploy.anvil, &deploy.yui_ibc, None).await;
+	let hyperspace = hyperspace_ethereum_client_fixture(&deploy.anvil, &deploy.yui_ibc, None, None).await;
 	let client_id = deploy_mock_client_fixture(&deploy).await;
 
 	let connection_id = deploy.yui_ibc.connection_open_init(&client_id).await;
@@ -821,7 +818,7 @@ async fn test_ibc_connection() {
 #[ignore]
 async fn test_ibc_channel() {
 	let deploy = deploy_yui_ibc_and_mock_client_fixture().await;
-	let hyperspace = hyperspace_ethereum_client_fixture(&deploy.anvil, &deploy.yui_ibc, None).await;
+	let hyperspace = hyperspace_ethereum_client_fixture(&deploy.anvil, &deploy.yui_ibc, None, None).await;
 	let client_id = deploy_mock_client_fixture(&deploy).await;
 
 	let mock_module = deploy_mock_module_fixture(&deploy).await;
@@ -867,7 +864,7 @@ async fn test_ibc_channel() {
 async fn test_ibc_packet() {
 	let _ = env_logger::try_init();
 	let mut deploy = deploy_yui_ibc_and_mock_client_fixture().await;
-	let hyperspace = hyperspace_ethereum_client_fixture(&deploy.anvil, &deploy.yui_ibc, None).await;
+	let hyperspace = hyperspace_ethereum_client_fixture(&deploy.anvil, &deploy.yui_ibc, None, None).await;
 	let client_id = deploy_mock_client_fixture(&deploy).await;
 
 	let mock_module = deploy_mock_module_fixture(&deploy).await;

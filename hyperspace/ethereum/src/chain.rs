@@ -401,11 +401,11 @@ impl Chain for EthereumClient {
 		let contract = crate::contract::get_contract_from_name(
 			self.config.ibc_handler_address.clone(),
 			Arc::clone(&self.http_rpc),
-			"contracts/core",
-			"OwnableIBCHandler"
+			"contracts/diamond",
+			"Diamond"
 		);
 
-		let ibc_handler = IbcHandler::new(contract);
+		// let ibc_handler = IbcHandler::new(contract);
 
 		let msg = messages.iter().next();
 		if let Some(msg) = msg {
@@ -441,16 +441,8 @@ impl Chain for EthereumClient {
 					]
 				);
 
-				let client_id = ibc_handler.create_client(token).await;
+				let client_id = self.config.diamond_handler.as_ref().unwrap().create_client(token).await;
 				dbg!(&client_id);
-
-				/*
-					.confirmations(6) is used to wait for 6 blocks to be mined
-					but with anvil it is just wait for infinte time
-					just sleep for 10 seconds instead of waiting for 6 blocks
-					let receipt = method.send().await.unwrap();
-					let receipt = receipt.confirmations(6).await.unwrap().unwrap();
-				 */
 
 				thread::sleep(Duration::from_secs(5));
 
@@ -493,8 +485,8 @@ impl Chain for EthereumClient {
 						EthersToken::Bytes(client_state),
 					]
 				);
-				let _ = ibc_handler.update_client(token).await;
 
+				let _ = self.config.diamond_handler.as_ref().unwrap().update_client(token).await;
 				thread::sleep(Duration::from_secs(5));
 
 				return Ok(());
@@ -503,27 +495,9 @@ impl Chain for EthereumClient {
 
 				let msg = MsgConnectionOpenInit::decode_vec(&msg.value).unwrap();
 				let token = msg_connection_open_init_token(msg);
-				let connection_id = ibc_handler.connection_open_init(token).await;
+				let connection_id = self.config.diamond_handler.as_ref().unwrap().connection_open_init(token).await;
 				dbg!(connection_id);
-
 				return Ok(());
-
-				//there is no ignore field for EthAbiType so it is hard to reuse old struct and to create a tons of new one for each msg type is not a good idea
-				// #[derive(EthAbiType)]
-				// pub struct X{
-				// 	a: String,
-				// 	b: R,
-				// }
-
-				// #[derive(EthAbiType)]
-				// pub struct R{
-				// 	a: String,
-				// 	b: String,
-				// };
-
-				// use ethers::abi::Detokenize;
-				// use ethers::abi::Tokenize;
-				// let r = X::into_tokens(X{a: "hello".to_string(), b : R{ a: "hello".to_string(), b: "hello".to_string()}});
 			}
 			else if msg.type_url == ibc::core::ics03_connection::msgs::conn_open_ack::TYPE_URL{
 				let msg = MsgConnectionOpenAck::<LocalClientTypes>::decode_vec(&msg.value).unwrap();
@@ -543,8 +517,7 @@ impl Chain for EthereumClient {
 				};
 				
 				let token = msg_connection_open_ack_token(msg, client_state);
-				ibc_handler.connection_open_ack(token).await;
-
+				let connection_id = self.config.diamond_handler.as_ref().unwrap().connection_open_ack(token).await;
 				return Ok(());
 			}
 			else if msg.type_url == ibc::core::ics03_connection::msgs::conn_open_try::TYPE_URL{
@@ -564,51 +537,50 @@ impl Chain for EthereumClient {
 				};
 
 				let token = msg_connection_open_try_token(msg, client_state);
-				ibc_handler.connection_open_try(token).await;
-				
+				self.config.diamond_handler.as_ref().unwrap().connection_open_try(token).await;
 				return Ok(());
 			}
 			else if msg.type_url == ibc::core::ics03_connection::msgs::conn_open_confirm::TYPE_URL{
 				let msg = MsgConnectionOpenConfirm::decode_vec(&msg.value).unwrap();
 				let token = msg_connection_open_confirm_token(msg);
-				ibc_handler.connection_open_confirm(token).await;
+				self.config.diamond_handler.as_ref().unwrap().connection_open_confirm(token).await;
 				return Ok(());
 			}
 			
 			else if msg.type_url == channel_msgs::chan_open_init::TYPE_URL{
 				let msg = MsgChannelOpenInit::decode_vec(&msg.value).unwrap();
 				let token = msg.into_token();
-				let channel_id = ibc_handler.send::<String>(token, "channelOpenInit").await;
+				let channel_id = self.config.diamond_handler.as_ref().unwrap().channel_open_init(token).await;
 				return Ok(());
 			}
 			else if msg.type_url == channel_msgs::chan_open_try::TYPE_URL{
 				let msg = MsgChannelOpenTry::decode_vec(&msg.value).unwrap();
 				let token = msg.into_token();
-				let channel_id = ibc_handler.send::<String>(token, "channelOpenTry").await;
+				let channel_id = self.config.diamond_handler.as_ref().unwrap().channel_open_try(token).await;
 				return Ok(());
 			}
 			else if msg.type_url == channel_msgs::chan_open_ack::TYPE_URL{	
 				let msg = MsgChannelOpenAck::decode_vec(&msg.value).unwrap();
 				let token = msg.into_token();
-				let _ = ibc_handler.send_and_get_tuple(token, "channelOpenAck").await;
+				self.config.diamond_handler.as_ref().unwrap().send_and_get_tuple(token, "channelOpenAck").await;
 				return Ok(());
 			}
 			else if msg.type_url == channel_msgs::chan_open_confirm::TYPE_URL{
 				let msg = MsgChannelOpenConfirm::decode_vec(&msg.value).unwrap();
 				let token = msg.into_token();
-				let _ = ibc_handler.send_and_get_tuple(token, "channelOpenConfirm").await;
+				self.config.diamond_handler.as_ref().unwrap().send_and_get_tuple(token, "channelOpenConfirm").await;
 				return Ok(());
 			}
 			else if msg.type_url == channel_msgs::chan_close_init::TYPE_URL{
 				let msg = MsgChannelCloseInit::decode_vec(&msg.value).unwrap();
 				let token = msg.into_token();
-				let _ = ibc_handler.send_and_get_tuple(token, "channelCloseInit").await;
+				self.config.diamond_handler.as_ref().unwrap().send_and_get_tuple(token, "channelCloseInit").await;
 				return Ok(());
 			}
 			else if msg.type_url == channel_msgs::chan_close_confirm::TYPE_URL{
 				let msg = MsgChannelCloseConfirm::decode_vec(&msg.value).unwrap();
 				let token = msg.into_token();
-				let _ = ibc_handler.send_and_get_tuple(token, "channelCloseConfirm").await;
+				self.config.diamond_handler.as_ref().unwrap().send_and_get_tuple(token, "channelCloseConfirm").await;
 				return Ok(());
 			}
 			else if msg.type_url == channel_msgs::timeout_on_close::TYPE_URL{
@@ -620,18 +592,15 @@ impl Chain for EthereumClient {
 			else if msg.type_url == channel_msgs::acknowledgement::TYPE_URL{
 				let msg = MsgAcknowledgement::decode_vec(&msg.value).unwrap();
 				let token = msg.into_token();
-				let _ = ibc_handler.send_and_get_tuple(token, "acknowledgePacket").await;
+				self.config.diamond_handler.as_ref().unwrap().send_and_get_tuple(token, "acknowledgePacket").await;
 				return Ok(());
 			}
 			else if msg.type_url == channel_msgs::recv_packet::TYPE_URL{
 				let msg = MsgRecvPacket::decode_vec(&msg.value).unwrap();
 				let token = msg.into_token();
-				let _ = ibc_handler.send_and_get_tuple(token, "recvPacket").await;
+				self.config.diamond_handler.as_ref().unwrap().send_and_get_tuple(token, "recvPacket").await;
 				return Ok(());
 			}
-			
-
-
 			unimplemented!("does not support this msg type for now");
 		};
 
