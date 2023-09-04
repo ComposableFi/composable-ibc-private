@@ -313,9 +313,6 @@ async fn test_deploy_yui_ibc_and_create_eth_client() {
 
 	let mut yui_ibc =
 		utils::deploy_yui_ibc(&project_output, &diamond_project_output, client.clone()).await;
-	use ethers::middleware::SignerMiddleware;
-	// type t = ContractInstance<Arc<SignerMiddleware<Provider<Http>, Wallet<SigningKey<Secp256k1>>>>, SignerMiddleware<Provider<Http>, Wallet<SigningKey<Secp256k1>>>>;
-	// let aaaaaaaaaaaaaaaaasssssssssssssssaaar = yui_ibc.clone().diamond;
 
 	let diamond = DiamandHandler::new(yui_ibc.clone().deployed_facets, yui_ibc.clone().diamond);
 
