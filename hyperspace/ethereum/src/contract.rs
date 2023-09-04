@@ -111,6 +111,89 @@ where
 		let receipt = method.send().await.unwrap().await.unwrap().unwrap();
 		assert_eq!(receipt.status, Some(1.into()));
 	}
+
+	pub async fn connection_open_ack(&self, msg: Token) {
+		let method = self.method::<_, ()>("connectionOpenAck", (msg,)).unwrap();
+
+		let gas_estimate_connection_open = method.estimate_gas().await.unwrap();
+		dbg!(gas_estimate_connection_open);
+		let _ = method.call().await.unwrap_contract_error();
+
+		let receipt = method.send().await.unwrap().await.unwrap().unwrap();
+		assert_eq!(receipt.status, Some(1.into()));
+	}
+
+	pub async fn connection_open_try(&self, msg: Token) -> String {
+		let method = self.method::<_, String>("connectionOpenTry", (msg,)).unwrap();
+
+		let gas_estimate_connection_open_try = method.estimate_gas().await.unwrap();
+		dbg!(gas_estimate_connection_open_try);
+		let id = method.call().await.unwrap_contract_error();
+
+		let receipt = method.send().await.unwrap().await.unwrap().unwrap();
+		assert_eq!(receipt.status, Some(1.into()));
+		id
+	}
+
+	pub async fn connection_open_init(&self, msg: Token) -> String {
+		let method = self.method::<_, String>("connectionOpenInit", (msg,)).unwrap();
+
+		let gas_estimate_connection_open_try = method.estimate_gas().await.unwrap();
+		dbg!(gas_estimate_connection_open_try);
+		let id = method.call().await.unwrap_contract_error();
+
+		let receipt = method.send().await.unwrap().await.unwrap().unwrap();
+		assert_eq!(receipt.status, Some(1.into()));
+		id
+	}
+
+	pub async fn connection_open_confirm(&self, msg: Token) {
+		let method = self.method::<_, ()>("connectionOpenConfirm", (msg,)).unwrap();
+
+		let gas_estimate_connection_open_confirm = method.estimate_gas().await.unwrap();
+		dbg!(gas_estimate_connection_open_confirm);
+		let _ = method.call().await.unwrap_contract_error();
+
+		let receipt = method.send().await.unwrap().await.unwrap().unwrap();
+		assert_eq!(receipt.status, Some(1.into()));
+	}
+
+	pub async fn channel_open_init(&self, msg: Token) -> String {
+		let method = self.method::<_, String>("channelOpenInit", (msg,)).unwrap();
+
+		let gas_estimate_connection_id = method.estimate_gas().await.unwrap();
+		dbg!(gas_estimate_connection_id);
+		let connection_id = method.call().await.unwrap_contract_error();
+
+		let receipt = method.send().await.unwrap().await.unwrap().unwrap();
+		assert_eq!(receipt.status, Some(1.into()));
+		connection_id
+	}
+
+	pub async fn channel_open_try(&self, msg: Token) -> String {
+		let method = self.method::<_, String>("channelOpenTry", (msg,)).unwrap();
+
+		let gas_estimate_connection_id = method.estimate_gas().await.unwrap();
+		dbg!(gas_estimate_connection_id);
+		let connection_id = method.call().await.unwrap_contract_error();
+
+		let receipt = method.send().await.unwrap().await.unwrap().unwrap();
+		assert_eq!(receipt.status, Some(1.into()));
+		connection_id
+	}
+
+	pub async fn send_and_get_tuple(&self, msg: Token, method_name: impl AsRef<str>) -> () {
+		let method = self.method::<_, ()>(method_name.as_ref(), (msg,)).unwrap();
+
+		let gas_estimate = method.estimate_gas().await.unwrap();
+		dbg!(gas_estimate);
+		let ret = method.call().await.unwrap_contract_error();
+
+		let receipt = method.send().await.unwrap().await.unwrap().unwrap();
+		assert_eq!(receipt.status, Some(1.into()));
+		ret
+	}
+
 }
 
 impl<M> IbcHandler<M>
