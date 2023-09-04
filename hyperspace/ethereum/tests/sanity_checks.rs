@@ -324,7 +324,7 @@ async fn test_deploy_yui_ibc_and_create_eth_client() {
 	/* ______________________________________________________________________________ */
 	//create ethereum hyperspace client
 	let mut hyperspace =
-		hyperspace_ethereum_client_fixture(&anvil, &yui_ibc, Some(client.clone()), Some(diamond)).await;
+		hyperspace_ethereum_client_fixture(&anvil, &yui_ibc, Some(client.clone()), Some(diamond.clone())).await;
 	/* ______________________________________________________________________________ */
 
 	/* ______________________________________________________________________________ */
@@ -403,7 +403,6 @@ async fn test_deploy_yui_ibc_and_create_eth_client() {
 	let msg = Any { type_url: msg.type_url(), value: msg.encode_vec().unwrap() };
 
 	let result = hyperspace.submit(vec![msg]).await.unwrap();
-	// return;
 	/* ______________________________________________________________________________ */
 
 	/* ______________________________________________________________________________ */
@@ -433,7 +432,6 @@ async fn test_deploy_yui_ibc_and_create_eth_client() {
 	assert_eq!(client_state.latest_height.revision_height, header.trusted_height.revision_height);
 	let result = hyperspace.submit(vec![msg]).await.unwrap();
 	/* ______________________________________________________________________________ */
-
 	/* ______________________________________________________________________________ */
 	//create conenction:
 	let msg = MsgConnectionOpenInit {
@@ -485,13 +483,6 @@ async fn test_deploy_yui_ibc_and_create_eth_client() {
 
 	/* ______________________________________________________________________________ */
 	//open try
-	let contract = hyperspace_ethereum::contract::get_contract_from_name(
-		hyperspace.config.ibc_handler_address.clone(),
-		Arc::clone(&hyperspace.http_rpc),
-		"contracts/core",
-		"OwnableIBCHandler",
-	);
-	let ibc_handler = IbcHandler::new(contract);
 
 	use hyperspace_ethereum::yui_types::ics03_connection::conn_open_try::*;
 	let yui_conn_try = YuiMsgConnectionOpenTry {
@@ -533,7 +524,7 @@ async fn test_deploy_yui_ibc_and_create_eth_client() {
 			"failed to verify clientState"
 		);
 	*/
-	ibc_handler.connection_open_try(yui_conn_try.into_token()).await;
+	diamond.connection_open_try(yui_conn_try.into_token()).await;
 	/* ______________________________________________________________________________ */
 
 	/* ______________________________________________________________________________ */

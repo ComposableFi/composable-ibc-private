@@ -405,7 +405,7 @@ impl Chain for EthereumClient {
 			"Diamond"
 		);
 
-		let ibc_handler = IbcHandler::new(contract);
+		// let ibc_handler = IbcHandler::new(contract);
 
 		let msg = messages.iter().next();
 		if let Some(msg) = msg {
@@ -495,7 +495,7 @@ impl Chain for EthereumClient {
 					]
 				);
 
-				let _ = self.config.diamond_handler.as_ref().unwrap().create_client(token).await;
+				let _ = self.config.diamond_handler.as_ref().unwrap().update_client(token).await;
 				// let _ = ibc_handler.update_client(token).await;
 				thread::sleep(Duration::from_secs(5));
 
@@ -505,7 +505,8 @@ impl Chain for EthereumClient {
 
 				let msg = MsgConnectionOpenInit::decode_vec(&msg.value).unwrap();
 				let token = msg_connection_open_init_token(msg);
-				let connection_id = ibc_handler.connection_open_init(token).await;
+				// let connection_id = ibc_handler.connection_open_init(token).await;
+				let connection_id = self.config.diamond_handler.as_ref().unwrap().connection_open_init(token).await;
 				dbg!(connection_id);
 
 				return Ok(());
@@ -545,8 +546,7 @@ impl Chain for EthereumClient {
 				};
 				
 				let token = msg_connection_open_ack_token(msg, client_state);
-				ibc_handler.connection_open_ack(token).await;
-
+				let connection_id = self.config.diamond_handler.as_ref().unwrap().connection_open_ack(token).await;
 				return Ok(());
 			}
 			else if msg.type_url == ibc::core::ics03_connection::msgs::conn_open_try::TYPE_URL{
@@ -566,51 +566,50 @@ impl Chain for EthereumClient {
 				};
 
 				let token = msg_connection_open_try_token(msg, client_state);
-				ibc_handler.connection_open_try(token).await;
-				
+				self.config.diamond_handler.as_ref().unwrap().connection_open_try(token).await;
 				return Ok(());
 			}
 			else if msg.type_url == ibc::core::ics03_connection::msgs::conn_open_confirm::TYPE_URL{
 				let msg = MsgConnectionOpenConfirm::decode_vec(&msg.value).unwrap();
 				let token = msg_connection_open_confirm_token(msg);
-				ibc_handler.connection_open_confirm(token).await;
+				self.config.diamond_handler.as_ref().unwrap().connection_open_confirm(token).await;
 				return Ok(());
 			}
 			
 			else if msg.type_url == channel_msgs::chan_open_init::TYPE_URL{
 				let msg = MsgChannelOpenInit::decode_vec(&msg.value).unwrap();
 				let token = msg.into_token();
-				let channel_id = ibc_handler.send::<String>(token, "channelOpenInit").await;
+				let channel_id = self.config.diamond_handler.as_ref().unwrap().channel_open_init(token).await;
 				return Ok(());
 			}
 			else if msg.type_url == channel_msgs::chan_open_try::TYPE_URL{
 				let msg = MsgChannelOpenTry::decode_vec(&msg.value).unwrap();
 				let token = msg.into_token();
-				let channel_id = ibc_handler.send::<String>(token, "channelOpenTry").await;
+				let channel_id = self.config.diamond_handler.as_ref().unwrap().channel_open_try(token).await;
 				return Ok(());
 			}
 			else if msg.type_url == channel_msgs::chan_open_ack::TYPE_URL{	
 				let msg = MsgChannelOpenAck::decode_vec(&msg.value).unwrap();
 				let token = msg.into_token();
-				let _ = ibc_handler.send_and_get_tuple(token, "channelOpenAck").await;
+				self.config.diamond_handler.as_ref().unwrap().send_and_get_tuple(token, "channelOpenAck").await;
 				return Ok(());
 			}
 			else if msg.type_url == channel_msgs::chan_open_confirm::TYPE_URL{
 				let msg = MsgChannelOpenConfirm::decode_vec(&msg.value).unwrap();
 				let token = msg.into_token();
-				let _ = ibc_handler.send_and_get_tuple(token, "channelOpenConfirm").await;
+				self.config.diamond_handler.as_ref().unwrap().send_and_get_tuple(token, "channelOpenConfirm").await;
 				return Ok(());
 			}
 			else if msg.type_url == channel_msgs::chan_close_init::TYPE_URL{
 				let msg = MsgChannelCloseInit::decode_vec(&msg.value).unwrap();
 				let token = msg.into_token();
-				let _ = ibc_handler.send_and_get_tuple(token, "channelCloseInit").await;
+				self.config.diamond_handler.as_ref().unwrap().send_and_get_tuple(token, "channelCloseInit").await;
 				return Ok(());
 			}
 			else if msg.type_url == channel_msgs::chan_close_confirm::TYPE_URL{
 				let msg = MsgChannelCloseConfirm::decode_vec(&msg.value).unwrap();
 				let token = msg.into_token();
-				let _ = ibc_handler.send_and_get_tuple(token, "channelCloseConfirm").await;
+				self.config.diamond_handler.as_ref().unwrap().send_and_get_tuple(token, "channelCloseConfirm").await;
 				return Ok(());
 			}
 			else if msg.type_url == channel_msgs::timeout_on_close::TYPE_URL{
@@ -622,13 +621,13 @@ impl Chain for EthereumClient {
 			else if msg.type_url == channel_msgs::acknowledgement::TYPE_URL{
 				let msg = MsgAcknowledgement::decode_vec(&msg.value).unwrap();
 				let token = msg.into_token();
-				let _ = ibc_handler.send_and_get_tuple(token, "acknowledgePacket").await;
+				self.config.diamond_handler.as_ref().unwrap().send_and_get_tuple(token, "acknowledgePacket").await;
 				return Ok(());
 			}
 			else if msg.type_url == channel_msgs::recv_packet::TYPE_URL{
 				let msg = MsgRecvPacket::decode_vec(&msg.value).unwrap();
 				let token = msg.into_token();
-				let _ = ibc_handler.send_and_get_tuple(token, "recvPacket").await;
+				self.config.diamond_handler.as_ref().unwrap().send_and_get_tuple(token, "recvPacket").await;
 				return Ok(());
 			}
 			
