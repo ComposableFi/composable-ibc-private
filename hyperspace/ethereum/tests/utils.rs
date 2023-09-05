@@ -221,11 +221,6 @@ pub mod mock {
 
 #[derive(Debug)]
 pub struct DeployYuiIbc<B, M> {
-	// pub ibc_client: ContractInstance<B, M>,
-	// pub ibc_connection: ContractInstance<B, M>,
-	// pub ibc_channel_handshake: ContractInstance<B, M>,
-	// pub ibc_packet: ContractInstance<B, M>,
-	// pub ibc_handler: ContractInstance<B, M>,
 	pub facet_cuts: Vec<FacetCut>,
 	pub deployed_facets: Vec<ContractInstance<B, M>>,
 	pub diamond: ContractInstance<B, M>,
@@ -467,10 +462,6 @@ where
 {
 	fn clone(&self) -> Self {
 		Self {
-			// ibc_client: self.ibc_client.clone(),
-			// ibc_connection: self.ibc_connection.clone(),
-			// ibc_channel_handshake: self.ibc_channel_handshake.clone(),
-			// ibc_packet: self.ibc_packet.clone(),
 			facet_cuts: self.facet_cuts.clone(),
 			deployed_facets: self.deployed_facets.clone(),
 			diamond: self.diamond.clone(),

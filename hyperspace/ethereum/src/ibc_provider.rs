@@ -858,10 +858,7 @@ impl IbcProvider for EthereumClient {
 
 		// hash.0.
 		let event_filter = contract
-			.event_for_name::<SendPacketFilter>(
-				"SendPacket",
-				// "SendPacket(uint64,string,string,(uint64,uint64),uint64,bytes)",
-			)
+			.event_for_name::<SendPacketFilter>("SendPacket")
 			.expect("contract is missing SendPacket event")
 			.address(ValueOrArray::Value(self.config.ibc_handler_address.clone()))
 			.from_block(BlockNumber::Earliest) // TODO: use contract creation height

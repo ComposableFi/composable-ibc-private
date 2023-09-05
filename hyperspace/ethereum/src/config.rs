@@ -73,18 +73,6 @@ pub struct Config {
 	/// address of the OwnableIBCHandler contract.
 	#[serde(deserialize_with = "address_de")]
 	pub ibc_handler_address: Address,
-	// /// address of the IBCPacket contract.
-	// #[serde(deserialize_with = "address_de")]
-	// pub ibc_packet_address: Address,
-	// /// address of the IBCClient contract.
-	// #[serde(deserialize_with = "address_de")]
-	// pub ibc_client_address: Address,
-	// /// address of the IBCConnection contract.
-	// #[serde(deserialize_with = "address_de")]
-	// pub ibc_connection_address: Address,
-	// /// address of the IBCChannelHandshake contract.
-	// #[serde(deserialize_with = "address_de")]
-	// pub ibc_channel_handshake_address: Address,
 	/// address of the IBCChannelHandshake contract.
 	#[serde(deserialize_with = "address_de")]
 	pub tendermint_client_address: Address,
@@ -108,7 +96,7 @@ pub struct Config {
 
 	pub client_type: String,
 	#[serde(skip)]
-	pub diamond_handler: Option<DiamandHandler>
+	pub diamond_handler: Option<DiamandHandler>,
 }
 
 impl Config {
