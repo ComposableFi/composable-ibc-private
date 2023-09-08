@@ -1418,11 +1418,15 @@ impl IbcProvider for EthereumClient {
 			.client()
 			.get_block(BlockId::Number(BlockNumber::Number(execution_header.block_number.into())))
 			.await
-			.unwrap()
-			.unwrap();
+			.map_err(
+				|err| ClientError::MiddlewareError(err),
+			)?
+			.ok_or(
+				ClientError::Other(format!("not able to find a block : {}", execution_header.block_number.to_string())),
+			)?;
 
 		dbg!(&block.state_root);
-		dbg!(&block.hash.unwrap());
+		dbg!(&block.hash.unwrap_or_default());
 		dbg!(&state.state_roots.iter().take(10).collect::<Vec<_>>());
 		dbg!(&state.block_roots.iter().take(10).collect::<Vec<_>>());
 		dbg!(&block_header.state_root);
@@ -1443,7 +1447,9 @@ impl IbcProvider for EthereumClient {
 				// block.timestamp.as_u64() as i64,
 				0,
 			)
-			.unwrap(),
+			.map_err(
+				|err| ClientError::Other(format!("failed to get timestamp in initialize_client_state: {}, timestamp{}", err, execution_header.timestamp)),
+			)?.into(),
 			root: CommitmentRoot { bytes: execution_header.state_root.to_vec() },
 			// root: CommitmentRoot { bytes: block.state_root.0.to_vec() },
 		});
@@ -1459,10 +1465,16 @@ impl IbcProvider for EthereumClient {
 			.client()
 			.get_block(BlockId::Hash(block_hash))
 			.await
-			.unwrap()
-			.unwrap()
+			.map_err(
+				|err| ClientError::MiddlewareError(err)
+			)?
+			.ok_or(
+				ClientError::Other(format!("not able to find a block : {}", block_hash.to_string()))
+			)?
 			.number
-			.unwrap();
+			.ok_or(
+				ClientError::Other(format!("not able to find a block number with hash: {}", block_hash.to_string()))
+			)?;
 		let event_filter = self
 			.yui
 			.event_for_name::<GeneratedClientIdentifierFilter>("GeneratedClientIdentifier")
@@ -1475,12 +1487,18 @@ impl IbcProvider for EthereumClient {
 			.client()
 			.get_logs(&event_filter.filter)
 			.await
-			.unwrap()
+			.map_err(
+				|err| ClientError::MiddlewareError(err)
+			)?
 			.into_iter()
 			.find(|log| log.transaction_hash.expect("tx hash should exist") == tx_hash)
-			.unwrap();
+			.ok_or(
+				ClientError::Other(format!("not able to find a log with tx hash: {}", tx_hash.to_string()))
+			)?;
 
-		let decoded_log = GeneratedClientIdentifierFilter::decode_log(&log.clone().into()).unwrap();
+		let decoded_log = GeneratedClientIdentifierFilter::decode_log(&log.clone().into()).map_err(
+			|err| ClientError::Other(format!("failed to decode log in query_client_id_from_tx_hash: {}", err))
+		)?;
 		Ok(decoded_log.0.parse()?)
 	}
 
