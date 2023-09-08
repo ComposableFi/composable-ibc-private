@@ -1510,10 +1510,16 @@ impl IbcProvider for EthereumClient {
 			.client()
 			.get_block(BlockId::Hash(block_hash))
 			.await
-			.unwrap()
-			.unwrap()
+			.map_err(
+				|err| ClientError::MiddlewareError(err),
+			)?
+			.ok_or(
+				ClientError::Other(format!("not able to find a block with hash: {}", block_hash.to_string())),
+			)?
 			.number
-			.unwrap();
+			.ok_or(
+				ClientError::Other(format!("not able to find a block number with hash: {}", block_hash.to_string())),
+			)?;
 		let event_filter = self
 			.yui
 			.event_for_name::<OpenInitConnectionFilter>("OpenInitConnection")
@@ -1526,12 +1532,18 @@ impl IbcProvider for EthereumClient {
 			.client()
 			.get_logs(&event_filter.filter)
 			.await
-			.unwrap()
+			.map_err(
+				|err| ClientError::MiddlewareError(err),
+			)?
 			.into_iter()
 			.find(|log| log.transaction_hash.expect("tx hash should exist") == tx_hash)
-			.unwrap();
+			.ok_or(
+				ClientError::Other(format!("not able to find a log with tx hash: {}", tx_hash.to_string())),
+			)?;
 
-		let decoded_log = OpenInitConnectionFilter::decode_log(&log.clone().into()).unwrap();
+		let decoded_log = OpenInitConnectionFilter::decode_log(&log.clone().into()).map_err(
+			|err| ClientError::Other(format!("failed to decode OpenInitConnectionFilter in query_connection_id_from_tx_hash: {}", err)),
+		)?;
 		Ok(decoded_log.connection_id.parse()?)
 	}
 
@@ -1543,10 +1555,16 @@ impl IbcProvider for EthereumClient {
 			.client()
 			.get_block(BlockId::Hash(block_hash))
 			.await
-			.unwrap()
-			.unwrap()
+			.map_err(
+				|err| ClientError::MiddlewareError(err),
+			)?
+			.ok_or(
+				ClientError::Other(format!("not able to find a block with hash: {}", block_hash.to_string())),
+			)?
 			.number
-			.unwrap();
+			.ok_or(
+				ClientError::Other(format!("not able to find a block number with hash: {}", block_hash.to_string())),
+			)?;
 		let event_filter = self
 			.yui
 			.event_for_name::<OpenInitChannelFilter>("OpenInitChannel")
@@ -1559,12 +1577,25 @@ impl IbcProvider for EthereumClient {
 			.client()
 			.get_logs(&event_filter.filter)
 			.await
-			.unwrap()
+			.map_err(
+				|err| ClientError::MiddlewareError(err),
+			)?
 			.into_iter()
-			.find(|log| log.transaction_hash.expect("tx hash should exist") == tx_hash)
-			.unwrap();
+			.find(|log| 
+				if let Some(transaction_hash) = &log.transaction_hash {
+					*transaction_hash == tx_hash
+				} else {
+					log::error!(target: "hyperspace_ethereum", "tx hash should exist: {tx_hash}");
+					return false;
+				}
+			)
+			.ok_or(
+				ClientError::Other(format!("not able to find a log with tx hash: {}", tx_hash.to_string())),
+			)?;
 
-		let decoded_log = OpenInitChannelFilter::decode_log(&log.clone().into()).unwrap();
+		let decoded_log = OpenInitChannelFilter::decode_log(&log.clone().into()).map_err(
+			|err| ClientError::Other(format!("failed to decode OpenInitChannelFilter in query_channel_id_from_tx_hash: {}", err)),
+		)?;
 		Ok((decoded_log.channel_id.parse()?, decoded_log.port_id.parse()?))
 	}
 
