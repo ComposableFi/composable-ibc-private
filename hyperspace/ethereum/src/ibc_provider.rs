@@ -934,7 +934,9 @@ impl IbcProvider for EthereumClient {
 			.block(BlockId::Number(BlockNumber::Number(at.revision_height.into())))
 			.call()
 			.await
-			.unwrap();
+			.map_err(
+				|err| ClientError::Other(format!("failed to query_packet_acknowledgements: {}", err)),
+			)?;
 		let mut seqs = vec![];
 		for i in 0..256u64 {
 			if bitmap.bit(i as _).into() {
@@ -1055,43 +1057,57 @@ impl IbcProvider for EthereumClient {
 				data.into_iter().map(hex::encode).collect::<Vec<_>>().join(", ")
 			);
 		}
-		let mut logs = self.yui.diamond.client().get_logs(&event_filter.filter).await.unwrap();
+		let mut logs = self.yui.diamond.client().get_logs(&event_filter.filter).await.map_err(
+			|err| ClientError::Other(format!("failed to get logs: {}", err)),
+		)?;
 		let logs2 = self
 			.yui
 			.bank
 			.as_ref()
-			.unwrap()
+			.ok_or(
+				ClientError::Other("bank contract not found".to_string()),
+			)?
 			.client()
 			.get_logs(&event_filter.filter)
 			.await
-			.unwrap();
+			.map_err(
+				|err| ClientError::Other(format!("failed to get logs: {}", err)),
+			)?;
 		logs.extend(logs2);
 		let channel = self.query_channel_end(at, channel_id, port_id).await?;
 
 		let channel = channel.channel.expect("channel is none");
 		let counterparty = channel.counterparty.expect("counterparty is none");
-		Ok(logs
-			.into_iter()
-			.map(move |log| {
-				let value = SendPacketFilter::decode_log(&log.clone().into()).unwrap();
-				PacketInfo {
-					height: Some(log.block_number.unwrap().as_u64().into()),
-					source_port: source_port.clone(),
-					source_channel: source_channel.clone(),
-					destination_port: counterparty.port_id.clone(),
-					destination_channel: counterparty.channel_id.clone(),
-					sequence: value.sequence,
-					timeout_height: value.timeout_height.into(),
-					timeout_timestamp: value.timeout_timestamp,
-					data: value.data.to_vec(),
-					channel_order: Order::from_i32(channel.ordering)
-						.map_err(|_| Self::Error::Other("invalid channel order".to_owned()))
-						.unwrap()
-						.to_string(),
-					ack: None,
-				}
-			})
-			.collect())
+
+		let mut ret = vec![];
+		
+		for log in logs.into_iter() {
+			log::debug!(target: "hyperspace_ethereum", "log: {:?}", log);
+			let value = SendPacketFilter::decode_log(&log.clone().into()).map_err(
+				|err| ClientError::Other(format!("failed to decode log: {}", err)),
+			)?;
+			let packet_info = PacketInfo {
+				height: Some(log.block_number.ok_or(
+					ClientError::Other("block number not found".to_string()),
+				)?.as_u64().into()),
+				source_port: source_port.clone(),
+				source_channel: source_channel.clone(),
+				destination_port: counterparty.port_id.clone(),
+				destination_channel: counterparty.channel_id.clone(),
+				sequence: value.sequence,
+				timeout_height: value.timeout_height.into(),
+				timeout_timestamp: value.timeout_timestamp,
+				data: value.data.to_vec(),
+				channel_order: Order::from_i32(channel.ordering)
+					.map_err(|_| 
+						ClientError::Other("invalid channel order".to_string())
+					)?
+					.to_string(),
+				ack: None,
+			};
+			ret.push(packet_info);
+		}
+		Ok(ret)
 	}
 
 	async fn query_received_packets(
