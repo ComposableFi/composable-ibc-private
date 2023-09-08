@@ -1145,9 +1145,13 @@ impl IbcProvider for EthereumClient {
 				)])))
 			});
 
-		let logs = self.yui.diamond.client().get_logs(&event_filter.filter).await.unwrap();
+		let logs = self.yui.diamond.client().get_logs(&event_filter.filter).await.map_err(
+			|err| ClientError::Other(format!("failed to get logs in query_received_packets: {}", err)),
+		)?;
 		let channel = self.query_channel_end(at, channel_id, port_id).await?;
-		let channel = channel.channel.expect("channel is none");
+		let channel = channel.channel.ok_or(
+			ClientError::Other("channel is none".to_string()),
+		)?;
 
 		let acks_filter = self
 			.yui
@@ -1177,33 +1181,40 @@ impl IbcProvider for EthereumClient {
 		let mut acks_map = acks_filter
 			.query()
 			.await
-			.unwrap()
+			.map_err(
+				|err| ClientError::Other(format!("failed to get acks_map in query_received_packets: {}", err)),
+			)?
 			.into_iter()
 			.map(|ack| (ack.sequence, ack.acknowledgement.to_vec()))
 			.collect::<HashMap<_, _>>();
 
-		Ok(logs
-			.into_iter()
-			.map(move |log| {
-				let value = RecvPacketFilter::decode_log(&log.clone().into()).unwrap();
-				PacketInfo {
-					height: Some(log.block_number.unwrap().as_u64().into()),
-					source_port: value.source_port.clone(),
-					source_channel: value.source_channel.clone(),
-					destination_port: destination_port.clone(),
-					destination_channel: destination_channel.clone(),
-					sequence: value.sequence,
-					timeout_height: value.timeout_height.into(),
-					timeout_timestamp: value.timeout_timestamp,
-					data: value.data.to_vec(),
-					channel_order: Order::from_i32(channel.ordering)
-						.map_err(|_| Self::Error::Other("invalid channel order".to_owned()))
-						.unwrap()
-						.to_string(),
-					ack: acks_map.get(&value.sequence).cloned(),
-				}
-			})
-			.collect())
+		let mut ret = vec![];
+	
+		for log in logs.into_iter() {
+			let value = RecvPacketFilter::decode_log(&log.clone().into()).map_err(
+				|err| ClientError::Other(format!("failed to decode log in query_send_packets: {}", err)),
+			)?;
+			let packet_info = PacketInfo {
+				height: Some(log.block_number.ok_or(
+					ClientError::Other("block number not found".to_string()),
+				)?.as_u64().into()),
+				source_port: value.source_port.clone(),
+				source_channel: value.source_channel.clone(),
+				destination_port: destination_port.clone(),
+				destination_channel: destination_channel.clone(),
+				sequence: value.sequence,
+				timeout_height: value.timeout_height.into(),
+				timeout_timestamp: value.timeout_timestamp,
+				data: value.data.to_vec(),
+				channel_order: Order::from_i32(channel.ordering)
+					.map_err(|_| Self::Error::Other("invalid channel order in query_send_packets".to_owned()))?
+					.to_string(),
+				ack: acks_map.get(&value.sequence).cloned(),
+			};
+			ret.push(packet_info);
+		}
+
+		Ok(ret)
 	}
 
 	fn expected_block_time(&self) -> Duration {
@@ -1242,15 +1253,23 @@ impl IbcProvider for EthereumClient {
 			.client()
 			.get_logs(&event_filter.filter)
 			.await
-			.unwrap()
+			.map_err(
+				|err| ClientError::Other(format!("failed to get logs in query_client_update_time_and_height: {}", err)),
+			)?
 			.pop()
-			.unwrap();
+			.ok_or(
+				ClientError::Other("no logs found".to_string()),
+			)?;
 
-		let height = Height::new(0, log.block_number.expect("block number is none").as_u64());
+		let height = Height::new(0, log.block_number.ok_or(
+			ClientError::Other("block number not found in query_client_update_time_and_height".to_string()),
+		)?.as_u64());
 
 		let timestamp =
 			Timestamp::from_nanoseconds(self.query_timestamp_at(height.revision_height).await?)
-				.unwrap();
+				.map_err(
+					|err| ClientError::Other(format!("failed to get timestamp in query_client_update_time_and_height: {}", err)),
+				)?;
 
 		Ok((height, timestamp))
 	}
