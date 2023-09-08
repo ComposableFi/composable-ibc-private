@@ -172,7 +172,9 @@ pub async fn parse_ethereum_events(
 
 	for log in logs {
 		let raw_log = RawLog::from(log.clone());
-		let height = Height::new(0, log.block_number.unwrap().as_u64());
+		let height = Height::new(0, log.block_number.ok_or(
+			ClientError::Other("block number not found".to_string())
+		)?.as_u64());
 		let topic0 = log.topics[0];
 
 		macro_rules! handle_events {
@@ -270,12 +272,18 @@ impl IbcProvider for EthereumClient {
 		log::info!(target: "hyperspace_ethereum", "Getting blocks {}..{}", from, to);
 		let filter =
 			Filter::new().from_block(from).to_block(to).address(self.yui.diamond.address());
-		let mut logs = self.client().get_logs(&filter).await.unwrap();
+		let mut logs = self.client().get_logs(&filter).await.map_err(|e| {
+			ClientError::Other(format!("failed to get logs: {}", e))
+		})?;
 		let filter = Filter::new()
 			.from_block(from)
 			.to_block(to)
-			.address(self.yui.bank.as_ref().unwrap().address());
-		let logs2 = self.client().get_logs(&filter).await.unwrap();
+			.address(self.yui.bank.as_ref().ok_or(
+				ClientError::Other("bank contract not found".to_string())
+			)?.address());
+		let logs2 = self.client().get_logs(&filter).await.map_err(
+			|e| ClientError::Other(format!("failed to get logs: {}", e)),
+		)?;
 		logs.extend(logs2);
 
 		let maybe_proof = prove_fast(self, &client_state, block.slot).await;
@@ -392,7 +400,9 @@ impl IbcProvider for EthereumClient {
 					]),
 				),
 			)
-			.expect("contract is missing getConsensusState");
+			.map_err(
+				|err| ClientError::Other(format!("contract is missing getConsensusState {}", err)),
+			)?;
 
 		let (client_cons, _): (Vec<u8>, bool) = binding
 			.block(BlockId::Number(BlockNumber::Number(at.revision_height.into())))
@@ -402,7 +412,7 @@ impl IbcProvider for EthereumClient {
 				log::error!(target: "hyperspace_ethereum", "error: {err}");
 				err
 			})
-			.unwrap();
+			.map_err(|err| ClientError::Other(format!("failed to query client consensus: {}", err)))?;
 
 		let proof_height = Some(at.into());
 		let consensus_state = google::protobuf::Any::decode(&*client_cons).ok();
@@ -437,7 +447,9 @@ impl IbcProvider for EthereumClient {
 			.client()
 			.get_logs(&event_filter.filter)
 			.await
-			.unwrap()
+			.map_err(
+				|err| ClientError::Other(format!("failed to get logs: {}", err)),
+			)?
 			.pop() // get only the last event
 		;
 		log::info!(target: "hyperspace_ethereum", "qcs {}", line!());
@@ -447,20 +459,30 @@ impl IbcProvider for EthereumClient {
 				let tx_hash = log.transaction_hash.expect("tx hash should exist");
 				let func = self.yui.function("updateClient")?;
 				let tx =
-					self.client().get_transaction(tx_hash).await.unwrap().ok_or_else(|| {
+					self.client().get_transaction(tx_hash).await.map_err(
+						|err| ClientError::Other(format!("failed to get transaction: {}", err)),
+					)?.ok_or_else(|| {
 						ClientError::Other(format!("transaction not found: {}", tx_hash))
 					})?;
 				let Token::Array(batch_calldata) =
-					batch_func.decode_input(&tx.input[4..])?.pop().unwrap()
+					batch_func.decode_input(&tx.input[4..])?.pop().ok_or(
+						ClientError::Other("batch calldata not found".to_string()),
+					)?
 				else {
 					return Err(ClientError::Other("batch calldata not found".to_string()))
 				};
 
 				for input_tok in batch_calldata.into_iter().rev() {
-					let Token::Bytes(input) = input_tok else { panic!() };
+					let Token::Bytes(input) = input_tok else { 
+						return Err(ClientError::Other("input token should be bytes".to_string()))
+					 };
 					if input[..4] == func.short_signature() {
-						let calldata = func.decode_input(&input[4..])?.pop().unwrap();
-						let Token::Tuple(toks) = calldata else { panic!() };
+						let calldata = func.decode_input(&input[4..])?.pop().ok_or(
+							ClientError::Other("calldata not found".to_string()),
+						)?;
+						let Token::Tuple(toks) = calldata else { 
+							return Err(ClientError::Other("calldata should be bytes".to_string()))
+						 };
 						let header = tm_header_from_abi_token(toks[1].clone())?;
 						let client_state_token = toks[2].clone();
 						let mut cs =
@@ -498,28 +520,38 @@ impl IbcProvider for EthereumClient {
 					.client()
 					.get_logs(&event_filter.filter)
 					.await
-					.unwrap()
+					.map_err(
+						|err| ClientError::Other(format!("failed to get logs: {}", err)),
+					)?
 					.pop() // get only the last event
 					.ok_or_else(|| ClientError::Other("no events found".to_string()))?;
 
 				let tx_hash = log.transaction_hash.expect("tx hash should exist");
 				let func = self.yui.function("createClient")?;
 				let tx =
-					self.client().get_transaction(tx_hash).await.unwrap().ok_or_else(|| {
+					self.client().get_transaction(tx_hash).await.
+					map_err(|err| ClientError::Other(format!("failed to get transaction: {}", err)))?
+					.ok_or_else(|| {
 						ClientError::Other(format!("transaction not found: {}", tx_hash))
 					})?;
 
 				let Token::Array(batch_calldata) =
-					batch_func.decode_input(&tx.input[4..])?.pop().unwrap()
+					batch_func.decode_input(&tx.input[4..])?.pop().
+					ok_or(ClientError::Other("batch calldata not found".to_string()))?
 				else {
 					return Err(ClientError::Other("batch calldata not found".to_string()))
 				};
 
 				for input_tok in batch_calldata.into_iter().rev() {
-					let Token::Bytes(input) = input_tok else { panic!() };
+					let Token::Bytes(input) = input_tok else { 
+						return Err(ClientError::Other("input token should be bytes".to_string()))
+					};
 					if input[..4] == func.short_signature() {
-						let calldata = func.decode_input(&input[4..])?.pop().unwrap();
-						let Token::Tuple(toks) = calldata else { panic!() };
+						let calldata = func.decode_input(&input[4..])?.pop().
+						ok_or(ClientError::Other("calldata not found".to_string()))?;
+						let Token::Tuple(toks) = calldata else { 
+							return Err(ClientError::Other("calldata should be bytes".to_string()))
+						 };
 						let client_state_token = toks[1].clone();
 						client_state = Some(client_state_from_abi_token::<LocalClientTypes>(
 							client_state_token,
@@ -648,7 +680,9 @@ impl IbcProvider for EthereumClient {
 			.block(BlockId::Number(BlockNumber::Number(at.revision_height.into())))
 			.call()
 			.await
-			.unwrap();
+			.map_err(
+				|err| ClientError::Other(format!("failed to query channel: {}", err)),
+			)?;
 
 		let _state = State::from_i32(channel_data.state as _).expect("invalid channel state");
 		let counterparty = Some(ChannelCounterparty {
@@ -705,7 +739,9 @@ impl IbcProvider for EthereumClient {
 		let proof = self
 			.eth_query_proof(&path, Some(at.revision_height), COMMITMENTS_STORAGE_INDEX)
 			.await?;
-		let storage = proof.storage_proof.first().unwrap();
+		let storage = proof.storage_proof.first().ok_or(
+			ClientError::Other("storage proof not found".to_string()),
+		)?;
 		let bytes = u256_to_bytes(&storage.value);
 
 		Ok(QueryPacketCommitmentResponse {
@@ -735,7 +771,9 @@ impl IbcProvider for EthereumClient {
 		let proof = self
 			.eth_query_proof(&path, Some(at.revision_height), COMMITMENTS_STORAGE_INDEX)
 			.await?;
-		let storage = proof.storage_proof.first().unwrap();
+		let storage = proof.storage_proof.first().ok_or(
+			ClientError::Other("storage proof not found".to_string()),
+		)?;
 
 		let bytes = u256_to_bytes(&storage.value);
 
@@ -766,7 +804,9 @@ impl IbcProvider for EthereumClient {
 			.block(BlockId::Number(BlockNumber::Number(at.revision_height.into())))
 			.call()
 			.await
-			.unwrap();
+			.map_err(
+				|err| ClientError::Other(format!("failed to query channel_data: {}", err)),
+			)?;
 
 		Ok(QueryNextSequenceReceiveResponse {
 			next_sequence_receive: todo!(),
@@ -792,7 +832,9 @@ impl IbcProvider for EthereumClient {
 		let proof = self
 			.eth_query_proof(&path, Some(at.revision_height), COMMITMENTS_STORAGE_INDEX)
 			.await?;
-		let storage = proof.storage_proof.first().unwrap();
+		let storage = proof.storage_proof.first().ok_or(
+			ClientError::Other("storage proof not found".to_string()),
+		)?;
 
 		let received = self
 			.has_packet_receipt(at, port_id.as_str().to_owned(), format!("{channel_id}"), sequence)
@@ -842,13 +884,17 @@ impl IbcProvider for EthereumClient {
 				"hasCommitments",
 				(port_id.as_str().to_owned(), channel_id.to_string(), start_seq, end_seq),
 			)
-			.expect("contract is missing getConnectionEnd");
+			.map_err(
+				|err| ClientError::Other(format!("contract is missing hasCommitments {}", err)),
+			)?;
 
 		let bitmap: U256 = binding
 			.block(BlockId::Number(BlockNumber::Number(at.revision_height.into())))
 			.call()
 			.await
-			.unwrap();
+			.map_err(
+				|err| ClientError::Other(format!("failed to query_packet_commitments: {}", err)),
+			)?;
 		let mut seqs = vec![];
 		for i in 0..256u64 {
 			if bitmap.bit(i as _).into() {
@@ -880,7 +926,9 @@ impl IbcProvider for EthereumClient {
 				"hasAcknowledgements",
 				(port_id.as_str().to_owned(), channel_id.to_string(), start_seq, end_seq),
 			)
-			.expect("contract is missing getConnectionEnd");
+			.map_err(
+				|err| ClientError::Other(format!("contract is missing hasAcknowledgements {}", err)),
+			)?;
 
 		let bitmap: U256 = binding
 			.block(BlockId::Number(BlockNumber::Number(at.revision_height.into())))
