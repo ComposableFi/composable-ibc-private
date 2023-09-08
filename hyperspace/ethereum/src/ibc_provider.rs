@@ -1289,10 +1289,14 @@ impl IbcProvider for EthereumClient {
 			.yui
 			.bank
 			.as_ref()
-			.expect("bank is none")
+			.ok_or(
+				ClientError::Other("bank contract not found".to_string()),
+			)?
 			.method::<_, U256>(
 				"balanceOf",
-				(H160::from_str(&self.account_id().to_string()).unwrap(), asset_id.clone()),
+				(H160::from_str(&self.account_id().to_string()).map_err(
+					|_| ClientError::Other("failed get bytes from account id".to_string()),
+				)?, asset_id.clone()),
 			)?
 			.call()
 			.await?;
@@ -1390,7 +1394,9 @@ impl IbcProvider for EthereumClient {
 	) -> Result<(AnyClientState, AnyConsensusState), Self::Error> {
 		let sync_committee_prover = self.prover();
 		let block_id = "head";
-		let block_header = sync_committee_prover.fetch_header(&block_id).await.unwrap();
+		let block_header = sync_committee_prover.fetch_header(&block_id).await.map_err(
+			|err| ClientError::Other(format!("failed to fetch header in initialize_client_state: {}", err)),
+		)?;
 
 		let state = sync_committee_prover.fetch_beacon_state(block_id).await.unwrap();
 
