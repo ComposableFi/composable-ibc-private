@@ -881,7 +881,9 @@ impl IbcProvider for EthereumClient {
 			.ok_or_else(|| ClientError::MiddlewareError(todo!()))?;
 
 		let nanoseconds = Duration::from_secs(block.timestamp.as_u64()).as_nanos() as u64;
-		let timestamp = Timestamp::from_nanoseconds(nanoseconds).expect("timestamp error");
+		let timestamp = Timestamp::from_nanoseconds(nanoseconds).map_err(
+			|e| ClientError::Other(format!("failed to parse timestamp : {nanoseconds}, err: {e}")),
+		)?;
 
 		log::info!(target: "hyperspace_ethereum", "latest_height_and_timestamp: {height:?}, {timestamp:?}");
 
@@ -1040,7 +1042,9 @@ impl IbcProvider for EthereumClient {
 		let event_filter = self
 			.yui
 			.event_for_name::<SendPacketFilter>("SendPacket")
-			.expect("contract is missing SendPacket event")
+			.map_err(
+				|err| ClientError::ContractAbiError(err),
+			)?
 			.from_block(BlockNumber::Earliest) // TODO: use contract creation height
 			.to_block(BlockNumber::Latest)
 			.topic1(ValueOrArray::Array(
@@ -1094,8 +1098,12 @@ impl IbcProvider for EthereumClient {
 		logs.extend(logs2);
 		let channel = self.query_channel_end(at, channel_id, port_id).await?;
 
-		let channel = channel.channel.expect("channel is none");
-		let counterparty = channel.counterparty.expect("counterparty is none");
+		let channel = channel.channel.ok_or(
+			ClientError::Other("channel is none".to_string()),
+		)?;
+		let counterparty = channel.counterparty.ok_or(
+			ClientError::Other("counterparty is none".to_string()),
+		)?;
 
 		let mut ret = vec![];
 		
@@ -1140,7 +1148,9 @@ impl IbcProvider for EthereumClient {
 		let event_filter = self
 			.yui
 			.event_for_name::<RecvPacketFilter>("RecvPacket")
-			.expect("contract is missing RecvPacket event")
+			.map_err(
+				|err| ClientError::ContractAbiError(err),
+			)?
 			.from_block(BlockNumber::Earliest) // TODO: use contract creation height
 			.to_block(BlockNumber::Latest)
 			.topic1(ValueOrArray::Array(
@@ -1174,7 +1184,9 @@ impl IbcProvider for EthereumClient {
 		let acks_filter = self
 			.yui
 			.event_for_name::<WriteAcknowledgementFilter>("WriteAcknowledgement")
-			.expect("contract is missing WriteAcknowledgement event")
+			.map_err(
+				|err| ClientError::ContractAbiError(err),
+			)?
 			.from_block(BlockNumber::Earliest) // TODO: use contract creation height
 			.to_block(BlockNumber::Latest)
 			.topic3(ValueOrArray::Array(
@@ -1247,7 +1259,9 @@ impl IbcProvider for EthereumClient {
 		let event_filter = self
 			.yui
 			.event_for_name::<UpdateClientHeightFilter>("UpdateClientHeight")
-			.expect("contract is missing UpdateClientHeight event")
+			.map_err(
+				|err| ClientError::ContractAbiError(err),
+			)?
 			.from_block(BlockNumber::Earliest) // TODO: use contract creation height
 			.to_block(BlockNumber::Latest)
 			.topic1({
@@ -1498,7 +1512,9 @@ impl IbcProvider for EthereumClient {
 		let event_filter = self
 			.yui
 			.event_for_name::<GeneratedClientIdentifierFilter>("GeneratedClientIdentifier")
-			.expect("contract is missing GeneratedClientIdentifier event")
+			.map_err(
+				|err| ClientError::ContractAbiError(err)
+			)?
 			.from_block(block_number)
 			.to_block(block_number);
 		let log = self
@@ -1511,7 +1527,7 @@ impl IbcProvider for EthereumClient {
 				|err| ClientError::MiddlewareError(err)
 			)?
 			.into_iter()
-			.find(|log| log.transaction_hash.expect("tx hash should exist") == tx_hash)
+			.find(|log| log.transaction_hash == Some(tx_hash))
 			.ok_or(
 				ClientError::Other(format!("not able to find a log with tx hash: {}", tx_hash.to_string()))
 			)?;
@@ -1543,7 +1559,9 @@ impl IbcProvider for EthereumClient {
 		let event_filter = self
 			.yui
 			.event_for_name::<OpenInitConnectionFilter>("OpenInitConnection")
-			.expect("contract is missing OpenInitConnection event")
+			.map_err(
+				|err| ClientError::ContractAbiError(err),
+			)?
 			.from_block(block_number)
 			.to_block(block_number);
 		let log = self
@@ -1556,7 +1574,7 @@ impl IbcProvider for EthereumClient {
 				|err| ClientError::MiddlewareError(err),
 			)?
 			.into_iter()
-			.find(|log| log.transaction_hash.expect("tx hash should exist") == tx_hash)
+			.find(|log| log.transaction_hash == Some(tx_hash))
 			.ok_or(
 				ClientError::Other(format!("not able to find a log with tx hash: {}", tx_hash.to_string())),
 			)?;
@@ -1588,7 +1606,9 @@ impl IbcProvider for EthereumClient {
 		let event_filter = self
 			.yui
 			.event_for_name::<OpenInitChannelFilter>("OpenInitChannel")
-			.expect("contract is missing OpenInitChannel event")
+			.map_err(
+				|err| ClientError::ContractAbiError(err),
+			)?
 			.from_block(block_number)
 			.to_block(block_number);
 		let log = self
