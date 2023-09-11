@@ -431,7 +431,9 @@ impl IbcProvider for EthereumClient {
 		let mut event_filter = self
 			.yui
 			.event_for_name::<UpdateClientFilter>("UpdateClient")
-			.expect("contract is missing UpdateClient event")
+			.map_err(
+				|err| ClientError::Other(format!("contract is missing UpdateClient event: {}", err)),
+			)?
 			.from_block(BlockNumber::Earliest)
 			.to_block(at.revision_height);
 		event_filter.filter = event_filter.filter.topic1({
@@ -456,7 +458,9 @@ impl IbcProvider for EthereumClient {
 		let batch_func = self.yui.function("call_batch")?;
 		match maybe_log {
 			Some(log) => {
-				let tx_hash = log.transaction_hash.expect("tx hash should exist");
+				let tx_hash = log.transaction_hash.ok_or(
+					ClientError::Other("tx hash not found".to_string()),
+				)?;
 				let func = self.yui.function("updateClient")?;
 				let tx =
 					self.client().get_transaction(tx_hash).await.map_err(
@@ -505,7 +509,9 @@ impl IbcProvider for EthereumClient {
 				let mut event_filter = self
 					.yui
 					.event_for_name::<CreateClientFilter>("CreateClient")
-					.expect("contract is missing CreateClient event")
+					.map_err(
+						|err| ClientError::Other(format!("contract is missing CreateClient event: {}", err)),
+					)?
 					.from_block(BlockNumber::Earliest)
 					.to_block(at.revision_height);
 				event_filter.filter = event_filter.filter.topic1({
@@ -526,7 +532,9 @@ impl IbcProvider for EthereumClient {
 					.pop() // get only the last event
 					.ok_or_else(|| ClientError::Other("no events found".to_string()))?;
 
-				let tx_hash = log.transaction_hash.expect("tx hash should exist");
+				let tx_hash = log.transaction_hash.ok_or(
+					ClientError::Other("tx hash not found".to_string()),
+				)?;
 				let func = self.yui.function("createClient")?;
 				let tx =
 					self.client().get_transaction(tx_hash).await.
@@ -608,7 +616,9 @@ impl IbcProvider for EthereumClient {
 		// let client_state = google::protobuf::Any::decode(&*client_state).ok();
 
 		Ok(QueryClientStateResponse {
-			client_state: Some(client_state.expect("should always be initialized").to_any()),
+			client_state: Some(client_state.ok_or(
+				ClientError::Other("client state not found".to_string())
+			)?.to_any()),
 			proof_height,
 			proof: vec![0],
 		})
@@ -624,7 +634,9 @@ impl IbcProvider for EthereumClient {
 		let (connection_end, exists): (ConnectionEndData, bool) = self
 			.yui
 			.method("getConnection", (connection_id.to_string(),))
-			.expect("contract is missing getConnectionEnd")
+			.map_err(
+				|err| ClientError::Other(format!("contract is missing getConnectionEnd {}", err)),
+			)?
 			.block(BlockId::Number(BlockNumber::Number(at.revision_height.into())))
 			.call()
 			.await
@@ -674,7 +686,9 @@ impl IbcProvider for EthereumClient {
 				"getChannel",
 				(port_id.as_str().to_owned(), channel_id.to_string()),
 			)
-			.expect("contract is missing getChannel");
+			.map_err(
+				|err| ClientError::Other(format!("contract is missing getChannel {}", err)),
+			)?;
 
 		let channel_data = binding
 			.block(BlockId::Number(BlockNumber::Number(at.revision_height.into())))
@@ -684,7 +698,9 @@ impl IbcProvider for EthereumClient {
 				|err| ClientError::Other(format!("failed to query channel: {}", err)),
 			)?;
 
-		let _state = State::from_i32(channel_data.state as _).expect("invalid channel state");
+		let _state = State::from_i32(channel_data.state as _).map_err(
+			|err| ClientError::Other(format!("invalid channel state: {}", err)),
+		)?;
 		let counterparty = Some(ChannelCounterparty {
 			port_id: channel_data.counterparty.port_id,
 			channel_id: channel_data.counterparty.channel_id,
@@ -798,7 +814,9 @@ impl IbcProvider for EthereumClient {
 				"getNextSequenceRecv",
 				(channel_id.to_string(), port_id.as_str().to_owned()),
 			)
-			.expect("contract is missing getNextSequenceRecv");
+			.map_err(
+				|err| ClientError::Other(format!("contract is missing getNextSequenceRecv {}", err)),
+			)?;
 
 		let channel_data = binding
 			.block(BlockId::Number(BlockNumber::Number(at.revision_height.into())))
@@ -1398,7 +1416,9 @@ impl IbcProvider for EthereumClient {
 			|err| ClientError::Other(format!("failed to fetch header in initialize_client_state: {}", err)),
 		)?;
 
-		let state = sync_committee_prover.fetch_beacon_state(block_id).await.unwrap();
+		let state = sync_committee_prover.fetch_beacon_state(block_id).await.map_err(
+			|err| ClientError::Other(format!("failed to fetch beacon state in initialize_client_state: {}", err)),
+		)?;
 
 		// TODO: query `at` block
 		// let finality_checkpoint =
