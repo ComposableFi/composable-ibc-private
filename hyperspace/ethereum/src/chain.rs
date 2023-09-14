@@ -330,7 +330,8 @@ pub(crate) fn consensus_state_from_abi_token(token: Token) -> Result<ConsensusSt
 
 	let (root,) = match toks.get(1).cloned().ok_or(
 		ClientError::Other("failed to get index 1 and retrieve root".to_string()))? {
-		EthersToken::Tuple(toks) => (match toks.get(0).cloned().unwrap() {
+		EthersToken::Tuple(toks) => (match toks.get(0).cloned().ok_or(
+			ClientError::Other("failed to get index 0 and retrieve root".to_string()))? {
 			EthersToken::Bytes(root) => root,
 			_ => return Err(ClientError::Other("root not found'".to_string())),
 		},),
@@ -522,120 +523,145 @@ pub(crate) fn tm_header_from_abi_token(token: Token) -> Result<Header, ClientErr
 		ParamType::Int(256),
 	])];
 
-	let Token::Tuple(toks) = ethers::abi::decode(&params, bytes.as_slice())?.pop().unwrap() else {
+	let Token::Tuple(toks) = ethers::abi::decode(&params, bytes.as_slice())?.pop().ok_or(
+		ClientError::Other("invalid header pop() return None'".to_string()))?
+	else {
 		return Err(ClientError::Other("invalid header'".to_string()))
 	};
 
-	let signed_header_header = match toks.get(0).cloned().unwrap() {
-		EthersToken::Tuple(toks) => match toks.get(0).cloned().unwrap() {
+	let signed_header_header = match toks.get(0).cloned().ok_or(
+		ClientError::Other("failed to get index 0 and retrieve signed_header_header".to_string()))? {
+		EthersToken::Tuple(toks) => match toks.get(0).cloned().ok_or(
+			ClientError::Other("failed to get index 0 and retrieve signed_header_header".to_string()))? {
 			EthersToken::Tuple(toks) => toks,
 			_ => return Err(ClientError::Other("signed_header_header' not found".to_string())),
 		},
 		_ => return Err(ClientError::Other("signed_header_header not found".to_string())),
 	};
 
-	let version = match signed_header_header.get(0).cloned().unwrap() {
+	let version = match signed_header_header.get(0).cloned().ok_or(
+		ClientError::Other("failed to get index 0 and retrieve version".to_string()))? {
 		EthersToken::Tuple(toks) => toks,
 		_ => return Err(ClientError::Other("version not found".to_string())),
 	};
 
-	let chain_id = match signed_header_header.get(1).cloned().unwrap() {
+	let chain_id = match signed_header_header.get(1).cloned().ok_or(
+		ClientError::Other("failed to get index 1 and retrieve chain_id".to_string()))? {
 		EthersToken::String(chain_id) => chain_id,
 		_ => return Err(ClientError::Other("chain_id not found".to_string())),
 	};
 
-	let height = match signed_header_header.get(2).cloned().unwrap() {
+	let height = match signed_header_header.get(2).cloned().ok_or(
+		ClientError::Other("failed to get index 2 and retrieve height".to_string()))? {
 		EthersToken::Int(height) => height,
 		_ => return Err(ClientError::Other("height not found".to_string())),
 	};
 
-	let time = match signed_header_header.get(3).cloned().unwrap() {
+	let time = match signed_header_header.get(3).cloned().ok_or(
+		ClientError::Other("failed to get index 3 and retrieve time".to_string()))? {
 		EthersToken::Tuple(toks) => toks,
 		_ => return Err(ClientError::Other("time not found".to_string())),
 	};
 
-	let last_block_id = match signed_header_header.get(4).cloned().unwrap() {
+	let last_block_id = match signed_header_header.get(4).cloned().ok_or(
+		ClientError::Other("failed to get index 4 and retrieve last_block_id".to_string()))? {
 		EthersToken::Tuple(toks) => toks,
 		_ => return Err(ClientError::Other("last_block_id not found".to_string())),
 	};
 
-	let last_commit_hash = match signed_header_header.get(5).cloned().unwrap() {
+	let last_commit_hash = match signed_header_header.get(5).cloned().ok_or(
+		ClientError::Other("failed to get index 5 and retrieve last_commit_hash".to_string()))? {
 		EthersToken::Bytes(last_commit_hash) => last_commit_hash,
 		_ => return Err(ClientError::Other("last_commit_hash not found".to_string())),
 	};
 
-	let data_hash = match signed_header_header.get(6).cloned().unwrap() {
+	let data_hash = match signed_header_header.get(6).cloned().ok_or(
+		ClientError::Other("failed to get index 6 and retrieve data_hash".to_string()))? {
 		EthersToken::Bytes(data_hash) => data_hash,
 		_ => return Err(ClientError::Other("data_hash not found".to_string())),
 	};
 
-	let validators_hash = match signed_header_header.get(7).cloned().unwrap() {
+	let validators_hash = match signed_header_header.get(7).cloned().ok_or(
+		ClientError::Other("failed to get index 7 and retrieve validators_hash".to_string()))? {
 		EthersToken::Bytes(validators_hash) => validators_hash,
 		_ => return Err(ClientError::Other("validators_hash not found".to_string())),
 	};
 
-	let next_validators_hash = match signed_header_header.get(8).cloned().unwrap() {
+	let next_validators_hash = match signed_header_header.get(8).cloned().ok_or(
+		ClientError::Other("failed to get index 8 and retrieve next_validators_hash".to_string()))? {
 		EthersToken::Bytes(next_validators_hash) => next_validators_hash,
 		_ => return Err(ClientError::Other("next_validators_hash not found".to_string())),
 	};
 
-	let consensus_hash = match signed_header_header.get(9).cloned().unwrap() {
+	let consensus_hash = match signed_header_header.get(9).cloned().ok_or(
+		ClientError::Other("failed to get index 9 and retrieve consensus_hash".to_string()))? {
 		EthersToken::Bytes(consensus_hash) => consensus_hash,
 		_ => return Err(ClientError::Other("consensus_hash not found".to_string())),
 	};
 
-	let app_hash = match signed_header_header.get(10).cloned().unwrap() {
+	let app_hash = match signed_header_header.get(10).cloned().ok_or(
+		ClientError::Other("failed to get index 10 and retrieve app_hash".to_string()))? {
 		EthersToken::Bytes(app_hash) => app_hash,
 		_ => return Err(ClientError::Other("app_hash not found".to_string())),
 	};
 
-	let last_results_hash = match signed_header_header.get(11).cloned().unwrap() {
+	let last_results_hash = match signed_header_header.get(11).cloned().ok_or(
+		ClientError::Other("failed to get index 11 and retrieve last_results_hash".to_string()))? {
 		EthersToken::Bytes(last_results_hash) => last_results_hash,
 		_ => return Err(ClientError::Other("last_results_hash not found".to_string())),
 	};
 
-	let evidence_hash = match signed_header_header.get(12).cloned().unwrap() {
+	let evidence_hash = match signed_header_header.get(12).cloned().ok_or(
+		ClientError::Other("failed to get index 12 and retrieve evidence_hash".to_string()))? {
 		EthersToken::Bytes(evidence_hash) => evidence_hash,
 		_ => return Err(ClientError::Other("evidence_hash not found".to_string())),
 	};
 
-	let proposer_address = match signed_header_header.get(13).cloned().unwrap() {
+	let proposer_address = match signed_header_header.get(13).cloned().ok_or(
+		ClientError::Other("failed to get index 13 and retrieve proposer_address".to_string()))? {
 		EthersToken::Bytes(proposer_address) => proposer_address,
 		_ => return Err(ClientError::Other("proposer_address not found".to_string())),
 	};
 
-	let version_block = match version.get(0).cloned().unwrap() {
+	let version_block = match version.get(0).cloned().ok_or(
+		ClientError::Other("failed to get index 0 and retrieve version_block".to_string()))? {
 		EthersToken::Uint(version_block) => version_block,
 		_ => return Err(ClientError::Other("version_block not found".to_string())),
 	};
 
-	let version_app = match version.get(1).cloned().unwrap() {
+	let version_app = match version.get(1).cloned().ok_or(
+		ClientError::Other("failed to get index 1 and retrieve version_app".to_string()))? {
 		EthersToken::Uint(version_app) => version_app,
 		_ => return Err(ClientError::Other("version_app not found".to_string())),
 	};
 
-	let time_secs = match time.get(0).cloned().unwrap() {
+	let time_secs = match time.get(0).cloned().ok_or(
+		ClientError::Other("failed to get index 0 and retrieve time_secs".to_string()))? {
 		EthersToken::Int(time_secs) => time_secs,
 		_ => return Err(ClientError::Other("time_secs not found".to_string())),
 	};
 
-	let time_nanos = match time.get(1).cloned().unwrap() {
+	let time_nanos = match time.get(1).cloned().ok_or(
+		ClientError::Other("failed to get index 1 and retrieve time_nanos".to_string()))? {
 		EthersToken::Int(time_nanos) => time_nanos,
 		_ => return Err(ClientError::Other("time_nanos not found".to_string())),
 	};
 
-	let last_block_id_hash = match last_block_id.get(0).cloned().unwrap() {
+	let last_block_id_hash = match last_block_id.get(0).cloned().ok_or(
+		ClientError::Other("failed to get index 0 and retrieve last_block_id_hash".to_string()))? {
 		EthersToken::Bytes(last_block_id_hash) => last_block_id_hash,
 		_ => return Err(ClientError::Other("last_block_id_hash not found".to_string())),
 	};
 
-	let last_block_id_part_set_header = match last_block_id.get(1).cloned().unwrap() {
+	let last_block_id_part_set_header = match last_block_id.get(1).cloned().ok_or(
+		ClientError::Other("failed to get index 1 and retrieve last_block_id_part_set_header".to_string()))? {
 		EthersToken::Tuple(toks) => toks,
 		_ => return Err(ClientError::Other("last_block_id_part_set_header not found".to_string())),
 	};
 
 	let last_block_id_part_set_header_total =
-		match last_block_id_part_set_header.get(0).cloned().unwrap() {
+		match last_block_id_part_set_header.get(0).cloned().ok_or(
+			ClientError::Other("failed to get index 0 and retrieve last_block_id_part_set_header_total".to_string()))? {
 			EthersToken::Uint(last_block_id_part_set_header_total) =>
 				last_block_id_part_set_header_total,
 			_ =>
@@ -645,7 +671,8 @@ pub(crate) fn tm_header_from_abi_token(token: Token) -> Result<Header, ClientErr
 		};
 
 	let last_block_id_part_set_header_hash =
-		match last_block_id_part_set_header.get(1).cloned().unwrap() {
+		match last_block_id_part_set_header.get(1).cloned().ok_or(
+			ClientError::Other("failed to get index 1 and retrieve last_block_id_part_set_header_hash".to_string()))? {
 			EthersToken::Bytes(last_block_id_part_set_header_hash) =>
 				last_block_id_part_set_header_hash,
 			_ =>
@@ -654,35 +681,42 @@ pub(crate) fn tm_header_from_abi_token(token: Token) -> Result<Header, ClientErr
 				)),
 		};
 
-	let signed_header_commit = match toks.get(0).cloned().unwrap() {
-		EthersToken::Tuple(toks) => match toks.get(1).cloned().unwrap() {
+	let signed_header_commit = match toks.get(0).cloned().ok_or(
+		ClientError::Other("failed to get index 0 and retrieve signed_header_commit".to_string()))? {
+		EthersToken::Tuple(toks) => match toks.get(1).cloned().ok_or(
+			ClientError::Other("failed to get index 1 and retrieve signed_header_commit".to_string()))? {
 			EthersToken::Tuple(toks) => toks,
 			_ => return Err(ClientError::Other("signed_header_commit' not found".to_string())),
 		},
 		_ => return Err(ClientError::Other("signed_header_commit not found".to_string())),
 	};
 
-	let last_commit_height = match signed_header_commit.get(0).cloned().unwrap() {
+	let last_commit_height = match signed_header_commit.get(0).cloned().ok_or(
+		ClientError::Other("failed to get index 0 and retrieve last_commit_height".to_string()))? {
 		EthersToken::Int(last_commit_height) => last_commit_height,
 		_ => return Err(ClientError::Other("last_commit_height not found".to_string())),
 	};
 
-	let last_commit_round = match signed_header_commit.get(1).cloned().unwrap() {
+	let last_commit_round = match signed_header_commit.get(1).cloned().ok_or(
+		ClientError::Other("failed to get index 1 and retrieve last_commit_round".to_string()))? {
 		EthersToken::Int(last_commit_round) => last_commit_round,
 		_ => return Err(ClientError::Other("last_commit_round not found".to_string())),
 	};
 
-	let last_commit_block_id = match signed_header_commit.get(2).cloned().unwrap() {
+	let last_commit_block_id = match signed_header_commit.get(2).cloned().ok_or(
+		ClientError::Other("failed to get index 2 and retrieve last_commit_block_id".to_string()))? {
 		EthersToken::Tuple(toks) => toks,
 		_ => return Err(ClientError::Other("last_commit_block_id not found".to_string())),
 	};
 
-	let last_commit_block_id_hash = match last_commit_block_id.get(0).cloned().unwrap() {
+	let last_commit_block_id_hash = match last_commit_block_id.get(0).cloned().ok_or(
+		ClientError::Other("failed to get index 0 and retrieve last_commit_block_id_hash".to_string()))? {
 		EthersToken::Bytes(last_commit_block_id_hash) => last_commit_block_id_hash,
 		_ => return Err(ClientError::Other("last_commit_block_id_hash not found".to_string())),
 	};
 
-	let last_commit_block_id_part_set_header = match last_commit_block_id.get(1).cloned().unwrap() {
+	let last_commit_block_id_part_set_header = match last_commit_block_id.get(1).cloned().ok_or(
+		ClientError::Other("failed to get index 1 and retrieve last_commit_block_id_part_set_header".to_string()))? {
 		EthersToken::Tuple(toks) => toks,
 		_ =>
 			return Err(ClientError::Other(
@@ -691,7 +725,8 @@ pub(crate) fn tm_header_from_abi_token(token: Token) -> Result<Header, ClientErr
 	};
 
 	let last_commit_block_id_part_set_header_total =
-		match last_commit_block_id_part_set_header.get(0).cloned().unwrap() {
+		match last_commit_block_id_part_set_header.get(0).cloned().ok_or(
+			ClientError::Other("failed to get index 0 and retrieve last_commit_block_id_part_set_header_total".to_string()))? {
 			EthersToken::Uint(last_commit_block_id_part_set_header_total) =>
 				last_commit_block_id_part_set_header_total,
 			_ =>
@@ -701,7 +736,8 @@ pub(crate) fn tm_header_from_abi_token(token: Token) -> Result<Header, ClientErr
 		};
 
 	let last_commit_block_id_part_set_header_hash =
-		match last_commit_block_id_part_set_header.get(1).cloned().unwrap() {
+		match last_commit_block_id_part_set_header.get(1).cloned().ok_or(
+			ClientError::Other("failed to get index 1 and retrieve last_commit_block_id_part_set_header_hash".to_string()))? {
 			EthersToken::Bytes(last_commit_block_id_part_set_header_hash) =>
 				last_commit_block_id_part_set_header_hash,
 			_ =>
@@ -710,7 +746,8 @@ pub(crate) fn tm_header_from_abi_token(token: Token) -> Result<Header, ClientErr
 				)),
 		};
 
-	let trusted_height = match toks.get(1).cloned().unwrap() {
+	let trusted_height = match toks.get(1).cloned().ok_or(
+		ClientError::Other("failed to get index 1 and retrieve trusted_height".to_string()))? {
 		EthersToken::Int(trusted_height) => trusted_height,
 		_ => return Err(ClientError::Other("trusted_height not found".to_string())),
 	};
@@ -721,52 +758,91 @@ pub(crate) fn tm_header_from_abi_token(token: Token) -> Result<Header, ClientErr
 			block::Header {
 				version: Version { block: version_block.as_u64(), app: version_app.as_u64() },
 				chain_id: chain_id.parse()?,
-				height: TmHeight::try_from(height.as_u64()).unwrap(),
+				height: TmHeight::try_from(height.as_u64()).map_err(|e| {
+					ClientError::Other(format!("failed to convert height into TmHeight: {}", e))
+				})?,
 				time: Time::try_from(Timestamp {
 					seconds: time_secs.as_u64() as _,
 					nanos: time_nanos.as_u32() as _,
 				})?,
 				last_block_id: Some(block::Id {
-					hash: Hash::Sha256(last_block_id_hash.as_slice().try_into().unwrap()),
+					hash: Hash::Sha256(last_block_id_hash.as_slice().try_into().map_err(|e| {
+						ClientError::Other(format!("failed to convert last_block_id_hash into : Hash::Sha256 {:?}", e))
+					})?),
 					part_set_header: block::parts::Header::new(
 						last_block_id_part_set_header_total.as_u32(),
 						Hash::Sha256(
-							last_block_id_part_set_header_hash.to_vec().try_into().unwrap(),
+							last_block_id_part_set_header_hash.to_vec().try_into().map_err(|e| {
+								ClientError::Other(format!("failed to convert last_block_id_part_set_header_hash into : Hash::Sha256 {:?}", e))
+							})?
 						),
 					)
 					.unwrap(),
 				}),
-				last_commit_hash: Some(Hash::Sha256(last_commit_hash.to_vec().try_into().unwrap())),
-				data_hash: Some(Hash::Sha256(data_hash.to_vec().try_into().unwrap())),
-				validators_hash: Hash::Sha256(validators_hash.to_vec().try_into().unwrap()),
+				last_commit_hash: Some(Hash::Sha256(last_commit_hash.to_vec().try_into().map_err(|e| {
+					ClientError::Other(format!("failed to convert last_commit_hash into : Hash::Sha256 {:?}", e))
+				})?)),
+				data_hash: Some(Hash::Sha256(data_hash.to_vec().try_into().map_err(|e| {
+					ClientError::Other(format!("failed to convert data_hash into : Hash::Sha256 {:?}", e))
+				})?)),
+				validators_hash: Hash::Sha256(validators_hash.to_vec().try_into().map_err(|e| {
+					ClientError::Other(format!("failed to convert validators_hash into : Hash::Sha256 {:?}", e))
+				})?),
 				next_validators_hash: Hash::Sha256(
-					next_validators_hash.to_vec().try_into().unwrap(),
+					next_validators_hash.to_vec().try_into().map_err(|e| {
+						ClientError::Other(format!("failed to convert next_validators_hash into : Hash::Sha256 {:?}", e))
+					})?
 				),
-				consensus_hash: Hash::Sha256(consensus_hash.to_vec().try_into().unwrap()),
-				app_hash: AppHash::try_from(app_hash.to_vec()).unwrap(),
+				consensus_hash: Hash::Sha256(consensus_hash.to_vec().try_into().map_err(|e| {
+					ClientError::Other(format!("failed to convert consensus_hash into : Hash::Sha256 {:?}", e))
+				})?),
+				app_hash: AppHash::try_from(app_hash.to_vec()).map_err(|e| {
+					ClientError::Other(format!("failed to convert app_hash into : AppHash {:?}", e))
+				})?,
 				last_results_hash: Some(Hash::Sha256(
-					last_results_hash.to_vec().try_into().unwrap(),
+					last_results_hash.to_vec().try_into().map_err(|e| {
+						ClientError::Other(format!("failed to convert last_results_hash into : Hash::Sha256 {:?}", e))
+					})?
 				)),
-				evidence_hash: Some(Hash::Sha256(evidence_hash.to_vec().try_into().unwrap())),
-				proposer_address: account::Id::try_from(proposer_address.to_vec()).unwrap(),
+				evidence_hash: Some(Hash::Sha256(evidence_hash.to_vec().try_into().map_err(|e| {
+					ClientError::Other(format!("failed to convert evidence_hash into : Hash::Sha256 {:?}", e))
+				})?
+				)),
+				proposer_address: account::Id::try_from(proposer_address.to_vec()).map_err(|e| {
+					ClientError::Other(format!("failed to convert proposer_address into : account::Id {:?}", e))
+				})?
 			},
 			block::Commit {
-				height: TmHeight::try_from(last_commit_height.as_u64()).unwrap(),
-				round: last_commit_round.as_u32().try_into().unwrap(),
+				height: TmHeight::try_from(last_commit_height.as_u64()).map_err(|e| {
+					ClientError::Other(format!("failed to convert last_commit_height into TmHeight: {}", e))
+				})?,
+				round: last_commit_round.as_u32().try_into().map_err(|e| {
+					ClientError::Other(format!("failed to convert last_commit_round into u32: {}", e))
+				})?,
 				block_id: block::Id {
-					hash: Hash::Sha256(last_commit_block_id_hash.to_vec().try_into().unwrap()),
+					hash: Hash::Sha256(last_commit_block_id_hash.to_vec().try_into().map_err(
+						|e| {
+							ClientError::Other(format!("failed to convert last_commit_block_id_hash into : Hash::Sha256 {:?}", e))
+						},
+					)?),
 					part_set_header: block::parts::Header::new(
 						last_commit_block_id_part_set_header_total.as_u32(),
 						Hash::Sha256(
-							last_commit_block_id_part_set_header_hash.to_vec().try_into().unwrap(),
+							last_commit_block_id_part_set_header_hash.to_vec().try_into().map_err(
+								|e| {
+									ClientError::Other(format!("failed to convert last_commit_block_id_part_set_header_hash into : Hash::Sha256 {:?}", e))
+								},
+							)?,
 						),
 					)
-					.unwrap(),
+					.map_err(
+						|e| ClientError::Other(format!("failed to create part_set_header: {}", e)),
+					)?,
 				},
 				signatures: vec![],
 			},
 		)
-		.unwrap(),
+		.map_err(|e| ClientError::Other(format!("failed to create SignedHeader: {:?}", e)))?,
 		validator_set: tendermint::validator::Set::new(vec![], None),
 		trusted_height: Height::new(revision_number, trusted_height.as_u64()),
 		trusted_validator_set: tendermint::validator::Set::new(vec![], None),
