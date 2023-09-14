@@ -149,24 +149,30 @@ pub(crate) fn client_state_from_abi_token<H>(token: Token) -> Result<ClientState
 		ParamType::Bool,
 	])];
 
-	let Token::Tuple(toks) = ethers::abi::decode(&params, bytes.as_slice())?.pop().unwrap() else {
+	let Token::Tuple(toks) = ethers::abi::decode(&params, bytes.as_slice())?.pop().ok_or(
+		ClientError::Other("invalid client state, .pop() return None'".to_string()))? 
+	else {
 		return Err(ClientError::Other("invalid client state'".to_string()))
 	};
 
 	log::info!("toks: {:?}", toks);
 
-	let chain_id = match toks.get(0).cloned().unwrap() {
+	let chain_id = match toks.get(0).cloned().ok_or(
+		ClientError::Other("failed to get index 0 and retrieve chain_id from token".to_string()))? {
 		EthersToken::String(chain_id) => chain_id,
 		_ => return Err(ClientError::Other("chain_id not found".to_string())),
 	};
 
-	let (trust_level_numerator, trust_level_denominator) = match toks.get(1).cloned().unwrap() {
+	let (trust_level_numerator, trust_level_denominator) = match toks.get(1).cloned().ok_or(
+		ClientError::Other("failed to get index 1 and retrieve trust_level_numerator and trust_level_denominator".to_string()))? {
 		EthersToken::Tuple(toks) => (
-			match toks.get(0).cloned().unwrap() {
+			match toks.get(0).cloned().ok_or(
+				ClientError::Other("failed to get index 0 and retrieve numerator".to_string()))? {
 				EthersToken::Uint(numerator) => numerator.as_u64(),
 				_ => return Err(ClientError::Other("trust_level_numerator not found".to_string())),
 			},
-			match toks.get(1).cloned().unwrap() {
+			match toks.get(1).cloned().ok_or(
+				ClientError::Other("failed to get index 0 and retrieve denominator".to_string()))? {
 				EthersToken::Uint(denominator) => denominator.as_u64(),
 				_ =>
 					return Err(ClientError::Other("trust_level_denominator not found".to_string())),
@@ -175,13 +181,16 @@ pub(crate) fn client_state_from_abi_token<H>(token: Token) -> Result<ClientState
 		_ => return Err(ClientError::Other("trust_level not found".to_string())),
 	};
 
-	let (trusting_period_secs, trusting_period_nanos) = match toks.get(2).cloned().unwrap() {
+	let (trusting_period_secs, trusting_period_nanos) = match toks.get(2).cloned().ok_or(
+		ClientError::Other("failed to get index 2 and retrieve trusting_period_secs and trusting_period_nanos".to_string()))? {
 		EthersToken::Tuple(toks) => (
-			match toks.get(0).cloned().unwrap() {
+			match toks.get(0).cloned().ok_or(
+				ClientError::Other("failed to get index 0 and retrieve numerator".to_string()))? {
 				EthersToken::Int(numerator) => numerator.as_u64(),
 				_ => return Err(ClientError::Other("trusting_period_secs not found".to_string())),
 			},
-			match toks.get(1).cloned().unwrap() {
+			match toks.get(1).cloned().ok_or(
+				ClientError::Other("failed to get index 1 and retrieve denominator".to_string()))? {
 				EthersToken::Int(denominator) => denominator.as_u64(),
 				_ => return Err(ClientError::Other("trusting_period_nanos not found".to_string())),
 			},
@@ -189,13 +198,16 @@ pub(crate) fn client_state_from_abi_token<H>(token: Token) -> Result<ClientState
 		_ => return Err(ClientError::Other("trusting_period not found".to_string())),
 	};
 
-	let (unbonding_period_secs, unbonding_period_nanos) = match toks.get(3).cloned().unwrap() {
+	let (unbonding_period_secs, unbonding_period_nanos) = match toks.get(3).cloned().ok_or(
+		ClientError::Other("failed to get index 3 and retrieve unbonding_period_secs and unbonding_period_nanos".to_string()))? {
 		EthersToken::Tuple(toks) => (
-			match toks.get(0).cloned().unwrap() {
+			match toks.get(0).cloned().ok_or(
+				ClientError::Other("failed to get index 0 and retrieve numerator".to_string()))? {
 				EthersToken::Int(numerator) => numerator.as_u64(),
 				_ => return Err(ClientError::Other("unbonding_period_secs not found".to_string())),
 			},
-			match toks.get(1).cloned().unwrap() {
+			match toks.get(1).cloned().ok_or(
+				ClientError::Other("failed to get index 1 and retrieve denominator".to_string()))? {
 				EthersToken::Int(denominator) => denominator.as_u64(),
 				_ => return Err(ClientError::Other("unbonding_period_nanos not found".to_string())),
 			},
@@ -203,13 +215,16 @@ pub(crate) fn client_state_from_abi_token<H>(token: Token) -> Result<ClientState
 		_ => return Err(ClientError::Other("unbonding_period not found".to_string())),
 	};
 
-	let (max_clock_drift_secs, max_clock_drift_nanos) = match toks.get(4).cloned().unwrap() {
+	let (max_clock_drift_secs, max_clock_drift_nanos) = match toks.get(4).cloned().ok_or(
+		ClientError::Other("failed to get index 4 and retrieve max_clock_drift_secs and max_clock_drift_nanos".to_string()))? {
 		EthersToken::Tuple(toks) => (
-			match toks.get(0).cloned().unwrap() {
+			match toks.get(0).cloned().ok_or(
+				ClientError::Other("failed to get index 0 and retrieve numerator".to_string()))? {
 				EthersToken::Int(numerator) => numerator.as_u64(),
 				_ => return Err(ClientError::Other("max_clock_drift_secs not found".to_string())),
 			},
-			match toks.get(1).cloned().unwrap() {
+			match toks.get(1).cloned().ok_or(
+				ClientError::Other("failed to get index 1 and retrieve denominator".to_string()))? {
 				EthersToken::Int(denominator) => denominator.as_u64(),
 				_ => return Err(ClientError::Other("max_clock_drift_nanos not found".to_string())),
 			},
@@ -217,12 +232,14 @@ pub(crate) fn client_state_from_abi_token<H>(token: Token) -> Result<ClientState
 		_ => return Err(ClientError::Other("max_clock_drift not found".to_string())),
 	};
 
-	let frozen_height = match toks.get(5).cloned().unwrap() {
+	let frozen_height = match toks.get(5).cloned().ok_or(
+		ClientError::Other("failed to get index 5 and retrieve frozen_height".to_string()))? {
 		EthersToken::Int(frozen_height) => frozen_height.as_u64(),
 		_ => return Err(ClientError::Other("frozen_height not found".to_string())),
 	};
 
-	let latest_height = match toks.get(6).cloned().unwrap() {
+	let latest_height = match toks.get(6).cloned().ok_or(
+		ClientError::Other("failed to get index 6 and retrieve latest_height".to_string()))? {
 		EthersToken::Int(latest_height) => latest_height.as_u64(),
 		_ => return Err(ClientError::Other("latest_height not found".to_string())),
 	};
