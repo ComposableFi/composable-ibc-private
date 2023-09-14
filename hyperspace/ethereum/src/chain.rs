@@ -989,13 +989,11 @@ impl Chain for EthereumClient {
 				)?;
 				let AnyClientState::Tendermint(client_state) = msg.client_state.unpack_recursive()
 				else {
-					//TODO return error support only tendermint client state
 					return Err(ClientError::Other("create_client: unsupported client state".into()))
 				};
 				let AnyConsensusState::Tendermint(client_consensus) =
 					msg.consensus_state.unpack_recursive()
 				else {
-					//TODO return error support only tendermint consensus state
 					return Err(ClientError::Other(
 						"create_client: unsupported consensus state".into(),
 					))
@@ -1018,30 +1016,8 @@ impl Chain for EthereumClient {
 					//consensusStateBytes
 					EthersToken::Bytes(consensus_state_data_vec.clone()),
 				]);
-				// let bts = ethers::abi::encode(&vec![
-				// 	//should be the same that we use to register client
-				// 	//client type
-				// 	EthersToken::String(self.config.client_type.clone()),
-				// 	//clientStateBytes
-				// 	EthersToken::Bytes(client_state_data_vec.clone()),
-				// 	//consensusStateBytes
-				// 	EthersToken::Bytes(consensus_state_data_vec.clone()),
-				// ]);
-				// log::info!(target: "hyperspace_ethereum", "encoding: {}",
-				// hex::encode(&bts.to_vec()));
+				
 				let bts = ethers::abi::encode(&vec![token.clone()]);
-				let tok = ethers::abi::decode(
-					&[ParamType::Tuple(vec![
-						ParamType::String,
-						ParamType::Bytes,
-						ParamType::Bytes,
-					])],
-					&bts.to_vec(),
-				)
-				.unwrap()
-				.pop()
-				.unwrap();
-				assert_eq!(tok, token);
 				let bytes = self.yui.create_client_calldata(token).await;
 
 				//update mutex
@@ -1067,7 +1043,6 @@ impl Chain for EthereumClient {
 				let tm_header_abi_token = tm_header_abi_token(header)?;
 				let tm_header_bytes = ethers_encode(&[tm_header_abi_token]);
 
-				//todo replace empty vec for prev state clint with an actual client state
 				let client_state = self
 					.prev_state
 					.lock()
@@ -1132,7 +1107,6 @@ impl Chain for EthereumClient {
 						client_state.clone()
 					},
 					None => {
-						//TODO return error support only tendermint client state
 						return Err(ClientError::Other(format!(
 							"conn_open_try: client_state can't be None"
 						)))
@@ -1162,49 +1136,53 @@ impl Chain for EthereumClient {
 				let token = msg.into_token();
 				calls.push(self.yui.channel_open_try_calldata(token).await);
 			} else if msg.type_url == channel_msgs::chan_open_ack::TYPE_URL {
-				let msg = MsgChannelOpenAck::decode_vec(&msg.value).map_err(|_| {
-					ClientError::Other("chan_open_ack: failed to decode_vec".into())
+				let msg = MsgChannelOpenAck::decode_vec(&msg.value).map_err(|e| {
+					ClientError::Other(format!("chan_open_ack: failed to decode_vec: {:?}", e))
 				})?;
 				log::info!("msg = {msg:#?}");
 				let token = msg.into_token();
 				calls.push(self.yui.send_and_get_tuple_calldata(token, "channelOpenAck").await);
 			} else if msg.type_url == channel_msgs::chan_open_confirm::TYPE_URL {
-				let msg = MsgChannelOpenConfirm::decode_vec(&msg.value).map_err(|_| {
-					ClientError::Other("chann_open_confirm: failed to decode_vec".into())
+				let msg = MsgChannelOpenConfirm::decode_vec(&msg.value).map_err(|e| {
+					ClientError::Other(format!("chann_open_confirm: failed to decode_vec : {:?}", e))
 				})?;
 				let token = msg.into_token();
 				calls.push(self.yui.send_and_get_tuple_calldata(token, "channelOpenConfirm").await);
 			} else if msg.type_url == channel_msgs::chan_close_init::TYPE_URL {
-				let msg = MsgChannelCloseInit::decode_vec(&msg.value).map_err(|_| {
-					ClientError::Other("chann_close_init: failed to decode_vec".into())
+				let msg = MsgChannelCloseInit::decode_vec(&msg.value).map_err(|e| {
+					ClientError::Other(format!("chan_close_init: failed to decode_vec : {:?}", e))
 				})?;
 				let token = msg.into_token();
 				calls.push(self.yui.send_and_get_tuple_calldata(token, "channelCloseInit").await);
 			} else if msg.type_url == channel_msgs::chan_close_confirm::TYPE_URL {
-				let msg = MsgChannelCloseConfirm::decode_vec(&msg.value).map_err(|_| {
-					ClientError::Other("chann_close_confirm: failed to decode_vec".into())
+				let msg = MsgChannelCloseConfirm::decode_vec(&msg.value).map_err(|e| {
+					ClientError::Other(format!("chan_close_confirm: failed to decode_vec : {:?}", e))
 				})?;
 				let token = msg.into_token();
 				calls
 					.push(self.yui.send_and_get_tuple_calldata(token, "channelCloseConfirm").await);
 			} else if msg.type_url == channel_msgs::timeout_on_close::TYPE_URL {
-				let msg = MsgTimeoutOnClose::decode_vec(&msg.value).map_err(|_| {
-					ClientError::Other("timeout_on_close: failed to decode_vec".into())
+				let msg = MsgTimeoutOnClose::decode_vec(&msg.value).map_err(|e| {
+					ClientError::Other(format!("timeout_on_close: failed to decode_vec : {:?}", e))
 				})?;
 				return Err(ClientError::Other("timeout not supported".into()))
 			} else if msg.type_url == channel_msgs::timeout::TYPE_URL {
 				let msg = MsgTimeout::decode_vec(&msg.value)
-					.map_err(|_| ClientError::Other("timeout: failed to decode_vec".into()))?;
+					.map_err(|e| {
+						ClientError::Other(format!("timeout: failed to decode_vec : {:?}", e))
+					})?;
 				return Err(ClientError::Other("timeout not supported".into()))
 			} else if msg.type_url == channel_msgs::acknowledgement::TYPE_URL {
-				let msg = MsgAcknowledgement::decode_vec(&msg.value).map_err(|_| {
-					ClientError::Other("acknowledgement: failed to decode_vec".into())
+				let msg = MsgAcknowledgement::decode_vec(&msg.value).map_err(|e| {
+					ClientError::Other(format!("acknowledgement: failed to decode_vec : {:?}", e))
 				})?;
 				let token = msg.into_token();
 				calls.push(self.yui.send_and_get_tuple_calldata(token, "acknowledgePacket").await);
 			} else if msg.type_url == channel_msgs::recv_packet::TYPE_URL {
 				let msg = MsgRecvPacket::decode_vec(&msg.value)
-					.map_err(|_| ClientError::Other("recv_packet: failed to decode_vec".into()))?;
+					.map_err(|e| {
+						ClientError::Other(format!("recv_packet: failed to decode_vec : {:?}", e))
+					})?;
 				let token = msg.into_token();
 				calls.push(self.yui.send_and_get_tuple_calldata(token, "recvPacket").await);
 			} else {
@@ -1223,7 +1201,10 @@ impl Chain for EthereumClient {
 			.await?
 			.ok_or_else(|| ClientError::Other("tx failed".into()))?;
 		if receipt.status != Some(1.into()) {
-			return Err(ClientError::Other("tx failed".into()))
+			return Err(ClientError::Other(format!(
+				"tx failed: {:?}",
+				receipt
+			)))
 		}
 
 		for (i, (success, result)) in
@@ -1235,7 +1216,12 @@ impl Chain for EthereumClient {
 		}
 
 		let block_hash =
-			receipt.block_hash.ok_or(ClientError::Other("Block hash is missing".into()))?;
+			receipt.block_hash.ok_or(
+				ClientError::Other(format!(
+					"Block hash is missing for tx hash: {:?}",
+					receipt.transaction_hash
+				))
+			)?;
 		Ok((block_hash, receipt.transaction_hash))
 	}
 
