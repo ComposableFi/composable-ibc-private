@@ -304,17 +304,23 @@ pub(crate) fn consensus_state_from_abi_token(token: Token) -> Result<ConsensusSt
 		ParamType::Bytes,
 	])];
 
-	let Token::Tuple(toks) = ethers::abi::decode(&params, bytes.as_slice())?.pop().unwrap() else {
+	let Token::Tuple(toks) = ethers::abi::decode(&params, bytes.as_slice())?.pop().ok_or(
+		ClientError::Other("invalid consensus state pop() return None'".to_string()))?
+	 else {
 		return Err(ClientError::Other("invalid consensus state'".to_string()))
 	};
 
-	let (timestamp_secs, timestamp_nanos) = match toks.get(0).cloned().unwrap() {
+	let (timestamp_secs, timestamp_nanos) = match toks.get(0).cloned().ok_or(
+		ClientError::Other("failed to get index 0 and retrieve timestamp_secs and timestamp_nanos".to_string()))?
+	 {
 		EthersToken::Tuple(toks) => (
-			match toks.get(0).cloned().unwrap() {
+			match toks.get(0).cloned().ok_or(
+				ClientError::Other("failed to get index 0 and retrieve numerator".to_string()))? {
 				EthersToken::Int(numerator) => numerator.as_u64(),
 				_ => return Err(ClientError::Other("timestamp_secs not found".to_string())),
 			},
-			match toks.get(1).cloned().unwrap() {
+			match toks.get(1).cloned().ok_or(
+				ClientError::Other("failed to get index 1 and retrieve denominator".to_string()))? {
 				EthersToken::Int(denominator) => denominator.as_u64(),
 				_ => return Err(ClientError::Other("timestamp_nanos not found".to_string())),
 			},
@@ -322,7 +328,8 @@ pub(crate) fn consensus_state_from_abi_token(token: Token) -> Result<ConsensusSt
 		_ => return Err(ClientError::Other("timestamp not found".to_string())),
 	};
 
-	let (root,) = match toks.get(1).cloned().unwrap() {
+	let (root,) = match toks.get(1).cloned().ok_or(
+		ClientError::Other("failed to get index 1 and retrieve root".to_string()))? {
 		EthersToken::Tuple(toks) => (match toks.get(0).cloned().unwrap() {
 			EthersToken::Bytes(root) => root,
 			_ => return Err(ClientError::Other("root not found'".to_string())),
@@ -330,7 +337,8 @@ pub(crate) fn consensus_state_from_abi_token(token: Token) -> Result<ConsensusSt
 		_ => return Err(ClientError::Other("root not found".to_string())),
 	};
 
-	let next_validators_hash = match toks.get(2).cloned().unwrap() {
+	let next_validators_hash = match toks.get(2).cloned().ok_or(
+		ClientError::Other("failed to get index 2 and retrieve next_validators_hash".to_string()))? {
 		EthersToken::Bytes(next_validators_hash) => next_validators_hash,
 		_ => return Err(ClientError::Other("next_validators_hash not found".to_string())),
 	};
@@ -341,7 +349,9 @@ pub(crate) fn consensus_state_from_abi_token(token: Token) -> Result<ConsensusSt
 			nanos: timestamp_nanos as _,
 		})?,
 		root: CommitmentRoot::from_bytes(root.as_slice()),
-		next_validators_hash: Hash::Sha256(next_validators_hash.as_slice().try_into().unwrap()),
+		next_validators_hash: Hash::Sha256(next_validators_hash.as_slice().try_into().map_err(|e| {
+			ClientError::Other(format!("failed to convert next_validators_hash into : Hash::Sha256{}", e))
+		})?),
 	})
 }
 
