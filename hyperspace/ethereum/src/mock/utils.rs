@@ -21,7 +21,8 @@ use ethers_solc::Artifact;
 use futures::SinkExt;
 use ibc::core::ics24_host::identifier::ClientId;
 
-pub const USE_GETH: bool = true;
+// pub const USE_GETH: bool = true;
+pub const USE_GETH: bool = false;
 
 pub const ETH_NODE_PORT: u16 = 8545;
 pub const ETH_NODE_PORT_WS: u16 = 8546;
