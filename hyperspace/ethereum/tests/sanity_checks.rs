@@ -511,6 +511,29 @@ async fn test_deploy_yui_ibc_and_create_eth_client() {
 }
 
 #[tokio::test]
+async fn commitment_proof_test() {
+	let path = utils::yui_ibc_solidity_path();
+
+	let project_output1 = hyperspace_ethereum::utils::compile_yui(&path, "contracts/clients");
+	let (anvil, client) = utils::spawn_anvil().await;
+
+	let upd = project_output1.find_first("CommitmentProofHandlerMock").unwrap();
+	let (abi, bytecode, _) = upd.clone().into_parts();
+	let factory = ContractFactory::new(abi.unwrap(), bytecode.unwrap(), client.clone());
+	let contract_mock = factory.deploy(()).unwrap().send().await.unwrap();
+	use ethers::abi::Token;
+	let t = Token::Bytes(vec![1, 2, 3]);
+	let method = contract_mock.method::<_, String>("decode_commitment_proof".as_ref(), (t)).unwrap();
+
+	let gas_estimate = method.estimate_gas().await.unwrap();
+	dbg!(gas_estimate);
+	let ret = method.call().await.unwrap_contract_error();
+
+	let receipt = method.send().await.unwrap().await.unwrap().unwrap();
+	assert_eq!(receipt.status, Some(1.into()));
+}
+
+#[tokio::test]
 async fn relayer_channel_tests() {
 	let path = utils::yui_ibc_solidity_path();
 
