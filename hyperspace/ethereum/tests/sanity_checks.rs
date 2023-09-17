@@ -4,7 +4,7 @@ use cast::revm::new;
 use ecdsa::SigningKey;
 use elliptic_curve::pkcs8::der::pem;
 use ethers::{
-	abi::{encode_packed, Token},
+	abi::{encode_packed, Token, Tokenizable},
 	contract::MultiAbigen,
 	core::k256::sha2::{Digest, Sha256},
 	prelude::{ContractFactory, ContractInstance, TransactionReceipt},
@@ -13,6 +13,7 @@ use ethers::{
 	types::U256,
 	utils::{keccak256, AnvilInstance},
 };
+use ethers_providers::Middleware;
 use ethers_solc::{Artifact, ProjectCompileOutput, ProjectPathsConfig};
 use futures::{Stream, TryStreamExt};
 use hyperspace_cosmos::client::{CosmosClient, CosmosClientConfig};
@@ -66,7 +67,7 @@ use ibc::{
 	timestamp::Timestamp,
 	tx_msg::Msg,
 };
-use ibc_proto::google::protobuf::Any;
+use ibc_proto::{google::protobuf::Any, cosmos::ics23::v1::{LeafOp, InnerOp, ExistenceProof, NonExistenceProof}};
 use ibc_rpc::{IbcApiClient, PacketInfo};
 use ics07_tendermint::client_state::ClientState;
 use pallet_ibc::light_clients::{AnyClientState, AnyConsensusState, HostFunctionsManager};
@@ -510,6 +511,61 @@ async fn test_deploy_yui_ibc_and_create_eth_client() {
 	//call submit to create a new client
 }
 
+fn leaf_op(x: LeafOp) -> Token{
+	Token::Tuple(vec![
+		//hash
+		Token::Uint(x.hash.into()),
+		//prehash_key
+		Token::Uint(x.prehash_key.into()),
+		//prehash_value
+		Token::Uint(x.prehash_value.into()),
+		//length
+		Token::Uint(x.length.into()),
+		// prefix
+		Token::Bytes(x.prefix),
+	])
+}
+
+fn inner_op(x: InnerOp) -> Token{
+	Token::Tuple(vec![
+		//hash
+		Token::Uint(x.hash.into()),
+		// prefix
+		Token::Bytes(x.prefix),
+		// prefix
+		Token::Bytes(x.suffix),
+	])
+}
+
+fn existence_proof(x: ExistenceProof) -> Token{
+	Token::Tuple(vec![
+		//key
+		Token::Bytes(x.key),
+		// value
+		Token::Bytes(x.value),
+		// leaf
+		x.leaf.map(|x| leaf_op(x)).unwrap(),
+		// // path
+		Token::Array(x.path
+			.into_iter()
+			.map(|x| inner_op(x))
+			.collect::<Vec<_>>()),
+	])
+}
+
+fn non_existence_proof_into_token(x: NonExistenceProof) -> Token{
+	Token::Tuple(vec![
+		//key
+		Token::Bytes(x.key),
+		// left
+		x.left.map(|x| existence_proof(x)).unwrap(),
+		// right
+		x.right.map(|x| existence_proof(x)).unwrap(),
+	])
+}
+
+use ethers::abi::{encode as ethers_encode};
+
 #[tokio::test]
 async fn commitment_proof_test() {
 	let path = utils::yui_ibc_solidity_path();
@@ -523,7 +579,76 @@ async fn commitment_proof_test() {
 	let contract_mock = factory.deploy(()).unwrap().send().await.unwrap();
 	use ethers::abi::Token;
 	let t = Token::Bytes(vec![1, 2, 3]);
+
+
 	let method = contract_mock.method::<_, String>("decode_commitment_proof".as_ref(), (t)).unwrap();
+	let gas_estimate = method.estimate_gas().await.unwrap();
+	dbg!(gas_estimate);
+	let ret = method.call().await.unwrap_contract_error();
+	let receipt = method.send().await.unwrap().await.unwrap().unwrap();
+	assert_eq!(receipt.status, Some(1.into()));
+
+	let leaf_op_data : LeafOp  = LeafOp {
+		hash: 1,
+		prehash_key: 1,
+		prehash_value: 1,
+		length: 1,
+		prefix: vec![1, 2, 3],
+	};
+	let leaf_op = leaf_op(leaf_op_data.clone());
+	let leaf_op = ethers_encode(&[leaf_op]);
+
+	// let method = contract_mock.method::<_, String>("decode_leaf_op".as_ref(), (Token::Bytes(t))).unwrap();
+	// let gas_estimate = method.estimate_gas().await.unwrap();
+	// dbg!(gas_estimate);
+	// let ret = method.call().await.unwrap_contract_error();
+	// let receipt = method.send().await.unwrap().await.unwrap().unwrap();
+	// assert_eq!(receipt.status, Some(1.into()));
+
+	let ibc = IbcHandler::new(contract_mock.clone());
+
+	ibc.send::<String>(Token::Bytes(leaf_op), "decode_leaf_op").await;
+
+	let inner_op_data = InnerOp {
+		hash: 1,
+		prefix: vec![1, 2, 3],
+		suffix: vec![1, 2, 3],
+	};
+
+	let t = inner_op(inner_op_data.clone());
+	let leaf_op_token = ethers_encode(&[t]);
+	ibc.send::<String>(Token::Bytes(leaf_op_token), "decode_inner_op").await;
+
+	let existence_proof_input: ExistenceProof = ExistenceProof {
+		key: vec![1, 2, 3],
+		value: vec![1, 2, 3],
+		leaf: Some(leaf_op_data),
+		path: vec![inner_op_data],
+	};
+	let t = existence_proof(existence_proof_input.clone());
+	let existence_proof_token = ethers_encode(&[t]);
+
+	ibc.send::<String>(Token::Bytes(existence_proof_token), "decode_existence_proof").await;
+
+
+	//decode_non_existence_proof
+	let non_existence_proof_input: NonExistenceProof = NonExistenceProof {
+		key: vec![1, 2, 3],
+		left: Some(existence_proof_input.clone()),
+		right: Some(existence_proof_input),
+	};
+	let t = non_existence_proof_into_token(non_existence_proof_input.clone());
+	let non_existence_proof_token = ethers_encode(&[t]);
+	ibc.send::<String>(Token::Bytes(non_existence_proof_token), "decode_non_existence_proof").await;
+	
+}
+
+use ethers::{
+	prelude::{Contract},
+};
+
+pub async fn send<T: Tokenizable, M: Middleware>(contract: &Contract<M>, msg: Token, method_name: impl AsRef<str>) -> T {
+	let method = contract.method::<_, T>(method_name.as_ref(), (msg,)).unwrap();
 
 	let gas_estimate = method.estimate_gas().await.unwrap();
 	dbg!(gas_estimate);
@@ -531,6 +656,7 @@ async fn commitment_proof_test() {
 
 	let receipt = method.send().await.unwrap().await.unwrap().unwrap();
 	assert_eq!(receipt.status, Some(1.into()));
+	ret
 }
 
 #[tokio::test]
