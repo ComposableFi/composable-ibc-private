@@ -67,7 +67,7 @@ use ibc::{
 	timestamp::Timestamp,
 	tx_msg::Msg,
 };
-use ibc_proto::{google::protobuf::Any, cosmos::ics23::v1::{LeafOp, InnerOp, ExistenceProof, NonExistenceProof}};
+use ibc_proto::{google::protobuf::Any, cosmos::ics23::v1::{LeafOp, InnerOp, ExistenceProof, NonExistenceProof, BatchEntry, batch_entry::Proof}};
 use ibc_rpc::{IbcApiClient, PacketInfo};
 use ics07_tendermint::client_state::ClientState;
 use pallet_ibc::light_clients::{AnyClientState, AnyConsensusState, HostFunctionsManager};
@@ -526,6 +526,16 @@ fn leaf_op(x: LeafOp) -> Token{
 	])
 }
 
+fn leaf_op_default() -> LeafOp{
+	LeafOp {
+		hash: 0,
+		prehash_key: 0,
+		prehash_value: 0,
+		length: 0,
+		prefix: vec![],
+	}
+}
+
 fn inner_op(x: InnerOp) -> Token{
 	Token::Tuple(vec![
 		//hash
@@ -537,7 +547,7 @@ fn inner_op(x: InnerOp) -> Token{
 	])
 }
 
-fn existence_proof(x: ExistenceProof) -> Token{
+fn existence_proof_into_token(x: ExistenceProof) -> Token{
 	Token::Tuple(vec![
 		//key
 		Token::Bytes(x.key),
@@ -553,15 +563,54 @@ fn existence_proof(x: ExistenceProof) -> Token{
 	])
 }
 
+fn existence_proof_default() -> ExistenceProof{
+	ExistenceProof {
+		key: vec![],
+		value: vec![],
+		leaf: Some(leaf_op_default()),
+		path: vec![],
+	}
+}
+
 fn non_existence_proof_into_token(x: NonExistenceProof) -> Token{
 	Token::Tuple(vec![
 		//key
 		Token::Bytes(x.key),
 		// left
-		x.left.map(|x| existence_proof(x)).unwrap(),
+		// x.left.map(|x| existence_proof_into_token(x)).unwrap(),
+		existence_proof_into_token(x.left.unwrap_or(existence_proof_default())),
 		// right
-		x.right.map(|x| existence_proof(x)).unwrap(),
+		// x.right.map(|x| existence_proof_into_token(x)).unwrap(),
+		existence_proof_into_token(x.right.unwrap_or(existence_proof_default()))
 	])
+}
+
+fn non_existence_proof_default() -> NonExistenceProof{
+	NonExistenceProof {
+		key: vec![],
+		left: None,
+		right: None,
+	}
+}
+
+
+
+fn batch_entry_into_token(x: BatchEntry) -> Token{
+	let x = x.proof.unwrap();
+	match x {
+		Proof::Exist(x) => {
+			Token::Tuple(vec![
+				existence_proof_into_token(x),
+				non_existence_proof_into_token(non_existence_proof_default()),
+			])
+		},
+		Proof::Nonexist(x) => {
+			Token::Tuple(vec![
+				existence_proof_into_token(existence_proof_default()),
+				non_existence_proof_into_token(x),
+			])
+		},
+	}
 }
 
 use ethers::abi::{encode as ethers_encode};
@@ -625,7 +674,7 @@ async fn commitment_proof_test() {
 		leaf: Some(leaf_op_data),
 		path: vec![inner_op_data],
 	};
-	let t = existence_proof(existence_proof_input.clone());
+	let t = existence_proof_into_token(existence_proof_input.clone());
 	let existence_proof_token = ethers_encode(&[t]);
 
 	ibc.send::<String>(Token::Bytes(existence_proof_token), "decode_existence_proof").await;
@@ -635,11 +684,21 @@ async fn commitment_proof_test() {
 	let non_existence_proof_input: NonExistenceProof = NonExistenceProof {
 		key: vec![1, 2, 3],
 		left: Some(existence_proof_input.clone()),
-		right: Some(existence_proof_input),
+		right: Some(existence_proof_input.clone()),
 	};
 	let t = non_existence_proof_into_token(non_existence_proof_input.clone());
 	let non_existence_proof_token = ethers_encode(&[t]);
 	ibc.send::<String>(Token::Bytes(non_existence_proof_token), "decode_non_existence_proof").await;
+
+	//decode_batch_entry
+	let batch_entry_input: BatchEntry = BatchEntry {
+		proof: ibc::prelude::Some(Proof::Exist(existence_proof_input)),
+	};
+	let t = batch_entry_into_token(batch_entry_input.clone());
+	let batch_entry_token = ethers_encode(&[t]);
+	ibc.send::<String>(Token::Bytes(batch_entry_token), "decode_batch_entry").await;
+
+
 	
 }
 
