@@ -67,7 +67,7 @@ use ibc::{
 	timestamp::Timestamp,
 	tx_msg::Msg,
 };
-use ibc_proto::{google::protobuf::Any, cosmos::ics23::v1::{LeafOp, InnerOp, ExistenceProof, NonExistenceProof, BatchEntry, batch_entry::Proof}};
+use ibc_proto::{google::protobuf::Any, cosmos::ics23::v1::{LeafOp, InnerOp, ExistenceProof, NonExistenceProof, BatchEntry, batch_entry::Proof, BatchProof, CompressedExistenceProof}};
 use ibc_rpc::{IbcApiClient, PacketInfo};
 use ics07_tendermint::client_state::ClientState;
 use pallet_ibc::light_clients::{AnyClientState, AnyConsensusState, HostFunctionsManager};
@@ -613,6 +613,31 @@ fn batch_entry_into_token(x: BatchEntry) -> Token{
 	}
 }
 
+fn batch_proof_into_token(x: BatchProof) -> Token{
+	Token::Tuple(vec![
+		Token::Array(x.entries
+			.into_iter()
+			.map(|x| batch_entry_into_token(x))
+			.collect::<Vec<_>>()),
+	])
+}
+
+fn compressed_existence_proof_into_token(x: CompressedExistenceProof) -> Token{
+	Token::Tuple(vec![
+		//key
+		Token::Bytes(x.key),
+		// value
+		Token::Bytes(x.value),
+		// leaf
+		x.leaf.map(|x| leaf_op(x)).unwrap(),
+		// // path
+		Token::Array(x.path
+			.into_iter()
+			.map(|i| Token::Int(i.into()))
+			.collect::<Vec<_>>()),
+	])
+}
+
 use ethers::abi::{encode as ethers_encode};
 
 #[tokio::test]
@@ -671,7 +696,7 @@ async fn commitment_proof_test() {
 	let existence_proof_input: ExistenceProof = ExistenceProof {
 		key: vec![1, 2, 3],
 		value: vec![1, 2, 3],
-		leaf: Some(leaf_op_data),
+		leaf: Some(leaf_op_data.clone()),
 		path: vec![inner_op_data],
 	};
 	let t = existence_proof_into_token(existence_proof_input.clone());
@@ -698,6 +723,26 @@ async fn commitment_proof_test() {
 	let batch_entry_token = ethers_encode(&[t]);
 	ibc.send::<String>(Token::Bytes(batch_entry_token), "decode_batch_entry").await;
 
+
+	//batch_proof_entry
+	let batch_proof_input: BatchProof = BatchProof {
+		entries: vec![batch_entry_input],
+	};
+	let batch_proof = batch_proof_into_token(batch_proof_input.clone());
+	let batch_proof_token = ethers_encode(&[batch_proof]);
+	ibc.send::<String>(Token::Bytes(batch_proof_token), "decode_batch_proof").await;
+
+
+	//decode_compressed_existence_proof
+	let compressed_existence_proof_input: CompressedExistenceProof = CompressedExistenceProof {
+		key: vec![1, 2, 3],
+		value: vec![1, 2, 3],
+		leaf: Some(leaf_op_data),
+		path: vec![1],
+	};
+	let t = compressed_existence_proof_into_token(compressed_existence_proof_input.clone());
+	let compressed_existence_proof_token = ethers_encode(&[t]);
+	ibc.send::<String>(Token::Bytes(compressed_existence_proof_token), "decode_compressed_existence_proof").await;
 
 	
 }
