@@ -96,13 +96,13 @@ impl From<String> for AnyError {
 
 chains! {
 	#[cfg(feature = "parachain")]
-	Parachain(ParachainClientConfig, ParachainClient<DefaultConfig>),
+	Parachain(ParachainClientConfig, ParachainClient<crate::substrate::DefaultConfig>),
 	#[cfg(feature = "parachain")]
-	Composable(ParachainClientConfig, ParachainClient<ComposableConfig>),
+	Composable(ParachainClientConfig, ParachainClient<crate::substrate::ComposableConfig>),
 	#[cfg(feature = "parachain")]
-	PicassoRococo(ParachainClientConfig, ParachainClient<PicassoRococoConfig>),
+	PicassoRococo(ParachainClientConfig, ParachainClient<crate::substrate::PicassoRococoConfig>),
 	#[cfg(feature = "parachain")]
-	PicassoKusama(ParachainClientConfig, ParachainClient<PicassoKusamaConfig>),
+	PicassoKusama(ParachainClientConfig, ParachainClient<crate::substrate::PicassoKusamaConfig>),
 	#[cfg(feature = "cosmos")]
 	Cosmos(CosmosClientConfig, CosmosClient<()>),
 	#[cfg(feature = "ethereum")]
