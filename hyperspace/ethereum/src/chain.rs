@@ -1,3 +1,4 @@
+use core::panic;
 use std::{fmt::Debug, str::FromStr, sync::Arc, thread, time::Duration};
 
 use crate::{
@@ -20,6 +21,7 @@ use ethers::{
 	types::H256,
 };
 use futures::{Stream, StreamExt};
+use hyperspace_cosmos::client::CosmosClient;
 use ibc::{
 	core::{
 		ics02_client::{
@@ -32,8 +34,8 @@ use ibc::{
 			conn_open_init::MsgConnectionOpenInit, conn_open_try::MsgConnectionOpenTry,
 		},
 		ics04_channel::msgs as channel_msgs,
-		ics23_commitment::commitment::CommitmentRoot,
-		ics24_host::identifier::ClientId,
+		ics23_commitment::{commitment::{CommitmentRoot, CommitmentPrefix, CommitmentProofBytes}, specs::ProofSpecs},
+		ics24_host::{identifier::{ClientId, ChainId, ConnectionId}, Path, path::ConnectionsPath},
 	},
 	protobuf::{
 		google::protobuf::Timestamp,
@@ -45,10 +47,10 @@ use ibc::{
 use ics07_tendermint::{
 	client_message::{ClientMessage, Header},
 	client_state::ClientState,
-	consensus_state::ConsensusState,
+	consensus_state::ConsensusState, client_def::verify_membership,
 };
 use icsxx_ethereum::client_state::ClientState as EthereumClientState;
-use pallet_ibc::light_clients::{AnyClientMessage, AnyClientState, AnyConsensusState};
+use pallet_ibc::light_clients::{AnyClientMessage, AnyClientState, AnyConsensusState, HostFunctionsManager};
 use primitives::{
 	mock::LocalClientTypes, Chain, CommonClientState, IbcProvider, LightClientSync,
 	MisbehaviourHandler,
@@ -1064,9 +1066,40 @@ pub fn msg_connection_open_ack_token<H: Debug>(
 				]
 				.to_vec(),
 			),
+			//proofConsensus
+			EthersToken::Bytes(
+				msg.proofs.consensus_proof().map_or_else(Vec::new, |v| v.proof().clone().into()),
+			),
 		]
 		.to_vec(),
 	);
+
+	dbg!(msg.proofs.object_proof());
+	dbg!("connection");
+	dbg!(msg.connection_id.as_str());
+	dbg!(msg.counterparty_connection_id.as_str());
+
+
+	let epoch_number = 10;
+	let id = ChainId::new("chainA".to_string(), epoch_number);
+	let commitment_prefix = CommitmentPrefix::try_from(b"connection".to_vec()).unwrap();
+	let commitment_proof_bytes = CommitmentProofBytes::try_from(msg.proofs.object_proof().as_bytes().to_vec()).unwrap();
+	let commitment_root =  CommitmentRoot::from(vec![1]);
+	// let path = Path::Connections(ConnectionsPath(ConnectionId::new(11)));
+	let path = Path::Connections(ConnectionsPath(msg.counterparty_connection_id));
+	// verify_membership
+	let client_state = ClientState::<HostFunctionsManager>::new(
+		id,
+		TrustThreshold::default(),
+		Duration::from_secs(64000),
+		Duration::from_secs(1814400),
+		Duration::new(15, 0),
+		Height::new(100, 100),
+		ProofSpecs::default(),
+		vec!["upgrade".to_string(), "upgradedIBCState".to_string()],
+	).unwrap();
+	verify_membership(&client_state, &commitment_prefix, &commitment_proof_bytes, &commitment_root, path, vec![1]).unwrap();
+	panic!("STOP STOP STOP");
 	Ok(consensus_state_data)
 }
 
@@ -1218,7 +1251,8 @@ impl Chain for EthereumClient {
 
 				let bts = ethers::abi::encode(&vec![token.clone()]);
 				let bytes = self.yui.create_client_calldata(token).await;
-
+				
+				log::info!(target: "hyperspace_ethereum", "call = createClient");
 				calls.push(bytes);
 			} else if msg.type_url == ibc::core::ics02_client::msgs::update_client::TYPE_URL {
 				let msg = MsgUpdateAnyClient::<LocalClientTypes>::decode_vec(&msg.value).map_err(
@@ -1269,13 +1303,14 @@ impl Chain for EthereumClient {
 					//tm header
 					EthersToken::Bytes(client_state),
 				]);
-
+				log::info!(target: "hyperspace_ethereum", "call = updateClient");
 				calls.push(self.yui.update_client_calldata(token).await);
 			} else if msg.type_url == ibc::core::ics03_connection::msgs::conn_open_init::TYPE_URL {
 				let msg = MsgConnectionOpenInit::decode_vec(&msg.value).map_err(|_| {
 					ClientError::Other("conn_open_init: failed to decode_vec".into())
 				})?;
 				let token = msg_connection_open_init_token(msg);
+				log::info!(target: "hyperspace_ethereum", "call = connectionOpenInit");
 				calls.push(self.yui.connection_open_init_calldata(token).await);
 			} else if msg.type_url == ibc::core::ics03_connection::msgs::conn_open_ack::TYPE_URL {
 				let msg = MsgConnectionOpenAck::<LocalClientTypes>::decode_vec(&msg.value)
@@ -1297,6 +1332,7 @@ impl Chain for EthereumClient {
 				};
 
 				let token = msg_connection_open_ack_token(msg, &client_state)?;
+				log::info!(target: "hyperspace_ethereum", "call = connectionOpenAck");
 				calls.push(self.yui.connection_open_ack_calldata(token).await);
 			} else if msg.type_url == ibc::core::ics03_connection::msgs::conn_open_try::TYPE_URL {
 				let msg = MsgConnectionOpenTry::<LocalClientTypes>::decode_vec(&msg.value)
@@ -1317,6 +1353,7 @@ impl Chain for EthereumClient {
 				};
 
 				let token = msg_connection_open_try_token(msg, &client_state)?;
+				log::info!(target: "hyperspace_ethereum", "call = connectionOpenTry");
 				calls.push(self.yui.connection_open_try_calldata(token).await);
 			} else if msg.type_url == ibc::core::ics03_connection::msgs::conn_open_confirm::TYPE_URL
 			{
@@ -1324,6 +1361,7 @@ impl Chain for EthereumClient {
 					ClientError::Other("conn_open_confirm: failed to decode_vec".into())
 				})?;
 				let token = msg_connection_open_confirm_token(msg);
+				log::info!(target: "hyperspace_ethereum", "call = connectionOpenConfirm");
 				calls.push(self.yui.connection_open_confirm_calldata(token).await);
 			} else if msg.type_url == channel_msgs::chan_open_init::TYPE_URL {
 				let msg = MsgChannelOpenInit::decode_vec(&msg.value).map_err(|_| {
@@ -1331,12 +1369,14 @@ impl Chain for EthereumClient {
 				})?;
 				log::info!("msg.channel.ordering = {}", msg.channel.ordering);
 				let token = msg.into_token();
+				log::info!(target: "hyperspace_ethereum", "call = channelOpenInit");
 				calls.push(self.yui.channel_open_init_calldata(token).await);
 			} else if msg.type_url == channel_msgs::chan_open_try::TYPE_URL {
 				let msg = MsgChannelOpenTry::decode_vec(&msg.value).map_err(|_| {
 					ClientError::Other("chan_open_try: failed to decode_vec".into())
 				})?;
 				let token = msg.into_token();
+				log::info!(target: "hyperspace_ethereum", "call = channelOpenTry");
 				calls.push(self.yui.channel_open_try_calldata(token).await);
 			} else if msg.type_url == channel_msgs::chan_open_ack::TYPE_URL {
 				let msg = MsgChannelOpenAck::decode_vec(&msg.value).map_err(|e| {
@@ -1344,6 +1384,7 @@ impl Chain for EthereumClient {
 				})?;
 				log::info!("msg = {msg:#?}");
 				let token = msg.into_token();
+				log::info!(target: "hyperspace_ethereum", "call = channelOpenAck");
 				calls.push(self.yui.send_and_get_tuple_calldata(token, "channelOpenAck").await);
 			} else if msg.type_url == channel_msgs::chan_open_confirm::TYPE_URL {
 				let msg = MsgChannelOpenConfirm::decode_vec(&msg.value).map_err(|e| {
@@ -1353,12 +1394,14 @@ impl Chain for EthereumClient {
 					))
 				})?;
 				let token = msg.into_token();
+				log::info!(target: "hyperspace_ethereum", "call = channelOpenConfirm");
 				calls.push(self.yui.send_and_get_tuple_calldata(token, "channelOpenConfirm").await);
 			} else if msg.type_url == channel_msgs::chan_close_init::TYPE_URL {
 				let msg = MsgChannelCloseInit::decode_vec(&msg.value).map_err(|e| {
 					ClientError::Other(format!("chan_close_init: failed to decode_vec : {:?}", e))
 				})?;
 				let token = msg.into_token();
+				log::info!(target: "hyperspace_ethereum", "call = channelCloseInit");
 				calls.push(self.yui.send_and_get_tuple_calldata(token, "channelCloseInit").await);
 			} else if msg.type_url == channel_msgs::chan_close_confirm::TYPE_URL {
 				let msg = MsgChannelCloseConfirm::decode_vec(&msg.value).map_err(|e| {
@@ -1368,6 +1411,7 @@ impl Chain for EthereumClient {
 					))
 				})?;
 				let token = msg.into_token();
+				log::info!(target: "hyperspace_ethereum", "call = channelCloseConfirm");
 				calls
 					.push(self.yui.send_and_get_tuple_calldata(token, "channelCloseConfirm").await);
 			} else if msg.type_url == channel_msgs::timeout_on_close::TYPE_URL {
@@ -1385,12 +1429,14 @@ impl Chain for EthereumClient {
 					ClientError::Other(format!("acknowledgement: failed to decode_vec : {:?}", e))
 				})?;
 				let token = msg.into_token();
+				log::info!(target: "hyperspace_ethereum", "call = acknowledgePacket");
 				calls.push(self.yui.send_and_get_tuple_calldata(token, "acknowledgePacket").await);
 			} else if msg.type_url == channel_msgs::recv_packet::TYPE_URL {
 				let msg = MsgRecvPacket::decode_vec(&msg.value).map_err(|e| {
 					ClientError::Other(format!("recv_packet: failed to decode_vec : {:?}", e))
 				})?;
 				let token = msg.into_token();
+				log::info!(target: "hyperspace_ethereum", "call = recvPacket");
 				calls.push(self.yui.send_and_get_tuple_calldata(token, "recvPacket").await);
 			} else {
 				return Err(ClientError::Other(format!(
@@ -1415,6 +1461,10 @@ impl Chain for EthereumClient {
 			data.0.into_iter().zip(data.1.into_iter()).into_iter().enumerate()
 		{
 			if !success {
+				for i in 1..100{
+					log::error!(target: "hyperspace_ethereum", "tx failed {i}");
+					thread::sleep(Duration::from_secs(1));
+				}
 				log::error!(target: "hyperspace_ethereum", "tx failed {i}: {}", hex::encode(&result));
 			}
 		}

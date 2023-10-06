@@ -18,7 +18,7 @@ use ethers::{
 	abi::{Abi, Token},
 	prelude::{spoof::Account, ContractFactory, ContractInstance},
 	providers::Middleware,
-	types::Address,
+	types::{Address, Bytes},
 	utils::AnvilInstance,
 };
 use ethers_solc::{Artifact, ProjectCompileOutput, ProjectPathsConfig};
@@ -52,7 +52,8 @@ use hyperspace_testsuite::{
 	ibc_messaging_with_connection_delay, misbehaviour::ibc_messaging_submit_misbehaviour,
 	setup_connection_and_channel,
 };
-use ibc::core::ics24_host::identifier::{ClientId, PortId};
+use ibc::core::{ics24_host::{identifier::{ClientId, PortId}, Path}, ics23_commitment::commitment::{CommitmentPrefix, CommitmentProofBytes, CommitmentRoot}};
+use light_client_common::verify_membership;
 use sp_core::hashing::sha2_256;
 use std::{future::Future, path::PathBuf, str::FromStr, sync::Arc};
 use subxt::utils::H160;
@@ -118,10 +119,26 @@ pub async fn deploy_yui_ibc_and_tendermint_client_fixture() -> DeployYuiIbcTende
 
 	check_code_size(project_output1.artifacts());
 
+	//read from file
+	
+
+
 	let upd = project_output1.find_first("DelegateTendermintUpdate").unwrap();
 	let (abi, bytecode, _) = upd.clone().into_parts();
 	let factory = ContractFactory::new(abi.unwrap(), bytecode.unwrap(), client.clone());
 	let update_client_delegate_contract = factory.deploy(()).unwrap().send().await.unwrap();
+
+
+	let upd = project_output1.find_first("TendermintLightClientSimpleP").unwrap();
+	let (abi, bytecode, _) = upd.clone().into_parts();
+	// let file_content = std::fs::read_to_string("/Users/mykyta/development/composable/centauri-private-latest/hyperspace/testsuite/tests/TendermintLightClientSimpleP.bin").unwrap();
+	// let b = Bytes::from_str(&file_content).unwrap();
+
+	// let file_content = std::fs::read_to_string("/Users/mykyta/development/composable/centauri-private-latest/hyperspace/testsuite/tests/TendermintLightClientSimpleP.bin").unwrap();
+	// let b = Bytes::from_str(&file_content).unwrap();
+	let factory = ContractFactory::new(abi.unwrap(), bytecode.unwrap(), client.clone());
+	let update_client_delegate_contract = factory.deploy(()).unwrap().send().await.unwrap();
+
 
 	let contract = project_output1.find_first("TendermintLightClientSimple").unwrap();
 	let r = contract.clone();
@@ -271,6 +288,15 @@ async fn setup_clients() -> (AnyChain, AnyChain) {
 #[tokio::test(flavor = "multi_thread", worker_threads = 10)]
 #[ignore]
 async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
+
+	// let commitment_prefix = CommitmentPrefix::try_from(vec![]).unwrap();
+	// let commitment_proof_bytes = CommitmentProofBytes::try_from(vec![]).unwrap();
+	// let commitment_root =  CommitmentRoot::from(vec![]).unwrap();
+	// Path::Connections("".to_string());
+	// // verify_membership
+	// verify_membership(&commitment_prefix, &commitment_proof_bytes, &commitment_root, Path::Connections("".to_string()), vec![]).unwrap();
+
+	std::env::set_var("KEY_PASS", "mybullishpassword ^_^");
 	logging::setup_logging();
 	let asset_str = "pica".to_string();
 	let asset_id_a = AnyAssetId::Ethereum(asset_str.clone());

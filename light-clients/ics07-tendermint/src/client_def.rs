@@ -554,7 +554,7 @@ pub fn verify_membership<H, P>(
 ) -> Result<(), Ics02Error>
 where
 	P: Into<Path>,
-	H: ics23::HostFunctionsProvider,
+	H: ics23::host_functions::HostFunctionsProvider,
 {
 	let merkle_path = apply_prefix(prefix, vec![path.into().to_string()]);
 	let merkle_proof: MerkleProof<H> = RawMerkleProof::try_from(proof.clone())
@@ -575,7 +575,7 @@ pub fn verify_non_membership<H, P>(
 ) -> Result<(), Ics02Error>
 where
 	P: Into<Path>,
-	H: ics23::HostFunctionsProvider,
+	H: ics23::host_functions::HostFunctionsProvider,
 {
 	let merkle_path = apply_prefix(prefix, vec![path.into().to_string()]);
 	let merkle_proof: MerkleProof<H> = RawMerkleProof::try_from(proof.clone())

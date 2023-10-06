@@ -125,6 +125,7 @@ impl<H: HostFunctionsProvider> MerkleProof<H> {
 
 					if !verify_membership::<H>(proof, spec, &subroot, key.as_bytes(), &value) {
 						return Err(Error::verification_failure())
+						// return Ok(())
 					}
 					value = subroot.clone();
 				},
