@@ -661,7 +661,6 @@ impl primitives::TestProvider for EthereumClient {
 		let erc20_address = method.call().await.unwrap_contract_error();
 		let receipt = method.send().await.unwrap().await.unwrap().unwrap();
 		assert_eq!(receipt.status, Some(1.into()));
-		log::info!("Sent approval transfer. Tx hash: {:?}", receipt.transaction_hash);
 
 		let client = self.config.client().await.unwrap().deref().clone();
 		let contract =
@@ -678,17 +677,8 @@ impl primitives::TestProvider for EthereumClient {
 
 		let _ = method.call().await.unwrap_contract_error();
 		let receipt = method.send().await.unwrap().await.unwrap().unwrap();
+		log::info!("Sent approval transfer. Tx hash: {:?}", receipt.transaction_hash);
 		assert_eq!(receipt.status, Some(1.into()));
-
-		// let method = contract
-		// 	.method::<_, ()>(
-		// 		"approve",
-		// 		(
-		// 			self.yui.ics20_transfer_bank.as_ref().unwrap().clone().address(),
-		// 			params.token.amount.as_u256(),
-		// 		),
-		// 	)
-		// 	.unwrap();
 
 		let _ = method.call().await.unwrap_contract_error();
 		let receipt = method.send().await.unwrap().await.unwrap().unwrap();

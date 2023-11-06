@@ -208,7 +208,6 @@ where
 		timeout_timestamp,
 		memo: "".to_string(),
 	};
-	// chain_a.query_seq_from_tx_hash();
 	chain_a.send_transfer(msg.clone()).await.expect("Failed to send transfer: ");
 	(amount, msg)
 }
