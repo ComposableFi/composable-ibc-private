@@ -1373,66 +1373,68 @@ impl Chain for EthereumClient {
 				// path: P,
 				// value: Vec<u8>,
 				// )
-				let prefix: CommitmentPrefix =
-					CommitmentPrefix::try_from("ibc".to_string().into_bytes()).unwrap();
-				// CommitmentPrefix::try_from(hex::decode("696263").unwrap()).unwrap();
-				let client_id = ClientId::new("08-wasm", 104).unwrap();
-				let path = format!("{}", ClientStatePath(client_id));
-				// let path =
-				let merkle_path = apply_prefix(&prefix, vec![path]);
-				// info!("path = {:?}", merkle_path.key_path);
-				use ibc_proto::ibc::core::commitment::v1::MerkleProof as RawMerkleProof;
-				let merkle_proof: MerkleProof<HostFunctionsManager> = RawMerkleProof::try_from(
-					CommitmentProofBytes::try_from(cs_proof.to_vec()).unwrap(),
-				)
-				.unwrap()
-				.into();
-				// 0x08c379a00000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000004d312c314141414100414141410204fce20e20c8a1b1bb4915b70bf29984bbdb19004732c9ed26b95d7614978fa1f3e6c7ed50204141414102414141412c747275652c66616c73652c66616c736500000000000000000000000000000000000000
-				// 0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000166361733541414141 00029ee50e 41414141 00 4141414100000000000000000000
-				// 0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000166361733641414141 0002ece60e 41414141 00 4141414100000000000000000000
-				// 0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000386361733741414141   02049ce80e20d563b4344728ee165ba1cfe2fc03542488b44138d3d97ad5c30b2cdf0f37578220 41414141 00 414141410000000000000000
-				let client_id2 = ClientId::new("07-tendermint", 0).unwrap();
-
-				let AnyConsensusState::Tendermint(consstate) = AnyConsensusState::try_from(
-					self.query_client_consensus(height, client_id2, proof_height)
-						.await
-						.unwrap()
-						.consensus_state
-						.unwrap(),
-				)
-				.unwrap() else {
-					panic!()
-				};
-				let root = consstate.root.bytes;
-				let value = msg.client_state.clone().unwrap().encode_to_vec().unwrap();
-				// let
-				info!(
-					"PV1 = {:?}",
-					merkle_proof.verify_membership(
-						&ProofSpecs::cosmos(),
-						MerkleRoot { hash: root },
-						// MerkleRoot { hash: block.state_root.0.to_vec() },
-						merkle_path,
-						value,
-						0,
-					)
-				);
-				merkle_proof.clone().proofs.into_iter().for_each(|proof| {
-					proof.proof.map(|proof| match proof {
-						Proof::Exist(p) => {
-							info!("leaf prefix = {}", hex::encode(&p.leaf.unwrap().prefix));
-						},
-						Proof::Nonexist(_) => {
-							unimplemented!()
-						},
-						Proof::Batch(batch) => {
-							todo!("1")
-						},
-						Proof::Compressed(compressed) => {
-							todo!("2")
-						},
-					});
-				});
+				// let prefix: CommitmentPrefix =
+				// 	CommitmentPrefix::try_from("ibc".to_string().into_bytes()).unwrap();
+				// // CommitmentPrefix::try_from(hex::decode("696263").unwrap()).unwrap();
+				// let client_id = ClientId::new("08-wasm", 104).unwrap();
+				// let path = format!("{}", ClientStatePath(client_id));
+				// // let path =
+				// let merkle_path = apply_prefix(&prefix, vec![path]);
+				// // info!("path = {:?}", merkle_path.key_path);
+				// use ibc_proto::ibc::core::commitment::v1::MerkleProof as RawMerkleProof;
+				// let merkle_proof: MerkleProof<HostFunctionsManager> = RawMerkleProof::try_from(
+				// 	CommitmentProofBytes::try_from(cs_proof.to_vec()).unwrap(),
+				// )
+				// .unwrap()
+				// .into();
+				// // 0x08c379a00000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000004d312c314141414100414141410204fce20e20c8a1b1bb4915b70bf29984bbdb19004732c9ed26b95d7614978fa1f3e6c7ed50204141414102414141412c747275652c66616c73652c66616c736500000000000000000000000000000000000000
+				// // 0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000166361733541414141
+				// 00029ee50e 41414141 00 4141414100000000000000000000 // 0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000166361733641414141
+				// 0002ece60e 41414141 00 4141414100000000000000000000 // 0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000386361733741414141
+				// 02049ce80e20d563b4344728ee165ba1cfe2fc03542488b44138d3d97ad5c30b2cdf0f37578220
+				// 41414141 00 414141410000000000000000 let client_id2 =
+				// ClientId::new("07-tendermint", 0).unwrap();
+				//
+				// let AnyConsensusState::Tendermint(consstate) = AnyConsensusState::try_from(
+				// 	self.query_client_consensus(height, client_id2, proof_height)
+				// 		.await
+				// 		.unwrap()
+				// 		.consensus_state
+				// 		.unwrap(),
+				// )
+				// .unwrap() else {
+				// 	panic!()
+				// };
+				// let root = consstate.root.bytes;
+				// let value = msg.client_state.clone().unwrap().encode_to_vec().unwrap();
+				// // let
+				// info!(
+				// 	"PV1 = {:?}",
+				// 	merkle_proof.verify_membership(
+				// 		&ProofSpecs::cosmos(),
+				// 		MerkleRoot { hash: root },
+				// 		// MerkleRoot { hash: block.state_root.0.to_vec() },
+				// 		merkle_path,
+				// 		value,
+				// 		0,
+				// 	)
+				// );
+				// merkle_proof.clone().proofs.into_iter().for_each(|proof| {
+				// 	proof.proof.map(|proof| match proof {
+				// 		Proof::Exist(p) => {
+				// 			info!("leaf prefix = {}", hex::encode(&p.leaf.unwrap().prefix));
+				// 		},
+				// 		Proof::Nonexist(_) => {
+				// 			unimplemented!()
+				// 		},
+				// 		Proof::Batch(batch) => {
+				// 			todo!("1")
+				// 		},
+				// 		Proof::Compressed(compressed) => {
+				// 			todo!("2")
+				// 		},
+				// 	});
+				// });
 				// let merkle_proof_compressed = MerkleProof::<HostFunctionsManager> {
 				// 	proofs:
 				// 	_phantom: Default::default(),
