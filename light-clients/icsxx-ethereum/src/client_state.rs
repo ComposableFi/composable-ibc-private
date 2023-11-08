@@ -19,12 +19,14 @@ use crate::{
 };
 use alloc::{format, string::ToString, vec::Vec};
 use alloy_sol_types::{private::SolTypeValue, SolValue};
+use compress::{compress, decompress};
 use core::{fmt::Debug, marker::PhantomData, time::Duration};
 use ibc::{
 	core::{ics02_client::client_state::ClientType, ics24_host::identifier::ChainId},
 	Height,
 };
 use ibc_proto::google::protobuf::Any;
+use log::info;
 use parity_scale_codec::Encode;
 use prost::Message;
 use serde::{Deserialize, Serialize};
@@ -134,11 +136,15 @@ impl<H> ClientState<H> {
 	}
 
 	pub fn abi_encode(self) -> Vec<u8> {
-		EthereumClientPrimitivesClientState::from(self).abi_encode()
+		let data = EthereumClientPrimitivesClientState::from(self).abi_encode();
+		let x = compress(data, 16);
+		// info!("COMP={}", hex::encode(&x));
+		x
 	}
 
 	pub fn abi_decode(bytes: &[u8]) -> Result<Self, Error> {
-		let value = EthereumClientPrimitivesClientState::abi_decode(bytes, true)?;
+		let decompressed = decompress(&mut &bytes[..], 16);
+		let value = EthereumClientPrimitivesClientState::abi_decode(&decompressed, true)?;
 		value.try_into()
 	}
 }
@@ -192,31 +198,34 @@ impl<H> TryFrom<RawClientState> for ClientState<H> {
 	type Error = Error;
 
 	fn try_from(raw: RawClientState) -> Result<Self, Self::Error> {
-		let inner = raw
-			.inner
-			.ok_or(Error::Custom("missing inner client state".to_string()))?
-			.try_into()?;
-		let height = raw.frozen_height_revision_height.zip(raw.frozen_height_revision_number);
-		Ok(ClientState {
-			inner,
-			frozen_height: height.map(|x| Height::new(x.0, x.1)),
-			latest_height: raw.latest_height,
-			_phantom: Default::default(),
-		})
+		// let inner = raw
+		// 	.inner
+		// 	.ok_or(Error::Custom("missing inner client state".to_string()))?
+		// 	.try_into()?;
+		// let height = raw.frozen_height_revision_height.zip(raw.frozen_height_revision_number);
+		// Ok(ClientState {
+		// 	inner,
+		// 	frozen_height: height.map(|x| Height::new(x.0, x.1)),
+		// 	latest_height: raw.latest_height,
+		// 	_phantom: Default::default(),
+		// })
+		ClientState::abi_decode(&raw.abi_data)
 	}
 }
 
 impl<H> From<ClientState<H>> for RawClientState {
 	fn from(client_state: ClientState<H>) -> Self {
-		let (frozen_height_revision_height, frozen_height_revision_number) = client_state
-			.frozen_height
-			.map(|x| (x.revision_number, x.revision_height))
-			.unzip();
-		RawClientState {
-			inner: Some(client_state.inner.into()),
-			frozen_height_revision_height,
-			frozen_height_revision_number,
-			latest_height: client_state.latest_height,
-		}
+		// let (frozen_height_revision_height, frozen_height_revision_number) = client_state
+		// 	.frozen_height
+		// 	.map(|x| (x.revision_number, x.revision_height))
+		// 	.unzip();
+		// RawClientState {
+		// 	inner: Some(client_state.clone().inner.into()),
+		// 	frozen_height_revision_height,
+		// 	frozen_height_revision_number,
+		// 	latest_height: client_state.latest_height,
+		// }
+		let abi_data = client_state.clone().abi_encode();
+		RawClientState { abi_data }
 	}
 }

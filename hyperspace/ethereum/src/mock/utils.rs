@@ -26,7 +26,7 @@ pub const USE_GETH: bool = true;
 pub const ETH_NODE_PORT: u16 = 8545;
 pub const ETH_NODE_PORT_WS: u16 = 8546;
 pub const BEACON_NODE_PORT: u16 = 3500;
-pub const PRIVATE_KEY: &str = "/Users/mykyta/development/composable/centauri-private-latest/hyperspace/ethereum/keys/0x73db010c3275eb7a92e5c38770316248f4c644ee";
+pub const PRIVATE_KEY: &str = "/Users/vmark/work/centauri-private/hyperspace/ethereum/keys/0x73db010c3275eb7a92e5c38770316248f4c644ee";
 
 #[track_caller]
 pub fn yui_ibc_solidity_path() -> PathBuf {
@@ -36,8 +36,8 @@ pub fn yui_ibc_solidity_path() -> PathBuf {
 	if let Ok(path) = std::env::var("YUI_IBC_SOLIDITY_PATH") {
 		path.into()
 	} else {
-		// default
-		return "/Users/mykyta/development/composable/yui-ibc-solidity-private-eth".into()
+		default
+		// return "/Users/mykyta/development/composable/yui-ibc-solidity-private-eth".into()
 	}
 }
 
@@ -141,10 +141,7 @@ pub async fn hyperspace_ethereum_client_fixture(
 	let jwt_secret_path = if !USE_GETH {
 		None
 	} else {
-		Some(
-			"/Users/mykyta/development/composable/eth-pos-devnet-offchain/execution/jwtsecret"
-				.to_string(),
-		)
+		Some("/Users/vmark/work/eth-pos-devnet/execution/jwtsecret".to_string())
 	};
 
 	EthereumClientConfig {

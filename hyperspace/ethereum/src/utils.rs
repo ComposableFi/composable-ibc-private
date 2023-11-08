@@ -10,7 +10,7 @@ use ethers::{
 	contract::{ContractFactory, ContractInstance, FunctionCall},
 	core::types::Bytes,
 	prelude::{
-		Block, EthEvent, Event, Filter, Http, LocalWallet, Middleware, Provider,
+		Block, ContractError, EthEvent, Event, Filter, Http, LocalWallet, Middleware, Provider,
 		TransactionReceipt, H256, U256,
 	},
 	types::{BlockNumber, Bloom, H160, H64, U64},
@@ -627,7 +627,11 @@ where
 {
 	let contract = artifacts.into_iter().filter_map(|x| x.find_first(name)).next().unwrap();
 	let (abi, bytecode, _) = contract.clone().into_parts();
-	let mut factory = ContractFactory::new(abi.unwrap(), bytecode.unwrap(), client.clone());
+	let mut factory = ContractFactory::new(
+		abi.unwrap(),
+		bytecode.expect(&format!("no bytecode found for contract {}", name)),
+		client.clone(),
+	);
 	let deployer = factory.deploy(constructor_args).unwrap();
 	let gas = client.estimate_gas(&deployer.tx, None).await.unwrap();
 	info!("Deploying contract {}, estimated gas price: {}", name, gas);
@@ -635,6 +639,8 @@ where
 	handle_gas_usage(&receipt);
 	contract
 }
+
+// 0x4e487b710000000000000000000000000000000000000000000000000000000000000011
 
 #[track_caller]
 pub fn compile_solc(project_paths: ProjectPathsConfig) -> ProjectCompileOutput {
@@ -790,11 +796,11 @@ where
 
 	let acc = client.default_sender().unwrap();
 
-	println!("Sender account: {acc:?}");
+	info!("Sender account: {acc:?}");
 
 	let diamond_init =
 		deploy_contract("DiamondInit", &[&diamond_project_output], (), client.clone()).await;
-	println!("Diamond init address: {:?}", diamond_init.address());
+	info!("Diamond init address: {:?}", diamond_init.address());
 
 	let mut sigs = HashMap::<[u8; 4], (ContractName, String)>::new();
 	let mut facet_cuts = vec![];
@@ -809,7 +815,7 @@ where
 		)
 		.await;
 		let facet_address = facet.address();
-		println!("Deployed {facet_name} on {facet_address:?}");
+		info!("Deployed {facet_name} on {facet_address:?}");
 		let selectors = get_selectors(&facet);
 		deployed_facets.push(Facet::new(facet, facet_name));
 
@@ -1098,4 +1104,12 @@ fn test_block_header_rlp_encoding() {
 	let rlp_encoded_header = rlp::encode(&header).to_vec();
 	let hash = keccak256(rlp_encoded_header);
 	assert_eq!(H256(hash), block.hash.unwrap());
+}
+
+pub fn handle_error(e: ClientError) {
+	if let ClientError::ContractError(ContractError::Revert(bytes)) = e {
+		log::error!(target: "hyperspace_ethereum", "Contract reverted: {}", String::from_utf8_lossy(&bytes[4..]).chars()
+			.filter(char::is_ascii_alphanumeric)
+			.collect::<String>());
+	}
 }

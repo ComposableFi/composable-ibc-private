@@ -46,11 +46,11 @@ members = [
     "hyperspace/ethereum",
 
     # utilities
-    "utils/subxt/codegen",
-    "utils/subxt/generated",
-    "utils/parachain-node",
-    "utils/parachain-node/runtime",
-    "utils/calldata-compression",
+#    "utils/subxt/codegen",
+#    "utils/subxt/generated",
+#    "utils/parachain-node",
+#    "utils/parachain-node/runtime",
+    "utils/compress",
 #     "utils/simnode"
 ]
 

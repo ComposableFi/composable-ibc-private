@@ -272,11 +272,15 @@ message LightClientState {
   SyncCommittee next_sync_committee = 4;
 }
 
+//message ClientState {
+//  LightClientState inner = 1;
+//  optional uint64 frozen_height_revision_height = 2;
+//  optional uint64 frozen_height_revision_number = 3;
+//  uint32 latest_height = 4;
+//}
+
 message ClientState {
-  LightClientState inner = 1;
-  optional uint64 frozen_height_revision_height = 2;
-  optional uint64 frozen_height_revision_number = 3;
-  uint32 latest_height = 4;
+  bytes abi_data = 1;
 }
 
 message Misbehaviour {

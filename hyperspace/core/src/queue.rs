@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+use crate::chain::AnyError;
+use ethereum::client::ClientError;
 use ibc_proto::google::protobuf::Any;
 use metrics::handler::MetricsHandler;
 use primitives::Chain;
@@ -56,6 +58,9 @@ pub async fn flush_message_batch(
 
 		if let Err(e) = sink.submit(batch.to_vec()).await {
 			log::error!(target: "hyperspace", "Failed to submit batch: {:?}", e);
+			// if let AnyError::Ethereum(e) = e {
+			// 	ethereum::utils::handle_error(e);
+			// }
 		}
 	}
 

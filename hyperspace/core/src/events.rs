@@ -438,6 +438,7 @@ pub async fn parse_events(
 				let msg = Any { value, type_url: msg.type_url() };
 				messages.push(msg)
 			},
+			// TODO: consider removing this case, because connection delay is almost always non-zero
 			IbcEvent::SendPacket(send_packet) => {
 				#[cfg(feature = "testing")]
 				if !packet_relay_status() {
@@ -513,6 +514,7 @@ pub async fn parse_events(
 				messages.push(msg);
 				log::debug!(target: "hyperspace", "Sending packet {:?}", packet);
 			},
+			// TODO: consider removing this case, because connection delay is almost always non-zero
 			IbcEvent::WriteAcknowledgement(write_ack) => {
 				let port_id = &write_ack.packet.destination_port.clone();
 				let channel_id = &write_ack.packet.destination_channel.clone();

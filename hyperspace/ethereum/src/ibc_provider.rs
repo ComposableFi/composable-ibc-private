@@ -101,37 +101,37 @@ use tracing::log;
 
 abigen!(
 	IbcClientAbi,
-	"hyperspace/ethereum/src/abi/ibc-client-abi.json";
+	"/Users/vmark/work/centauri-private/hyperspace/ethereum/src/abi/ibc-client-abi.json";
 
 	IbcConnectionAbi,
-	"hyperspace/ethereum/src/abi/ibc-connection-abi.json";
+	"/Users/vmark/work/centauri-private/hyperspace/ethereum/src/abi/ibc-connection-abi.json";
 
 	IbcChannelAbi,
-	"hyperspace/ethereum/src/abi/ibc-channel-abi.json";
+	"/Users/vmark/work/centauri-private/hyperspace/ethereum/src/abi/ibc-channel-abi.json";
 
 	IbcPacketAbi,
-	"hyperspace/ethereum/src/abi/ibc-packet-abi.json";
+	"/Users/vmark/work/centauri-private/hyperspace/ethereum/src/abi/ibc-packet-abi.json";
 
 	IbcQuerierAbi,
-	"hyperspace/ethereum/src/abi/ibc-querier-abi.json";
+	"/Users/vmark/work/centauri-private/hyperspace/ethereum/src/abi/ibc-querier-abi.json";
 
 	Ics20TransferBankAbi,
-	"hyperspace/ethereum/src/abi/ics20-transfer-bank-abi.json";
+	"/Users/vmark/work/centauri-private/hyperspace/ethereum/src/abi/ics20-transfer-bank-abi.json";
 
 	Ics20BankAbi,
-	"hyperspace/ethereum/src/abi/ics20-bank-abi.json";
+	"/Users/vmark/work/centauri-private/hyperspace/ethereum/src/abi/ics20-bank-abi.json";
 
 	TendermintClientAbi,
-	"hyperspace/ethereum/src/abi/tendermint-client-abi.json";
+	"/Users/vmark/work/centauri-private/hyperspace/ethereum/src/abi/tendermint-client-abi.json";
 
 	DiamondAbi,
-	"hyperspace/ethereum/src/abi/diamond-abi.json";
+	"/Users/vmark/work/centauri-private/hyperspace/ethereum/src/abi/diamond-abi.json";
 
 	DiamondCutFacetAbi,
-	"hyperspace/ethereum/src/abi/diamond-cut-facet-abi.json";
+	"/Users/vmark/work/centauri-private/hyperspace/ethereum/src/abi/diamond-cut-facet-abi.json";
 
 	DiamondLoupeFacetAbi,
-	"hyperspace/ethereum/src/abi/diamond-loupe-facet-abi.json";
+	"/Users/vmark/work/centauri-private/hyperspace/ethereum/src/abi/diamond-loupe-facet-abi.json";
 
 	OwnershipFacetAbi,
 	"hyperspace/ethereum/src/abi/ownership-facet-abi.json";

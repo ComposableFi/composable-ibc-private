@@ -42,7 +42,7 @@ impl From<CommitmentRoot> for MerkleRoot {
 #[derive(Clone, Debug, PartialEq)]
 pub struct MerkleProof<H> {
 	pub proofs: Vec<CommitmentProof>,
-	_phantom: PhantomData<H>,
+	pub _phantom: PhantomData<H>,
 }
 
 /// Convert to ics23::CommitmentProof
