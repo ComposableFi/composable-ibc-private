@@ -7,41 +7,41 @@ name = "ethereum-client"
 client_id = "07-tendermint-0"
 channel_whitelist = []
 commitment_prefix = "696263"
-diamond_address = "0x6552c3f4b6c9ba3387a7982ce69224045754b820"
-tendermint_address = "0xa875c1806e92ae87086b8711a336eee15675596e"
-bank_address = "0x7339428eb10d716c39d737b417637384a84a10a3"
+diamond_address = "0xa016ee43047f37b3259d28cdf626338cb5219c5a"
+tendermint_address = "0x2b29f3a7b88e4002ee114fb0a794e9721f9a9677"
+bank_address = "0x37bfaa40e0918eee468cb5f30633312e1decb56a"
 diamond_facets = [
     [
     "IBCClient",
-    "0x1813b782d5c27498e55cc3637ba7f0c15feda389",
+    "0x2cceef6e71618179137fc79bd0486b85ac6f0bcf",
 ],
     [
     "IBCConnection",
-    "0x3250fda1647228140fb3cbdf5e50e5396de36484",
+    "0xd6fa00f1120bdb42d8c0f119078a9118b366948d",
 ],
     [
     "IBCChannelHandshake",
-    "0xf39cda3b0e0a0c80eb974a64bd80e21ac3bd752b",
+    "0x5bee35a5ea26c5d71d5e654457a0f2d10dc1212c",
 ],
     [
     "IBCPacket",
-    "0x463e6498922604aaad085e223364fb94766d4968",
+    "0x46cbd023b9242789ffaf0ccbd8f4010e27950d60",
 ],
     [
     "IBCQuerier",
-    "0x8c24b052126d5b509ec213dd04c5f52d03574244",
+    "0x323ee19f23536cc6e069deb851774cd8c1ce70a1",
 ],
     [
     "DiamondCutFacet",
-    "0x47652aaab19031c7788d2c2805a7928786132076",
+    "0x8f3fedab2fce3014c747ae943a012478b7f858cc",
 ],
     [
     "DiamondLoupeFacet",
-    "0x8802b13a8f1056dad1937ba21f702b4d8461c1b0",
+    "0xe14eca4620ae60c2d4e8b47bda6fa0283392769a",
 ],
     [
     "OwnershipFacet",
-    "0x8f0b9830dbb151f5e3fdb32df33926b749c7eb72",
+    "0xb56304bf5d3e721cba4a4ab701cc0619cdb9faeb",
 ],
 ]
 client_type = "07-tendermint"
