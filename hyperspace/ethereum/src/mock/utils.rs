@@ -21,7 +21,7 @@ use ethers_solc::Artifact;
 use futures::SinkExt;
 use ibc::core::ics24_host::identifier::ClientId;
 
-pub const USE_GETH: bool = true;
+pub const USE_GETH: bool = false;
 
 pub const ETH_NODE_PORT: u16 = 8545;
 pub const ETH_NODE_PORT_WS: u16 = 8546;
@@ -170,5 +170,6 @@ pub async fn hyperspace_ethereum_client_fixture(
 		yui: Some(yui_ibc),
 		client_type: "07-tendermint".into(),
 		jwt_secret_path,
+		anvil: None,
 	}
 }

@@ -1,48 +1,47 @@
-http_rpc_url = "http://localhost:8545/"
-ws_rpc_url = "ws://127.0.0.1:8546/"
+http_rpc_url = "http://localhost:52377/"
+ws_rpc_url = "ws://localhost:52377/"
 beacon_rpc_url = "http://localhost:3500/"
-private_key_path = "/Users/vmark/work/centauri-private/hyperspace/ethereum/keys/0x73db010c3275eb7a92e5c38770316248f4c644ee"
+private_key = "-----BEGIN EC PRIVATE KEY-----\rMGsCAQEEIKwJdL7Dmhfja6SmtNI4/5RLrLR4y+1e/K54TXv08v+AoUQDQgAEgxhT\rW1QQXUp6rmDAj8RflocYG0/fxiW9GnU/pzl/7XU1R/EcqGlmRvLzrLCOMQFq+sI+\rYwxdEfWfYf71ew0qpQ==\r-----END EC PRIVATE KEY-----\r"
 max_block_weight = 1
 name = "ethereum-client"
 client_id = "07-tendermint-0"
 channel_whitelist = []
 commitment_prefix = "696263"
-diamond_address = "0xa016ee43047f37b3259d28cdf626338cb5219c5a"
-tendermint_address = "0x2b29f3a7b88e4002ee114fb0a794e9721f9a9677"
-bank_address = "0x37bfaa40e0918eee468cb5f30633312e1decb56a"
+diamond_address = "0x8a791620dd6260079bf849dc5567adc3f2fdc318"
+tendermint_address = "0xa51c1fc2f0d1a1b8494ed1fe312d7c3a78ed91c0"
+bank_address = "0x0b306bf915c4d645ff596e518faf3f9669b97016"
 diamond_facets = [
     [
     "IBCClient",
-    "0x2cceef6e71618179137fc79bd0486b85ac6f0bcf",
+    "0xe7f1725e7734ce288f8367e1bb143e90bb3f0512",
 ],
     [
     "IBCConnection",
-    "0xd6fa00f1120bdb42d8c0f119078a9118b366948d",
+    "0x9fe46736679d2d9a65f0992f2272de9f3c7fa6e0",
 ],
     [
     "IBCChannelHandshake",
-    "0x5bee35a5ea26c5d71d5e654457a0f2d10dc1212c",
+    "0xcf7ed3acca5a467e9e704c703e8d87f634fb0fc9",
 ],
     [
     "IBCPacket",
-    "0x46cbd023b9242789ffaf0ccbd8f4010e27950d60",
+    "0xdc64a140aa3e981100a9beca4e685f962f0cf6c9",
 ],
     [
     "IBCQuerier",
-    "0x323ee19f23536cc6e069deb851774cd8c1ce70a1",
+    "0x5fc8d32690cc91d4c39d9d3abcbd16989f875707",
 ],
     [
     "DiamondCutFacet",
-    "0x8f3fedab2fce3014c747ae943a012478b7f858cc",
+    "0x0165878a594ca255338adfa4d48449f69242eb8f",
 ],
     [
     "DiamondLoupeFacet",
-    "0xe14eca4620ae60c2d4e8b47bda6fa0283392769a",
+    "0xa513e6e4b8f2a923d98304ec87f64353c4d5c853",
 ],
     [
     "OwnershipFacet",
-    "0xb56304bf5d3e721cba4a4ab701cc0619cdb9faeb",
+    "0x2279b7a0a67db372996a5fab50d91eaa73d2ebe6",
 ],
 ]
 client_type = "07-tendermint"
-jwt_secret_path = "/Users/vmark/work/eth-pos-devnet/execution/jwtsecret"

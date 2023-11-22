@@ -14,7 +14,14 @@
 
 use crate::utils::ETH_NODE_PORT_WS;
 use core::time::Duration;
-use ethers::{abi::Token, prelude::ContractInstance, utils::AnvilInstance};
+use ethers::{
+	abi::Token,
+	middleware::SignerMiddleware,
+	prelude::{ContractInstance, Http, LocalWallet, Provider, Signer, Transaction},
+	providers::Middleware,
+	types::{transaction::eip2718::TypedTransaction, Address, Bytes, TransactionRequest},
+	utils::{Anvil, AnvilInstance},
+};
 use ethers_solc::ProjectCompileOutput;
 use hyperspace_core::{
 	chain::{AnyAssetId, AnyChain, AnyConfig},
@@ -24,7 +31,7 @@ use hyperspace_cosmos::client::{CosmosClient, CosmosClientConfig};
 use hyperspace_ethereum::{
 	mock::{
 		utils,
-		utils::{hyperspace_ethereum_client_fixture, ETH_NODE_PORT},
+		utils::{hyperspace_ethereum_client_fixture, ETH_NODE_PORT, USE_GETH},
 	},
 	utils::{check_code_size, deploy_contract, DeployYuiIbc, ProviderImpl},
 };
@@ -38,7 +45,12 @@ use hyperspace_testsuite::{
 use ibc::core::{ics23_commitment::specs::ProofSpecs, ics24_host::identifier::PortId};
 use log::info;
 use sp_core::hashing::sha2_256;
-use std::{future::Future, path::PathBuf, str::FromStr, sync::Arc};
+use std::{
+	future::Future,
+	path::PathBuf,
+	str::FromStr,
+	sync::{Arc, Mutex},
+};
 
 const USE_CONFIG: bool = false;
 const SAVE_TO_CONFIG: bool = true;
@@ -107,6 +119,11 @@ pub async fn deploy_yui_ibc_and_tendermint_client_fixture() -> DeployYuiIbcTende
 	let ics23_contract =
 		deploy_contract("Ics23Contract", &[&project_output1], (), client.clone()).await;
 
+	ics23_contract.methods.iter().for_each(|(s, (m, _))| {
+		info!("methods: {}: {}", hex::encode(&s), m);
+	});
+	info!("Deployed ics23_contract: {:?}", ics23_contract.address());
+
 	let update_client_delegate_contract =
 		deploy_contract("DelegateTendermintUpdate", &[&project_output1], (), client.clone()).await;
 
@@ -172,6 +189,12 @@ async fn setup_clients() -> (AnyChain, AnyChain) {
 
 	// Create client configurations
 
+	/*
+	tx: &TypedTransaction,
+	block: Option<BlockId>,
+	 */
+	// client.call();
+	// client.call()
 	let config_a = if USE_CONFIG {
 		toml::from_str(include_str!("../../../config/ethereum-local.toml")).unwrap()
 	} else {
@@ -192,6 +215,10 @@ async fn setup_clients() -> (AnyChain, AnyChain) {
 		let tendermint_address = yui_ibc.tendermint.as_ref().map(|x| x.address());
 		let mut config_a = hyperspace_ethereum_client_fixture(&anvil, yui_ibc).await;
 		config_a.tendermint_address = tendermint_address;
+		if !USE_GETH {
+			config_a.ws_rpc_url = anvil.ws_endpoint().parse().unwrap();
+		}
+		config_a.anvil = Some(Arc::new(Mutex::new(anvil)));
 		if SAVE_TO_CONFIG {
 			let config_path = PathBuf::from_str("../../config/ethereum-local.toml").unwrap();
 			let config_a_str = toml::to_string_pretty(&config_a).unwrap();
@@ -274,9 +301,21 @@ async fn setup_clients() -> (AnyChain, AnyChain) {
 #[tokio::test(flavor = "multi_thread", worker_threads = 10)]
 #[ignore]
 async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
+	// 0xb94c8b44011f9c502ac2e248f0efc21774041245
+	// 0x55506ab3230ef4b241cd3f322f625c84dd512aa0 diamond
+
 	logging::setup_logging();
 	let asset_str = "pica".to_string();
 	let (mut chain_a, mut chain_b) = setup_clients().await;
+	// let AnyChain::Ethereum(eth) = chain_a else { panic!() };
+	// let calldata = hex::decode(include_str!("call.txt")).unwrap();
+	// let cl = eth.yui.diamond.client();
+	// let tx = TransactionRequest::new()
+	// 	.data(calldata)
+	// 	.from(cl.address())
+	// 	.to(Address::from_str("0x22e5fac9a2150d229d83c6341ac6a76a14153cd2").unwrap());
+	// let receipt = cl.call(&TypedTransaction::Legacy(tx), None).await.unwrap();
+	// panic!();
 	let (handle, channel_a, channel_b, connection_id_a, connection_id_b) =
 		setup_connection_and_channel(&mut chain_a, &mut chain_b, Duration::from_secs(60 * 2)).await;
 	handle.abort();
@@ -420,4 +459,52 @@ fn tst() {
 	let vals: Vec<u8> = (0..(1024 * 129)).map(|v| (v % 255) as u8).collect();
 	dbg!(hex::encode(&vals[..vals.len() / 2]));
 	dbg!(hex::encode(&vals[vals.len() / 2 + 1..]));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 10)]
+#[ignore]
+async fn via_ir_bug() -> anyhow::Result<()> {
+	let deploy = true;
+	let mut ics_addr = Address::from_str("0x610178da211fef7d417bc0e6fed39f05609ad788").unwrap();
+	let mut url = "http://localhost:52377".to_string();
+
+	let (_anvil, client) = {
+		let anvil = Anvil::new().spawn();
+		let wallet: LocalWallet = anvil.keys()[0].clone().into();
+		if deploy {
+			url = anvil.endpoint();
+		}
+		let provider =
+			Provider::<Http>::try_from(url).unwrap().interval(Duration::from_millis(10u64));
+		let chain_id = anvil.chain_id();
+		let client = SignerMiddleware::new(provider, wallet.with_chain_id(chain_id));
+		let client = Arc::new(client);
+		if deploy {
+			let path = utils::yui_ibc_solidity_path();
+			let project_output1 =
+				hyperspace_ethereum::utils::compile_yui(&path, "contracts/clients");
+			check_code_size(project_output1.artifacts());
+
+			let ics23_contract =
+				deploy_contract("Ics23Contract", &[&project_output1], (), client.clone()).await;
+			ics_addr = ics23_contract.address();
+		}
+
+		(anvil, client)
+	};
+	let typed_tx = TypedTransaction::Legacy(TransactionRequest {
+		from: None,
+		to: Some(ics_addr.into()),
+		gas: None,
+		gas_price: None,
+		value: None,
+		data: Some(Bytes::from(
+			hex::decode(include_str!("/Users/vmark/work/centauri-private/aboba.txt")).unwrap(),
+		)),
+		nonce: None,
+		chain_id: None,
+	});
+	let result = client.call(&typed_tx, None).await.unwrap();
+	panic!("result: {:?}", result);
+	Ok(())
 }

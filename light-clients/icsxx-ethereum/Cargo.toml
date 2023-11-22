@@ -80,3 +80,4 @@ testnet = [
     "sync-committee-primitives/testnet",
     "sync-committee-verifier/testnet",
 ]
+no_beacon = []
