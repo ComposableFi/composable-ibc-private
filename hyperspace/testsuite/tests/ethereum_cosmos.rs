@@ -45,7 +45,9 @@ use hyperspace_testsuite::{
 };
 use ibc::core::{ics23_commitment::specs::ProofSpecs, ics24_host::identifier::PortId};
 use ibc_proto::{
-	cosmos::ics23::v1::{commitment_proof, CommitmentProof, ExistenceProof},
+	cosmos::ics23::v1::{
+		commitment_proof, commitment_proof::Proof, CommitmentProof, ExistenceProof,
+	},
 	ibc::core::commitment::v1::MerkleProof,
 };
 use log::info;
@@ -547,14 +549,25 @@ async fn via_ir_bug() -> anyhow::Result<()> {
 	};
 	let mut merkle_proof = MerkleProof::decode(&*bytes).unwrap();
 	let mut proof = merkle_proof.proofs[0].clone();
-	println!("{:?}", &proof);
+	// println!("{:?}", &proof);
+	let mut v = vec![];
+	match proof.proof.as_ref().unwrap() {
+		Proof::Exist(e) => {
+			v = e.value.clone();
+			println!("{}", hex::encode(&v));
+		},
+		Proof::Nonexist(_) => {},
+		Proof::Batch(_) => {},
+		Proof::Compressed(_) => {},
+	}
 	input = abi_new
 		.functions_by_name("verifyMembership")
 		.unwrap()
 		.clone()
 		.pop()
 		.unwrap()
-		.encode_input(&vec![Token::Bytes(proof.encode_to_vec().into())])
+		.encode_input(&vec![Token::Bytes(v.into())])
+		// .encode_input(&vec![Token::Bytes(proof.encode_to_vec().into())])
 		.unwrap();
 	// dbg!(&merkle_proof);
 	// let encoded = merkle_proof.encode_to_vec();
