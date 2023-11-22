@@ -15,6 +15,7 @@
 use crate::utils::ETH_NODE_PORT_WS;
 use core::time::Duration;
 use ethers::{
+	abi,
 	abi::Token,
 	middleware::SignerMiddleware,
 	prelude::{ContractInstance, Http, LocalWallet, Provider, Signer, Transaction},
@@ -22,7 +23,7 @@ use ethers::{
 	types::{transaction::eip2718::TypedTransaction, Address, Bytes, TransactionRequest},
 	utils::{Anvil, AnvilInstance},
 };
-use ethers_solc::ProjectCompileOutput;
+use ethers_solc::{Artifact, ProjectCompileOutput};
 use hyperspace_core::{
 	chain::{AnyAssetId, AnyChain, AnyConfig},
 	logging,
@@ -468,7 +469,7 @@ async fn via_ir_bug() -> anyhow::Result<()> {
 	let mut ics_addr = Address::from_str("0x610178da211fef7d417bc0e6fed39f05609ad788").unwrap();
 	let mut url = "http://localhost:52377".to_string();
 
-	let (_anvil, client) = {
+	let (_anvil, client, abi_orig, abi_new) = {
 		let anvil = Anvil::new().spawn();
 		let wallet: LocalWallet = anvil.keys()[0].clone().into();
 		if deploy {
@@ -479,6 +480,8 @@ async fn via_ir_bug() -> anyhow::Result<()> {
 		let chain_id = anvil.chain_id();
 		let client = SignerMiddleware::new(provider, wallet.with_chain_id(chain_id));
 		let client = Arc::new(client);
+		let mut abi_orig = None;
+		let mut abi_new = None;
 		if deploy {
 			let path = utils::yui_ibc_solidity_path();
 			let project_output1 =
@@ -487,20 +490,49 @@ async fn via_ir_bug() -> anyhow::Result<()> {
 
 			let ics23_contract =
 				deploy_contract("Ics23Contract", &[&project_output1], (), client.clone()).await;
+			// let ics23_contract_orig =
+			// 	deploy_contract("Ics23ContractOrig", &[&project_output1], (), client.clone()).await;
+			let contract_orig = project_output1.find_first("Ics23ContractOrig").unwrap().clone();
+			let (abi_orig_, _, _) = contract_orig.into_parts();
+
 			ics_addr = ics23_contract.address();
+			abi_orig = Some(abi_orig_.unwrap());
+			abi_new = Some(ics23_contract.abi().clone());
 		}
 
-		(anvil, client)
+		(anvil, client, abi_orig, abi_new)
 	};
+	let mut input =
+		hex::decode(include_str!("/Users/vmark/work/centauri-private/aboba.txt")).unwrap();
+
+	// let decoded = abi::decode(
+	// 	&[abi::ParamType::Tuple(vec![abi::ParamType::Bytes, abi::ParamType::Bytes])],
+	// 	&input,
+	// )
+	// .unwrap();
+	let abi_orig = abi_orig.unwrap();
+	let abi_new = abi_new.unwrap();
+	// let (selector, method) = instance.methods.iter().find(|(_, (s, _))| dbg!(s) ==
+	// "123").unwrap();
+	// let abi = instance.abi();
+	// dbg!(&abi.functions);
+	let f = abi_orig.functions_by_name("verifyMembership").unwrap().clone().pop().unwrap();
+	let decoded = f.decode_input(&input[4..]).unwrap();
+	input = abi_new
+		.functions_by_name("verifyMembership")
+		.unwrap()
+		.clone()
+		.pop()
+		.unwrap()
+		.encode_input(&vec![decoded[1].clone()])
+		.unwrap();
 	let typed_tx = TypedTransaction::Legacy(TransactionRequest {
 		from: None,
 		to: Some(ics_addr.into()),
 		gas: None,
 		gas_price: None,
 		value: None,
-		data: Some(Bytes::from(
-			hex::decode(include_str!("/Users/vmark/work/centauri-private/aboba.txt")).unwrap(),
-		)),
+		data: Some(Bytes::from(input)),
 		nonce: None,
 		chain_id: None,
 	});
