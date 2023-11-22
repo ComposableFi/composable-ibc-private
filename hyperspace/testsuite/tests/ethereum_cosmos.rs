@@ -18,7 +18,7 @@ use ethers::{
 	abi,
 	abi::Token,
 	middleware::SignerMiddleware,
-	prelude::{ContractInstance, Http, LocalWallet, Provider, Signer, Transaction},
+	prelude::{abigen, ContractInstance, Http, LocalWallet, Provider, Signer, Transaction},
 	providers::Middleware,
 	types::{transaction::eip2718::TypedTransaction, Address, Bytes, TransactionRequest},
 	utils::{Anvil, AnvilInstance},
@@ -44,6 +44,10 @@ use hyperspace_testsuite::{
 	ibc_messaging_with_connection_delay, setup_connection_and_channel,
 };
 use ibc::core::{ics23_commitment::specs::ProofSpecs, ics24_host::identifier::PortId};
+use ibc_proto::{
+	cosmos::ics23::v1::{commitment_proof, CommitmentProof, ExistenceProof},
+	ibc::core::commitment::v1::MerkleProof,
+};
 use log::info;
 use sp_core::hashing::sha2_256;
 use std::{
@@ -462,6 +466,12 @@ fn tst() {
 	dbg!(hex::encode(&vals[vals.len() / 2 + 1..]));
 }
 
+abigen!(
+	Ics23Abi,
+	"/Users/vmark/work/centauri-private/hyperspace/ics23-abi.json";
+);
+
+use prost::Message;
 #[tokio::test(flavor = "multi_thread", worker_threads = 10)]
 #[ignore]
 async fn via_ir_bug() -> anyhow::Result<()> {
@@ -495,6 +505,9 @@ async fn via_ir_bug() -> anyhow::Result<()> {
 			let contract_orig = project_output1.find_first("Ics23ContractOrig").unwrap().clone();
 			let (abi_orig_, _, _) = contract_orig.into_parts();
 
+			// dbg!(&abi_orig_.as_ref().unwrap().functions);
+			// panic!();
+			// abi_orig_.unwrap().
 			ics_addr = ics23_contract.address();
 			abi_orig = Some(abi_orig_.unwrap());
 			abi_new = Some(ics23_contract.abi().clone());
@@ -517,6 +530,7 @@ async fn via_ir_bug() -> anyhow::Result<()> {
 	// let abi = instance.abi();
 	// dbg!(&abi.functions);
 	let f = abi_orig.functions_by_name("verifyMembership").unwrap().clone().pop().unwrap();
+	let f_new = abi_new.functions_by_name("verifyMembership").unwrap().clone().pop().unwrap();
 	let decoded = f.decode_input(&input[4..]).unwrap();
 	input = abi_new
 		.functions_by_name("verifyMembership")
@@ -526,6 +540,25 @@ async fn via_ir_bug() -> anyhow::Result<()> {
 		.unwrap()
 		.encode_input(&vec![decoded[1].clone()])
 		.unwrap();
+	let f2 = abi_orig.functions_by_name("verifyMembership2").unwrap().clone().pop().unwrap();
+	// abi::decode_whole(&[abi::ParamType::Bytes], &input[4..]).unwrap().pop().unwrap()
+	let Token::Bytes(bytes) = f_new.decode_input(&input[4..]).unwrap().pop().unwrap() else {
+		unreachable!()
+	};
+	let mut merkle_proof = MerkleProof::decode(&*bytes).unwrap();
+	let mut proof = merkle_proof.proofs[0].clone();
+	dbg!(&proof);
+	input = abi_new
+		.functions_by_name("verifyMembership")
+		.unwrap()
+		.clone()
+		.pop()
+		.unwrap()
+		.encode_input(&vec![Token::Bytes(proof.encode_to_vec().into())])
+		.unwrap();
+	// dbg!(&merkle_proof);
+	// let encoded = merkle_proof.encode_to_vec();
+	// let merkle_abi = MerkleProofData { proofs: vec![] };
 	let typed_tx = TypedTransaction::Legacy(TransactionRequest {
 		from: None,
 		to: Some(ics_addr.into()),
@@ -539,4 +572,32 @@ async fn via_ir_bug() -> anyhow::Result<()> {
 	let result = client.call(&typed_tx, None).await.unwrap();
 	panic!("result: {:?}", result);
 	Ok(())
+}
+
+impl From<MerkleProof> for MerkleProofData {
+	fn from(value: MerkleProof) -> Self {
+		MerkleProofData { proofs: value.proofs.into_iter().map(Into::into).collect() }
+	}
+}
+
+impl From<CommitmentProof> for CommitmentProofData {
+	fn from(value: CommitmentProof) -> Self {
+		// CommitmentProofData { exist: (), nonexist: (), batch: (), compressed: () }
+		match value.proof.unwrap() {
+			commitment_proof::Proof::Exist(exist) => CommitmentProofData::Exist(exist.into()),
+			// CommitmentProof::Nonexist(nonexist) =>
+			// CommitmentProofData::Nonexist(nonexist.into()), CommitmentProof::Batch(batch) =>
+			// CommitmentProofData::Batch(batch.into()), CommitmentProof::Compressed(compressed) =>
+			// 	CommitmentProofData::Compressed(compressed.into()),
+			_ => unimplemented!("1"),
+		}
+	}
+}
+
+impl CommitmentProofData {
+	pub fn Exist(v: ExistenceProof) -> Self {
+		let mut o = CommitmentProofData::default();
+		// o.exist = Some(v.into());
+		o
+	}
 }
