@@ -547,7 +547,7 @@ async fn via_ir_bug() -> anyhow::Result<()> {
 	};
 	let mut merkle_proof = MerkleProof::decode(&*bytes).unwrap();
 	let mut proof = merkle_proof.proofs[0].clone();
-	dbg!(&proof);
+	println!("{:?}", &proof);
 	input = abi_new
 		.functions_by_name("verifyMembership")
 		.unwrap()
