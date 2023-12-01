@@ -17420,7 +17420,7 @@ dependencies = [
 [[package]]
 name = "sync-committee-primitives"
 version = "0.1.0"
-source = "git+https://github.com/polytope-labs/sync-committee-rs.git?rev=106f53e045cc85c4a8d984c8e295800cebaa2475#106f53e045cc85c4a8d984c8e295800cebaa2475"
+source = "git+https://github.com/composableFi/sync-committee-rs-fork.git?rev=7c4a95ef69333219d22f880ef220a0ee21570b3d#7c4a95ef69333219d22f880ef220a0ee21570b3d"
 dependencies = [
  "anyhow",
  "ark-bls12-381",
@@ -17437,7 +17437,7 @@ dependencies = [
 [[package]]
 name = "sync-committee-prover"
 version = "0.1.0"
-source = "git+https://github.com/polytope-labs/sync-committee-rs.git?rev=106f53e045cc85c4a8d984c8e295800cebaa2475#106f53e045cc85c4a8d984c8e295800cebaa2475"
+source = "git+https://github.com/composableFi/sync-committee-rs-fork.git?rev=7c4a95ef69333219d22f880ef220a0ee21570b3d#7c4a95ef69333219d22f880ef220a0ee21570b3d"
 dependencies = [
  "anyhow",
  "ark-bls12-381",
@@ -17462,7 +17462,7 @@ dependencies = [
 [[package]]
 name = "sync-committee-verifier"
 version = "0.1.0"
-source = "git+https://github.com/polytope-labs/sync-committee-rs.git?rev=106f53e045cc85c4a8d984c8e295800cebaa2475#106f53e045cc85c4a8d984c8e295800cebaa2475"
+source = "git+https://github.com/composableFi/sync-committee-rs-fork.git?rev=7c4a95ef69333219d22f880ef220a0ee21570b3d#7c4a95ef69333219d22f880ef220a0ee21570b3d"
 dependencies = [
  "anyhow",
  "ark-bls12-381",
