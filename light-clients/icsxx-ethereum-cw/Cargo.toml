@@ -63,8 +63,8 @@ tendermint-proto = { git = "https://github.com/informalsystems/tendermint-rs", r
 sp-std = { git = "https://github.com/paritytech/substrate", branch = "polkadot-v0.9.39", default-features = false }
 sp-io = { git = "https://github.com/paritytech/substrate", branch = "polkadot-v0.9.39", default-features = false, features = ["disable_panic_handler", "disable_oom", "disable_allocator"] }
 
-sync-committee-verifier = { git = "https://github.com/composableFi/sync-committee-rs-fork.git", rev = "7c4a95ef69333219d22f880ef220a0ee21570b3d", default-features = false }
-sync-committee-primitives = { git = "https://github.com/composableFi/sync-committee-rs-fork.git", rev = "7c4a95ef69333219d22f880ef220a0ee21570b3d", default-features = false }
+sync-committee-verifier = { git = "https://github.com/composableFi/sync-committee-rs-fork.git", rev = "25e56a4bc5f07e1440b14a4c44e3d23bce19d2a5", default-features = false }
+sync-committee-primitives = { git = "https://github.com/composableFi/sync-committee-rs-fork.git", rev = "25e56a4bc5f07e1440b14a4c44e3d23bce19d2a5", default-features = false }
 ssz-rs = { git = "https://github.com/polytope-labs/ssz-rs", branch = "main" , default-features = false }
 
 [dev-dependencies]

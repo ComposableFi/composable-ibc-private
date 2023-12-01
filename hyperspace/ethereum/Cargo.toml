@@ -19,9 +19,9 @@ icsxx-ethereum = { path = "../../light-clients/icsxx-ethereum" }
 pallet-ibc = { path = "../../contracts/pallet-ibc" }
 hyperspace-cosmos = { path = "../cosmos" }
 
-sync-committee-primitives = { git = "https://github.com/composableFi/sync-committee-rs-fork.git", rev = "7c4a95ef69333219d22f880ef220a0ee21570b3d", default-features = false }
-sync-committee-verifier = { git = "https://github.com/composableFi/sync-committee-rs-fork.git", rev = "7c4a95ef69333219d22f880ef220a0ee21570b3d", default-features = false }
-sync-committee-prover = { git = "https://github.com/composableFi/sync-committee-rs-fork.git", rev = "7c4a95ef69333219d22f880ef220a0ee21570b3d", default-features = false }
+sync-committee-primitives = { git = "https://github.com/composableFi/sync-committee-rs-fork.git", rev = "25e56a4bc5f07e1440b14a4c44e3d23bce19d2a5", default-features = false }
+sync-committee-verifier = { git = "https://github.com/composableFi/sync-committee-rs-fork.git", rev = "25e56a4bc5f07e1440b14a4c44e3d23bce19d2a5", default-features = false }
+sync-committee-prover = { git = "https://github.com/composableFi/sync-committee-rs-fork.git", rev = "25e56a4bc5f07e1440b14a4c44e3d23bce19d2a5", default-features = false }
 #light-client-common = { path = "../common"  }
 ssz-rs = { git = "https://github.com/polytope-labs/ssz-rs", branch = "main" }
 

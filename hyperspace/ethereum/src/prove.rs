@@ -19,9 +19,10 @@ use sync_committee_primitives::{
 	constants::{Bytes32, SLOTS_PER_EPOCH},
 	types::{
 		AncestorBlock, AncestryProof, BlockRootsProof, ExecutionPayloadProof, FinalityProof,
-		LightClientState, LightClientUpdate, SyncCommitteeUpdate,
+		LightClientState, LightClientUpdate, SyncCommitteeUpdate, VerifierState,
+		VerifierStateUpdate,
 	},
-	util::{compute_fork_version, compute_sync_committee_period_at_slot},
+	util::{compute_epoch_at_slot, compute_fork_version, compute_sync_committee_period_at_slot},
 };
 use sync_committee_prover::{
 	prove_block_roots_proof, prove_execution_payload, prove_finalized_header,
@@ -30,7 +31,8 @@ use sync_committee_prover::{
 use sync_committee_verifier::verify_sync_committee_attestation;
 use tokio::{task::JoinSet, time, time::sleep};
 
-#[cfg(not(feature = "no_beacon"))]
+// #[cfg(not(feature = "no_beacon"))]
+
 pub async fn prove_fast(
 	client: &EthereumClient,
 	eth_client_state: &ClientState<HostFunctionsManager>,
@@ -58,11 +60,12 @@ pub async fn prove_fast(
 		block_id = format!("{block_number:?}");
 	};
 	let block_header = sync_committee_prover.fetch_header(&block_id).await?;
+	let state = sync_committee_prover.fetch_beacon_state(&block_header.slot.to_string()).await?;
 
 	let from = client_state.finalized_header.slot + 1;
 	let to = block_header.slot;
 	let mut join_set: JoinSet<Result<_, anyhow::Error>> = JoinSet::new();
-	// let range = vec![to];
+	//let range = vec![to];
 	let range = (from..to).collect::<Vec<_>>();
 	let delay = 5000;
 	let mut ancestor_blocks = vec![];
@@ -118,6 +121,38 @@ pub async fn prove_fast(
 		}
 	}
 
+	let epoch = compute_epoch_at_slot(block_header.slot);
+	let mut client_state = VerifierState {
+		finalized_header: block_header.clone(),
+		latest_finalized_epoch: epoch,
+		current_sync_committee: state.current_sync_committee,
+		next_sync_committee: state.next_sync_committee,
+		state_period: compute_sync_committee_period_at_slot(block_header.slot),
+	};
+
+	// NOTE: if state_id is NOone, it queries HEAD
+	let finality_checkpoint = sync_committee_prover.fetch_finalized_checkpoint(None).await?;
+	// TODO: this is likely inside a for loop
+	let light_client_update = sync_committee_prover
+		.fetch_light_client_update(
+			client_state.clone(),
+			finality_checkpoint.finalized,
+			None,
+			"prover",
+		)
+		.await
+		.unwrap()
+		.unwrap();
+
+	// TODO: what if it's not present?
+	if light_client_update.sync_committee_update.is_none() {
+		log::error!("Sync committee was not present: for slot: {}", block_header.slot);
+		return Err(ClientError::Other("Sync committee was not present".to_string()));
+	}
+	client_state =
+		verify_sync_committee_attestation(client_state.clone(), light_client_update.clone())
+			.unwrap();
+
 	ancestor_blocks.sort_by_key(|ancestor_block| ancestor_block.header.slot);
 
 	let ep = block.body.execution_payload;
@@ -129,13 +164,13 @@ pub async fn prove_fast(
 		timestamp: ep.timestamp,
 	};
 	let mut light_client_update = LightClientUpdate {
-		attested_header: Default::default(),
-		sync_committee_update: Default::default(),
-		finalized_header: Default::default(),
+		attested_header: light_client_update.attested_header,
+		sync_committee_update: light_client_update.sync_committee_update,
+		finalized_header: light_client_update.finalized_header,
 		execution_payload: execution_payload_proof,
-		finality_proof: Default::default(),
-		sync_aggregate: Default::default(),
-		signature_slot: Default::default(),
+		finality_proof: light_client_update.finality_proof,
+		sync_aggregate: light_client_update.sync_aggregate,
+		signature_slot: light_client_update.signature_slot,
 	};
 	light_client_update.attested_header.slot = block_header.slot;
 	light_client_update.finalized_header.slot = block_header.slot;
@@ -218,5 +253,5 @@ pub async fn prove_fast(
 	};
 	light_client_update.attested_header.slot = latest_block.number.unwrap().as_u64();
 
-	Ok(Header { inner: light_client_update, ancestor_blocks })
-}
+// 	Ok(Header { inner: light_client_update, ancestor_blocks })
+// }
