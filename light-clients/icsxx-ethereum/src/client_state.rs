@@ -272,7 +272,10 @@ fn decode_varint(ptr: &[u8]) -> (u64, usize) {
 
 #[test]
 fn test_proto() {
-	let data = hex::decode(include_bytes!("/Users/vmark/work/centauri-private/proto.txt")).unwrap();
+	let data = hex::decode(include_bytes!(
+		"/Users/blasrodriguezgarciairizar/composable/centauri-private/proto.txt"
+	))
+	.unwrap();
 	let mut ptr = &mut &data[..];
 
 	let wasm_any = decode_any(&mut ptr);

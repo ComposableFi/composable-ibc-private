@@ -76,8 +76,4 @@ std = [
     "trie-db/std",
     "rlp/std",
 ]
-testnet = [
-    "sync-committee-primitives/testnet",
-    "sync-committee-verifier/testnet",
-]
 no_beacon = []

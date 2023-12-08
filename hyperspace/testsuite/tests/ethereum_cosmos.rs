@@ -75,11 +75,11 @@ impl Default for Args {
 
 		Args {
 			chain_a: format!("ws://{eth}:{ETH_NODE_PORT_WS}"),
-			chain_b: format!("http://{cosmos}:36657"),
+			chain_b: format!("http://{cosmos}:26657"),
 			connection_prefix_a: "ibc/".to_string(),
 			connection_prefix_b: "ibc".to_string(),
-			cosmos_grpc: format!("http://{cosmos}:1090"),
-			cosmos_ws: format!("ws://{cosmos}:36657/websocket"),
+			cosmos_grpc: format!("http://{cosmos}:9090"),
+			cosmos_ws: format!("ws://{cosmos}:26657/websocket"),
 			ethereum_rpc: format!("http://{eth}:{}", ETH_NODE_PORT),
 			wasm_path,
 		}
@@ -851,11 +851,11 @@ mod xx {
 		logging::setup_logging();
 
 		let config_a = toml::from_str::<EthereumClientConfig>(include_str!(
-			"../../../config/ethereum-goerli.toml"
+			"../../../config/ethereum-local.toml"
 		))
 		.unwrap();
 		let config_b = toml::from_str::<CosmosClientConfig>(include_str!(
-			"../../../config/centauri-goerli.toml"
+			"../../../config/centauri-local.toml"
 		))
 		.unwrap();
 
