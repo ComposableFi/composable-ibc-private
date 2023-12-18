@@ -7,42 +7,51 @@ name = "ethereum-client"
 client_id = "07-tendermint-0"
 channel_whitelist = []
 commitment_prefix = "696263"
-diamond_address = "0xb8964e5938e1b1898bfbcfc1299cdb8f2e592bbf"
-tendermint_address = "0x294aacef1ca646f96ae1d26c4b914f7c62b00a59"
-ics20_transfer_bank_address = "0x243e9f366bbd71f75e8a6b97549f35760bb7510e"
-ics20_bank_address = "0x5cb3ac30358ccb8ff80bb26fc5c30f6cec729604"
+diamond_address = "0x9871e14560122cd4111de55bdd4c909329d2f091"
+tendermint_address = "0x21200aefa67732d3232c06c08019b1e410e75184"
+gov_proxy_address = "0x0f8e7aad34f734a9b1eee83fe69b6b3165b4ca73"
+ics20_transfer_bank_address = "0x15b6ed752c0cef82fab5aaf64f254af217cfaa66"
+ics20_bank_address = "0xe03d371a6d48e02c511c06e40ab30177dadd0c20"
 diamond_facets = [
     [
     "IBCClient",
-    "0xa702cb28df2fb6642c46c32e8ab8d826a21083aa",
+    "0xc514c1ea5e2ca5e5dacd9cb501d8c63575a9477a",
 ],
     [
     "IBCConnection",
-    "0x2de2ce2858096a4a3e0ce01cab750293b51d4b0a",
+    "0x2f413d58369ab722f79f063243ba1ec64770f742",
 ],
     [
     "IBCChannelHandshake",
-    "0xa99cd5fb8b1742a9cee7b73f06adeeffe3877512",
+    "0x27e2d0f7f661518fa4a1eb05f8aa5d49103640a0",
 ],
     [
     "IBCPacket",
-    "0x1e268f47190521cd374fb04f3e93a2913fd63865",
+    "0xbad9ebf2621181790c11c08474a3d5a4fb8334a6",
 ],
     [
     "IBCQuerier",
-    "0xf60caf363d85087538bf6e43283b40760c989490",
+    "0x330f0350b6b492deba82a46bea231fdd841a5aed",
 ],
     [
     "DiamondCutFacet",
-    "0x08563ca7c14985101fb012374e7d0c0b4210553b",
+    "0x8441b81b5b10595110bcbe2e43ce27fd2d8116fd",
 ],
     [
     "DiamondLoupeFacet",
-    "0x0fb7088f3ca2d3992cea5f86162633f0e2d58d73",
+    "0xb53c47fdab0a6229e0c99463ad718c30cc8b4216",
 ],
     [
     "OwnershipFacet",
-    "0x3f98a1c3022628a11aa27d0c315472b319a0e669",
+    "0xf53425afc092b7e5c267630d3fdcbf18dd4f50f8",
+],
+    [
+    "GovernanceFacet",
+    "0x854221c2a33c8b0b72315342efb9b07294b70c2d",
+],
+    [
+    "RelayerWhitelistFacet",
+    "0x311e908af8255b3be356b321665d9ecb46dfef3e",
 ],
 ]
 client_type = "07-tendermint"

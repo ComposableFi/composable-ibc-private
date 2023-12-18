@@ -73,7 +73,7 @@ use tendermint::{
 	account, block,
 	block::{header::Version, signed_header::SignedHeader, Height as TmHeight},
 	trust_threshold::TrustThresholdFraction,
-	AppHash, Hash, Time,
+	AppHash, Hash, PublicKey, Time,
 };
 use tokio::time::sleep;
 
@@ -530,10 +530,38 @@ fn tm_header_abi_token(header: &Header) -> Result<Token, ClientError> {
 		.to_vec(),
 	);
 
+	let trusted_validators = header
+		.validator_set
+		.validators()
+		.iter()
+		.map(|validator| {
+			let voting_power = validator.power.value();
+			let pub_key = validator.pub_key.clone();
+			let pub_key = match pub_key {
+				PublicKey::Ed25519(pub_key) => EthersToken::Tuple(vec![
+					EthersToken::Bytes(pub_key.as_bytes().to_vec()),
+					EthersToken::Bytes(vec![]),
+					EthersToken::Bytes(vec![]),
+				]),
+				PublicKey::Secp256k1(pub_key) => EthersToken::Tuple(vec![
+					EthersToken::Bytes(vec![]),
+					EthersToken::Bytes(pub_key.to_bytes().to_vec()),
+					EthersToken::Bytes(vec![]),
+				]),
+				_ =>
+					return Err(ClientError::Other(
+						"unsupported public key type, only ed25519 is supported".to_string(),
+					)),
+			};
+			Ok(EthersToken::Tuple(vec![pub_key, EthersToken::Int(voting_power.into())]))
+		})
+		.collect::<Result<Vec<_>, _>>()?;
+
 	let ret = EthersToken::Tuple(
 		[
 			EthersToken::Tuple([signed_header_header, signed_header_commit].to_vec()),
 			EthersToken::Int(header.trusted_height.revision_height.into()),
+			EthersToken::Array(trusted_validators),
 		]
 		.to_vec(),
 	);

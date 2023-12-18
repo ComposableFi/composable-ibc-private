@@ -1,6 +1,6 @@
 use crate::{
 	chain::consensus_state_abi_token,
-	config::EthereumClientConfig,
+	config::{ContractName, EthereumClientConfig},
 	contract::UnwrapContractError,
 	ibc_provider::{u256_to_bytes, ERC20TOKENABI_ABI},
 	jwt::{JwtAuth, JwtKey},
@@ -198,6 +198,9 @@ impl EthereumClient {
 					Some(config.tendermint_address.clone().ok_or_else(|| {
 						ClientError::Other("tendermint address must be provided".to_string())
 					})?),
+					Some(config.gov_proxy_address.clone().ok_or_else(|| {
+						ClientError::Other("government proxy address must be provided".to_string())
+					})?),
 					Some(config.ics20_transfer_bank_address.clone().ok_or_else(|| {
 						ClientError::Other("bank address must be provided".to_string())
 					})?),
@@ -237,6 +240,10 @@ impl EthereumClient {
 			db_conn,
 			redis,
 		})
+	}
+
+	pub fn contract_address_by_name(&self, contract_name: ContractName) -> Option<Address> {
+		self.yui.contract_address_by_name(contract_name).map(|a| a.clone())
 	}
 
 	pub fn client(&self) -> Arc<EthRpcClient> {

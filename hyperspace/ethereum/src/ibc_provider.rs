@@ -161,6 +161,15 @@ abigen!(
 
 	EthereumClientAbi,
 	"hyperspace/ethereum/src/abi/ethereum-client-abi.json";
+
+	GovernanceFacetAbi,
+	"hyperspace/ethereum/src/abi/governance-facet-abi.json";
+
+	GovernanceProxyAbi,
+	"hyperspace/ethereum/src/abi/governance-proxy-abi.json";
+
+	RelayerWhitelistFacetAbi,
+	"hyperspace/ethereum/src/abi/relayer-whitelist-facet-abi.json";
 );
 
 impl From<HeightData> for Height {
