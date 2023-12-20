@@ -46,7 +46,8 @@ use hyperspace_primitives::{utils::create_clients, Chain, CommonClientConfig, Ib
 use hyperspace_testsuite::{
 	ibc_channel_close, ibc_messaging_packet_height_timeout_with_connection_delay,
 	ibc_messaging_packet_timeout_on_channel_close,
-	ibc_messaging_packet_timestamp_timeout_with_connection_delay, setup_connection_and_channel,
+	ibc_messaging_packet_timestamp_timeout_with_connection_delay,
+	ibc_messaging_with_connection_delay, setup_connection_and_channel,
 };
 use ibc::core::{ics02_client::client_state::ClientState, ics24_host::identifier::PortId};
 use itertools::Itertools;
@@ -63,7 +64,7 @@ use std::{
 use tendermint::{validator::Set, PublicKey};
 use tokio::{task::JoinHandle, time::sleep};
 
-const USE_CONFIG: bool = false;
+const USE_CONFIG: bool = true;
 const SAVE_TO_CONFIG: bool = true;
 
 #[derive(Debug, Clone)]
@@ -423,8 +424,8 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 		let client_a = clients_on_b.pop().unwrap();
 		let client_b = clients_on_a.pop().unwrap();
 		info!(target: "hyperspace", "Reusing clients A: {client_a:?} B: {client_b:?}");
-		client_id_a = Some(client_a);
-		client_id_b = Some(client_b);
+		// client_id_a = Some(client_a);
+		// client_id_b = Some(client_b);
 	}
 
 	if client_id_a.is_none() || client_id_b.is_none() {
@@ -447,28 +448,28 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	let asset_str = "pica".to_string();
 	let asset_native_str = "ETH".to_string();
 	let _asset_id_a = AnyAssetId::Ethereum(asset_str.clone());
-	let _asset_id_native_a = AnyAssetId::Ethereum(asset_native_str.clone());
+	let asset_id_native_a = AnyAssetId::Ethereum(asset_native_str.clone());
 	let (mut chain_a, mut chain_b, _indexer_handle) = setup_clients().await;
 	sleep(Duration::from_secs(12)).await;
 	let (handle, channel_a, channel_b, connection_id_a, connection_id_b) =
 		setup_connection_and_channel(&mut chain_a, &mut chain_b, Duration::from_secs(1)).await;
 	handle.abort();
-	let asset_id_a = AnyAssetId::Ethereum(asset_str.clone());
-	// let asset_id_a = AnyAssetId::Ethereum(format!("transfer/{}/{}", channel_a,
-	// asset_str.clone()));
+	// let asset_id_a = AnyAssetId::Ethereum(asset_str.clone());
+	let asset_id_a = AnyAssetId::Ethereum(format!("transfer/{}/{}", channel_a, asset_str.clone()));
 
 	log::info!(target: "hyperspace", "Conn A: {connection_id_a:?} B: {connection_id_b:?}");
 	log::info!(target: "hyperspace", "Chann A: {channel_a:?} B: {channel_b:?}");
 
-	let asset_id_b = AnyAssetId::Cosmos(format!(
-		"ibc/{}",
-		hex::encode(&sha2_256(
-			format!("{}/{channel_b}/{asset_str}", PortId::transfer()).as_bytes()
-		))
-		.to_uppercase()
-	));
+	let asset_id_b = AnyAssetId::Cosmos(asset_str.to_string());
+	// let asset_id_b = AnyAssetId::Cosmos(format!(
+	// 	"ibc/{}",
+	// 	hex::encode(&sha2_256(
+	// 		format!("{}/{channel_b}/{asset_str}", PortId::transfer()).as_bytes()
+	// 	))
+	// 	.to_uppercase()
+	// ));
 
-	let _asset_id_native_b: AnyAssetId = AnyAssetId::Cosmos(format!(
+	let asset_id_native_b: AnyAssetId = AnyAssetId::Cosmos(format!(
 		"ibc/{}",
 		hex::encode(&sha2_256(
 			format!("{}/{channel_b}/{asset_native_str}", PortId::transfer()).as_bytes()
@@ -487,69 +488,69 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 
 	// Run tests sequentially
 	// no timeouts + connection delay
-	// ibc_messaging_with_connection_delay(
-	// 	&mut chain_a,
-	// 	&mut chain_b,
-	// 	asset_id_native_a.clone(),
-	// 	asset_id_native_b.clone(),
-	// 	channel_a,
-	// 	channel_b,
-	// )
-	// .await;
-	//
-	// ibc_messaging_with_connection_delay(
-	// 	&mut chain_a,
-	// 	&mut chain_b,
-	// 	asset_id_a.clone(),
-	// 	asset_id_b.clone(),
-	// 	channel_a,
-	// 	channel_b,
-	// )
-	// .await;
+	ibc_messaging_with_connection_delay(
+		&mut chain_a,
+		&mut chain_b,
+		asset_id_native_a.clone(),
+		asset_id_native_b.clone(),
+		channel_a,
+		channel_b,
+	)
+	.await;
+
+	ibc_messaging_with_connection_delay(
+		&mut chain_b,
+		&mut chain_a,
+		asset_id_b.clone(),
+		asset_id_a.clone(),
+		channel_b,
+		channel_a,
+	)
+	.await;
+
+	// timeouts + connection delay
+	ibc_messaging_packet_height_timeout_with_connection_delay(
+		&mut chain_b,
+		&mut chain_a,
+		asset_id_b.clone(),
+		channel_b,
+		channel_a,
+	)
+	.await;
 
 	// timeouts + connection delay
 	ibc_messaging_packet_height_timeout_with_connection_delay(
 		&mut chain_a,
 		&mut chain_b,
-		asset_id_a.clone(),
+		asset_id_native_a.clone(),
 		channel_a,
 		channel_b,
 	)
 	.await;
 
-	// timeouts + connection delay
-	// ibc_messaging_packet_height_timeout_with_connection_delay(
-	// 	&mut chain_a,
-	// 	&mut chain_b,
-	// 	asset_id_native_a.clone(),
-	// 	channel_a,
-	// 	channel_b,
-	// )
-	// .await;
+	ibc_messaging_packet_timestamp_timeout_with_connection_delay(
+		&mut chain_b,
+		&mut chain_a,
+		asset_id_b.clone(),
+		channel_b,
+		channel_a,
+	)
+	.await;
 
 	ibc_messaging_packet_timestamp_timeout_with_connection_delay(
 		&mut chain_a,
 		&mut chain_b,
-		asset_id_a.clone(),
+		asset_id_native_a.clone(),
 		channel_a,
 		channel_b,
 	)
 	.await;
-
-	// ibc_messaging_packet_timestamp_timeout_with_connection_delay(
-	// 	&mut chain_a,
-	// 	&mut chain_b,
-	// 	asset_id_native_a.clone(),
-	// 	channel_a,
-	// 	channel_b,
-	// )
-	// .await;
 
 	// channel closing semantics
 	ibc_messaging_packet_timeout_on_channel_close(
 		&mut chain_a,
 		&mut chain_b,
-		asset_id_a.clone(),
+		asset_id_native_a.clone(),
 		channel_a,
 	)
 	.await;
