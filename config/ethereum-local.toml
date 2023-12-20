@@ -7,51 +7,51 @@ name = "ethereum-client"
 client_id = "07-tendermint-0"
 channel_whitelist = []
 commitment_prefix = "696263"
-diamond_address = "0x9871e14560122cd4111de55bdd4c909329d2f091"
-tendermint_address = "0x21200aefa67732d3232c06c08019b1e410e75184"
-gov_proxy_address = "0x0f8e7aad34f734a9b1eee83fe69b6b3165b4ca73"
-ics20_transfer_bank_address = "0x15b6ed752c0cef82fab5aaf64f254af217cfaa66"
-ics20_bank_address = "0xe03d371a6d48e02c511c06e40ab30177dadd0c20"
+diamond_address = "0x9ffb077b0671cb474136e6e25aa49e0b89efcd5d"
+tendermint_address = "0xfd99d3c5f7c95acd9cb5ae51befcaece978fe705"
+gov_proxy_address = "0x55b727c1dab718a1b8b79f4851da6bb2903f8765"
+ics20_transfer_bank_address = "0xe9ccb2175cec77e76eff19b7aad46564b073a4bd"
+ics20_bank_address = "0xabff4d4c9b514641f670a07d30920765231d218a"
 diamond_facets = [
     [
     "IBCClient",
-    "0xc514c1ea5e2ca5e5dacd9cb501d8c63575a9477a",
+    "0x1f4533b3a54e24fe0b521b370d809a4de414e285",
 ],
     [
     "IBCConnection",
-    "0x2f413d58369ab722f79f063243ba1ec64770f742",
+    "0x7ba7f77cb1f0c7b6499637677445a320a2cb9a88",
 ],
     [
     "IBCChannelHandshake",
-    "0x27e2d0f7f661518fa4a1eb05f8aa5d49103640a0",
+    "0x0d383b00228730e78eeef2a27cd7bf2e41aece53",
 ],
     [
     "IBCPacket",
-    "0xbad9ebf2621181790c11c08474a3d5a4fb8334a6",
+    "0xc7fa186cad3d2c497c324c5ba2375ec66099f73e",
 ],
     [
     "IBCQuerier",
-    "0x330f0350b6b492deba82a46bea231fdd841a5aed",
+    "0x74059067e5491087196047f60d02e1931c9105bd",
 ],
     [
     "DiamondCutFacet",
-    "0x8441b81b5b10595110bcbe2e43ce27fd2d8116fd",
+    "0xfd4778b3245159d26046296527dbe6422b7321c3",
 ],
     [
     "DiamondLoupeFacet",
-    "0xb53c47fdab0a6229e0c99463ad718c30cc8b4216",
+    "0x158535be2f870910d51f998c02877773f63c68fc",
 ],
     [
     "OwnershipFacet",
-    "0xf53425afc092b7e5c267630d3fdcbf18dd4f50f8",
+    "0x6ce26cb40f9b7815f39e04cd3978f00f7a280cb3",
 ],
     [
     "GovernanceFacet",
-    "0x854221c2a33c8b0b72315342efb9b07294b70c2d",
+    "0x2afffbfdd5c9ee4b0f8b6de2c5d2886576a398f2",
 ],
     [
     "RelayerWhitelistFacet",
-    "0x311e908af8255b3be356b321665d9ecb46dfef3e",
+    "0xa37250103542c2103f7e2637ad0e4314467ade59",
 ],
 ]
 client_type = "07-tendermint"
