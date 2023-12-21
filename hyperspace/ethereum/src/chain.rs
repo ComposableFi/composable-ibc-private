@@ -137,9 +137,9 @@ pub fn client_state_abi_token<H: Debug>(client: &ClientState<H>) -> Token {
 			//latest_height
 			EthersToken::Int(client.latest_height.revision_height.into()),
 			//allow_update_after_expiry
-			EthersToken::Bool(true), //TODO check if this is correct
+			EthersToken::Bool(false),
 			//allow_update_after_misbehaviour
-			EthersToken::Bool(true), //TODO check if this is correct
+			EthersToken::Bool(false),
 		]
 		.to_vec(),
 	);
@@ -302,8 +302,8 @@ pub(crate) fn client_state_from_abi_token<H>(token: Token) -> Result<ClientState
 			Some(Height::new(revision_number, frozen_height))
 		},
 		latest_height: Height::new(revision_number, latest_height),
-		proof_specs: Default::default(), // TODO: proof_specs?
-		upgrade_path: vec![],            // TODO: upgrade_path?
+		proof_specs: Default::default(),
+		upgrade_path: vec![],
 		_phantom: Default::default(),
 	})
 }
@@ -417,7 +417,6 @@ fn tm_header_abi_token(header: &Header) -> Result<Token, ClientError> {
 	let block_header = header.signed_header.header.clone();
 	let last_commit = header.signed_header.commit.clone();
 
-	// TODO: convert to u128 (nanoseconds)
 	let timestamp = Timestamp::from(block_header.time);
 
 	let last_block_id = block_header
@@ -1215,7 +1214,7 @@ impl Chain for EthereumClient {
 		let delay = self.expected_block_time() * INDEXER_DELAY_BLOCKS as u32;
 		let stream = async_stream::stream! {
 			// TODO: is it really finalized blocks stream?
-			let mut stream = ws.subscribe_blocks().await.expect("fuck");
+			let mut stream = ws.subscribe_blocks().await.expect("failed to subscribe to blocks");
 
 			while let Some(block) = stream.next().await {
 				// Add delay for the indexer to be able to add the block in DB
@@ -1559,7 +1558,7 @@ impl Chain for EthereumClient {
 		&self,
 		update: UpdateClient,
 	) -> Result<AnyClientMessage, Self::Error> {
-		todo!("used for misbehaviour; skip for now")
+		unimplemented!("query_client_message")
 	}
 
 	async fn get_proof_height(&self, block_height: Height) -> Height {
