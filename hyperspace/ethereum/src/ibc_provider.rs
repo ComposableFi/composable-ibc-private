@@ -69,7 +69,7 @@ use crate::{
 	chain::{
 		client_state_from_abi_token, consensus_state_from_abi_token, tm_header_from_abi_token,
 	},
-	prove::prove_fast,
+	prove::{prove, prove_fast},
 	utils::{create_intervals, SEQUENCES_PER_ITER},
 };
 use ibc::{
@@ -101,7 +101,10 @@ use icsxx_ethereum::{
 };
 use pallet_ibc::light_clients::{AnyClientMessage, AnyClientState, AnyConsensusState};
 use primitives::mock::LocalClientTypes;
-use sync_committee_primitives::types::LightClientState;
+use sync_committee_primitives::{
+	types::VerifierState as LightClientState,
+	util::{compute_epoch_at_slot, compute_sync_committee_period_at_slot},
+};
 use tokio::time::sleep;
 
 pub const INDEXER_DELAY_BLOCKS: u64 = 1;
@@ -448,20 +451,12 @@ impl IbcProvider for EthereumClient {
 			number = self.client().get_block_number().await?.as_u64();
 			block_to = number;
 		}
-		let from = latest_cp_client_height + 1;
-		let to = number
-			.min(latest_cp_client_height + NUMBER_OF_BLOCKS_TO_PROCESS_PER_ITER / 2)
-			.saturating_sub(INDEXER_DELAY_BLOCKS)
-			.max(from);
+		info!(target: "hyperspace_ethereum", "Proving");
 
-		info!(target: "hyperspace_ethereum", "Getting blocks {}..{}", from, to);
-
-		let logs = self.get_logs(from, to.into(), None).await?;
-
-		let tries = NUMBER_OF_BLOCKS_TO_PROCESS_PER_ITER / 2;
+		let tries = 1;
 		let mut i = 0;
 		let header = loop {
-			let maybe_proof = prove_fast(self, &client_state, block_to + i, to).await;
+			let maybe_proof = prove(self, &client_state, block_to + i, 0).await;
 			i += 1;
 			match maybe_proof {
 				Ok(x) => break x,
@@ -474,6 +469,13 @@ impl IbcProvider for EthereumClient {
 				},
 			};
 		};
+		let from = latest_cp_client_height + 1;
+		let to = header.inner.execution_payload.block_number;
+
+		info!(target: "hyperspace_ethereum", "Getting blocks {}..{}", from, to);
+
+		let logs = self.get_logs(from, to.into(), None).await?;
+
 		let update = &header.inner;
 
 		info!(target: "hyperspace_ethereum",
@@ -1034,8 +1036,11 @@ impl IbcProvider for EthereumClient {
 		#[cfg(not(feature = "no_beacon"))]
 		{
 			let prover = self.prover();
-			let block = prover.fetch_block("head").await?;
-			number = block.body.execution_payload.block_number.saturating_sub(INDEXER_DELAY_BLOCKS);
+			let block = prover.fetch_block("finalized").await?;
+			let block2 = prover.fetch_block("head").await?;
+			info!(target: "hyperspace_ethereum", "latest_height_and_timestamp: finalized: {} ({}), head: {} ({})", block.slot, block.body.execution_payload.block_number, block2.slot, block2.body.execution_payload.block_number);
+			number =
+				block2.body.execution_payload.block_number.saturating_sub(INDEXER_DELAY_BLOCKS);
 		}
 		#[cfg(feature = "no_beacon")]
 		{
@@ -1683,51 +1688,35 @@ impl IbcProvider for EthereumClient {
 	) -> Result<(AnyClientState, AnyConsensusState), Self::Error> {
 		let sync_committee_prover = self.prover();
 		let block_id = "head";
-		let block_header = sync_committee_prover
-			.fetch_header(&block_id)
-			.await
-			.map_err(|err| {
-				ClientError::Other(format!(
-					"failed to fetch header in initialize_client_state: {}",
-					err
-				))
-			})
-			.expect("1");
+		let block_header = sync_committee_prover.fetch_header(&block_id).await.map_err(|err| {
+			ClientError::Other(format!(
+				"failed to fetch header in initialize_client_state: {}",
+				err
+			))
+		})?;
 
-		let state = sync_committee_prover
-			.fetch_beacon_state(block_id)
-			.await
-			.map_err(|err| {
-				ClientError::Other(format!(
-					"failed to fetch beacon state in initialize_client_state: {}",
-					err
-				))
-			})
-			.expect("2");
-
+		let state = sync_committee_prover.fetch_beacon_state(block_id).await.map_err(|err| {
+			ClientError::Other(format!(
+				"failed to fetch beacon state in initialize_client_state: {}",
+				err
+			))
+		})?;
 		// TODO: query `at` block
 		// let finality_checkpoint =
 		// sync_committee_prover.fetch_finalized_checkpoint().await.unwrap();
 
 		let epoch = state.current_justified_checkpoint.epoch;
+		let period_at_slot = compute_sync_committee_period_at_slot(block_header.slot);
+		info!(target: "hyperspace_ethereum", "Using init state period: {period_at_slot}");
 		let client_state = LightClientState {
 			finalized_header: block_header.clone(),
-			latest_finalized_epoch: epoch, // TODO: ????
+			latest_finalized_epoch: compute_epoch_at_slot(block_header.slot),
 			current_sync_committee: state.current_sync_committee,
 			next_sync_committee: state.next_sync_committee,
+			state_period: period_at_slot,
 		};
 
 		let execution_header = state.latest_execution_payload_header;
-		let block = self
-			.client()
-			.get_block(BlockId::Number(BlockNumber::Number(execution_header.block_number.into())))
-			.await
-			.map_err(|err| ClientError::MiddlewareError(err))?
-			.ok_or(ClientError::Other(format!(
-				"not able to find a block : {}",
-				execution_header.block_number.to_string()
-			)))?;
-
 		info!(target: "hyperspace_ethereum", "Using init epoch: {epoch}, and height: {}", execution_header.block_number);
 
 		let client_state = AnyClientState::Ethereum(ClientState {
@@ -1750,7 +1739,6 @@ impl IbcProvider for EthereumClient {
 			})?
 			.into(),
 			root: CommitmentRoot { bytes: execution_header.state_root.to_vec() },
-			// root: CommitmentRoot { bytes: block.state_root.0.to_vec() },
 		});
 
 		Ok((client_state, consensus_state))

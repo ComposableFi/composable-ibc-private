@@ -23,7 +23,6 @@ pub mod packets;
 pub mod queue;
 #[cfg(feature = "parachain")]
 pub mod substrate;
-mod utils;
 
 use anyhow::anyhow;
 use events::{has_packet_events, parse_events};
@@ -34,7 +33,7 @@ use metrics::handler::MetricsHandler;
 use primitives::{Chain, IbcProvider, UndeliveredType, UpdateType};
 use std::collections::HashSet;
 
-use crate::utils::RecentStream;
+use primitives::utils::RecentStream;
 
 #[derive(Copy, Debug, Clone)]
 pub enum Mode {

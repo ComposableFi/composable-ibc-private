@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::utils::ETH_NODE_PORT_WS;
+use crate::utils::{BEACON_NODE_PORT, ETH_NODE_PORT_WS};
 use core::time::Duration;
 use ethers::{
 	abi::{Bytes, ParamType, StateMutability, Token},
@@ -26,6 +26,7 @@ use ethers::{
 	utils::{keccak256, AnvilInstance},
 };
 use ethers_solc::ProjectCompileOutput;
+use futures::StreamExt;
 use hyperspace_core::{
 	chain::{AnyAssetId, AnyChain, AnyConfig},
 	logging,
@@ -64,7 +65,7 @@ use std::{
 use tendermint::{validator::Set, PublicKey};
 use tokio::{task::JoinHandle, time::sleep};
 
-const USE_CONFIG: bool = true;
+const USE_CONFIG: bool = false;
 const SAVE_TO_CONFIG: bool = true;
 
 #[derive(Debug, Clone)]

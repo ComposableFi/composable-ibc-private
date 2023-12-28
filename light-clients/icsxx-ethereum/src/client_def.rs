@@ -13,11 +13,12 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::{client_state::ClientState, consensus_state::ConsensusState, error::Error};
-use ibc::core::ics02_client::client_consensus::ConsensusState as _;
-
 use crate::{
+	alloc::string::ToString,
 	client_message::{ClientMessage, Misbehaviour},
+	client_state::ClientState,
+	consensus_state::ConsensusState,
+	error::Error,
 	verify::verify_ibc_proof,
 };
 use alloc::vec::Vec;
@@ -26,6 +27,7 @@ use core::{fmt::Debug, marker::PhantomData};
 use ibc::{
 	core::{
 		ics02_client::{
+			client_consensus::ConsensusState as _,
 			client_def::{ClientDef, ConsensusUpdateResult},
 			error::Error as Ics02Error,
 		},
@@ -44,7 +46,7 @@ use ibc::{
 	},
 	Height,
 };
-use sync_committee_verifier::LightClientState;
+use sync_committee_verifier::verify_sync_committee_attestation;
 
 // TODO: move this function in a separate crate and remove the one from `light_client_common` crate
 /// This will verify that the connection delay has elapsed for a given [`ibc::Height`]
@@ -104,12 +106,13 @@ where
 		&self,
 		_ctx: &Ctx,
 		_client_id: ClientId,
-		_client_state: Self::ClientState,
+		client_state: Self::ClientState,
 		client_message: Self::ClientMessage,
 	) -> Result<(), Ics02Error> {
 		match client_message {
-			ClientMessage::Header(_header) => {
-				// let _ = verify_sync_committee_attestation::<H>(client_state.inner, header.inner)
+			ClientMessage::Header(header) => {
+				// TODO: should we verify twice (also in update_state)?
+				// let _ = verify_sync_committee_attestation(client_state.inner, header.inner)
 				// 	.map_err(|e| Ics02Error::implementation_specific(e.to_string()))?;
 			},
 			ClientMessage::Misbehaviour(Misbehaviour { never }) => match never {},
@@ -160,30 +163,18 @@ where
 		.unwrap();
 		css.push((height, cs));
 
-		// let cs = client_state.inner;
-		// let new_client_state = verify_sync_committee_attestation::<H>(cs, header)
-		// 	.map_err(|e| Ics02Error::implementation_specific(e.to_string()))?;
-		let update = header;
-		let new_light_client_state =
-			if let Some(sync_committee_update) = update.sync_committee_update {
-				LightClientState {
-					finalized_header: update.finalized_header,
-					latest_finalized_epoch: update.finality_proof.epoch,
-					current_sync_committee: client_state.inner.next_sync_committee,
-					next_sync_committee: sync_committee_update.next_sync_committee,
-				}
-			} else {
-				LightClientState { finalized_header: update.finalized_header, ..client_state.inner }
-			};
+		let cs = client_state.inner;
+		let latest_height = header.execution_payload.block_number;
+		let new_light_client_state = verify_sync_committee_attestation(cs, header)
+			.map_err(|e| Ics02Error::implementation_specific(e.to_string()))?;
+		// TODO: verify ancestor blocks
 		let new_client_state = ClientState {
 			inner: new_light_client_state,
 			frozen_height: None,
-			latest_height: update.execution_payload.block_number as _,
-			// latest_height: update.attested_header.slot.into(),
+			latest_height: latest_height as _,
 			_phantom: Default::default(),
 		};
 
-		// client_state.inner = new_client_state;
 		Ok((new_client_state, ConsensusUpdateResult::Batch(css)))
 	}
 
