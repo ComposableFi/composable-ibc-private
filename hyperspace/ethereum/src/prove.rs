@@ -152,7 +152,7 @@ pub async fn prove(
 	eth_client_state: &ClientState<HostFunctionsManager>,
 	_block_number: u64,
 	_up_to: u64,
-) -> Result<Header, ClientError> {
+) -> Result<Option<Header>, ClientError> {
 	let sync_committee_prover = client.prover();
 
 	info!("waiting for the checkpoint");
@@ -160,45 +160,43 @@ pub async fn prove(
 	info!("state = {}", eth_client_state.inner.finalized_header.slot);
 
 	let mut upd = None;
-	for slot in eth_client_state.inner.finalized_header.slot + eth_client_state.inner.state_period -
-		2..eth_client_state.inner.finalized_header.slot + 100
+
+	info!("query slot = {}", slot);
+	let Ok(checkpoint) = sync_committee_prover.fetch_finalized_checkpoint(None).await else {
+		info!("no checkpoint");
+		return Err(ClientError::Other("No checkpoint".to_string()))
+	};
+	info!("checkpoint: {checkpoint:?}");
+	if let Some(update) = sync_committee_prover
+		.fetch_light_client_update(
+			eth_client_state.inner.clone(),
+			checkpoint.finalized,
+			None, // Some(&eth_client_state.inner.finalized_header.slot.to_string()),
+			"hyperspace_ethereum",
+		)
+		.await
+		.unwrap()
 	{
-		info!("query slot = {}", slot);
-		let Ok(checkpoint) =
-			sync_committee_prover.fetch_finalized_checkpoint(Some(&slot.to_string())).await
-		else {
-			info!("no checkpoint");
-			continue;
-		};
-		info!("checkpoint: {checkpoint:?}");
-		if let Some(update) = sync_committee_prover
-			.fetch_light_client_update(
-				eth_client_state.inner.clone(),
-				checkpoint.finalized,
-				None, // Some(&eth_client_state.inner.finalized_header.slot.to_string()),
-				"hyperspace_ethereum",
-			)
-			.await
-			.unwrap()
-		{
-			info!("got update");
-			if update.execution_payload.block_number > eth_client_state.latest_height as u64 {
-				upd = Some(update);
-				break;
-			} else {
-				info!(
-					"exec payload block number {} <= {}",
-					update.execution_payload.block_number, eth_client_state.latest_height as u64
-				);
-				continue
-			}
+		info!("got update");
+		if update.execution_payload.block_number > eth_client_state.latest_height as u64 {
+			upd = Some(update);
 		} else {
-			info!("no update");
-			continue
+			info!(
+				"exec payload block number {} <= {}",
+				update.execution_payload.block_number, eth_client_state.latest_height as u64
+			);
+			// return Err(ClientError::Other("No update 2".to_string()))
+			return Ok(None)
 		}
+	} else {
+		info!("no update 3");
+		// return Err(ClientError::Other("No update 3".to_string()))
+		return Ok(None)
 	}
 	if upd.is_none() {
-		return Err(ClientError::Other("No update".to_string()))
+		info!("no update 4");
+		return Ok(None)
+		// return Err(ClientError::Other("No update 4".to_string()))
 	}
 	let light_client_update = upd.unwrap();
 
@@ -269,7 +267,7 @@ pub async fn prove(
 
 	ancestor_blocks.sort_by_key(|ancestor_block| ancestor_block.header.slot);
 
-	Ok(Header { inner: light_client_update, ancestor_blocks })
+	Ok(Some(Header { inner: light_client_update, ancestor_blocks }))
 }
 
 #[cfg(feature = "no_beacon")]

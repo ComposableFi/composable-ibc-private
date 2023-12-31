@@ -97,9 +97,13 @@ use ibc_proto::{
 use ibc_rpc::{IbcApiClient, PacketInfo};
 use ics07_tendermint::consensus_state::ConsensusState as TmConsensusState;
 use icsxx_ethereum::{
-	client_message::ClientMessage, client_state::ClientState, consensus_state::ConsensusState,
+	client_message::{ClientMessage, Header},
+	client_state::ClientState,
+	consensus_state::ConsensusState,
 };
-use pallet_ibc::light_clients::{AnyClientMessage, AnyClientState, AnyConsensusState};
+use pallet_ibc::light_clients::{
+	AnyClientMessage, AnyClientState, AnyConsensusState, HostFunctionsManager,
+};
 use primitives::mock::LocalClientTypes;
 use sync_committee_primitives::{
 	types::VerifierState as LightClientState,
@@ -108,6 +112,7 @@ use sync_committee_primitives::{
 use tokio::time::sleep;
 
 pub const INDEXER_DELAY_BLOCKS: u64 = 1;
+pub const MAX_UPDATES_PER_ITER: u64 = 10;
 
 abigen!(
 	IbcClientAbi,
@@ -397,6 +402,130 @@ impl EthereumClient {
 
 		Ok(client_state.ok_or(ClientError::Other("client state not found".to_string()))?)
 	}
+
+	async fn fetch_next_update<T>(
+		&mut self,
+		counterparty: &T,
+		client_id: ClientId,
+		client_state: &ClientState<HostFunctionsManager>,
+		latest_cp_client_height: u64,
+		latest_revision: u64,
+	) -> Result<Option<(Header, (Any, Height, Vec<IbcEvent>, UpdateType))>, ClientError>
+	where
+		T: primitives::Chain,
+	{
+		let header = {
+			let maybe_header = prove(self, &client_state, 0, 0).await?;
+			match maybe_header {
+				Some(x) => x,
+				None => {
+					log::debug!(target: "hyperspace_ethereum", "No more updates");
+					return Ok(None)
+				},
+			}
+		};
+		let from = latest_cp_client_height + 1;
+		let to = header.inner.execution_payload.block_number;
+
+		info!(target: "hyperspace_ethereum", "Getting blocks {}..{}", from, to);
+
+		let logs = self.get_logs(from, to.into(), None).await?;
+
+		let update = &header.inner;
+
+		info!(target: "hyperspace_ethereum",
+			"proven: state root = {}, body root = {}, slot = {}, block number = {}",
+			update.finalized_header.state_root,
+			update.finalized_header.body_root,
+			update.finalized_header.slot,
+			update.execution_payload.block_number
+		);
+		// finality_checkpoint.finalized.epoch <= client_state.latest_finalized_epoch
+		if update.execution_payload.block_number <= client_state.latest_height().revision_height {
+			info!(target: "hyperspace_ethereum", "no new events");
+			return Ok(None)
+		}
+		let update_height =
+			Height::new(latest_revision, update.execution_payload.block_number.into());
+		let mut events = vec![];
+		for log in logs {
+			if let Some(event) = parse_ethereum_event(&self, log).await? {
+				events.push(event);
+			}
+		}
+
+		events.iter().for_each(|x| {
+			info!("ev height = {}", x.height());
+		});
+
+		let update_client_header = {
+			info!(target: "hyperspace_ethereum", "update client header height: {}, finalized slot: {}",
+				update.execution_payload.block_number,
+				update.finalized_header.slot
+			);
+			let msg = MsgUpdateAnyClient::<LocalClientTypes> {
+				client_id: client_id.clone(),
+				client_message: AnyClientMessage::Ethereum(ClientMessage::Header(header.clone())),
+				signer: counterparty.account_id(),
+			};
+			let value = msg.encode_vec().map_err(|e| {
+				ClientError::from(format!("Failed to encode MsgUpdateClient {msg:?}: {e:?}"))
+			})?;
+			Any { value, type_url: msg.type_url() }
+		};
+
+		let update_type = if header.inner.sync_committee_update.is_some() {
+			UpdateType::Mandatory
+		} else {
+			UpdateType::Optional
+		};
+		Ok(Some((header, (update_client_header, update_height, events, update_type))))
+	}
+
+	async fn fetch_next_updates<T>(
+		&mut self,
+		counterparty: &T,
+		client_id: ClientId,
+		client_state: &ClientState<HostFunctionsManager>,
+		mut latest_cp_client_height: u64,
+		latest_revision: u64,
+		max_updates: usize,
+	) -> Result<Vec<(Any, Height, Vec<IbcEvent>, UpdateType)>, ClientError>
+	where
+		T: primitives::Chain,
+	{
+		let mut client_state = client_state.clone();
+		let mut updates = vec![];
+		let mut i = 0;
+		while i < max_updates {
+			let maybe_update = self
+				.fetch_next_update(
+					counterparty,
+					client_id.clone(),
+					&client_state,
+					latest_cp_client_height,
+					latest_revision,
+				)
+				.await?;
+			match maybe_update {
+				Some((header, update)) => {
+					info!(target: "hyperspace_ethereum", "Got update at slot {}", header.inner.finalized_header.slot);
+					updates.push(update);
+					client_state.inner.latest_finalized_epoch = header.inner.finality_proof.epoch;
+					if header.inner.sync_committee_update.is_some() {
+						client_state.inner.state_period = client_state.inner.state_period + 1;
+					}
+					latest_cp_client_height = header.inner.execution_payload.block_number;
+					i += 1;
+				},
+				None => {
+					log::debug!(target: "hyperspace_ethereum", "No more updates");
+					break
+				},
+			}
+		}
+		Ok(updates)
+	}
 }
 
 #[async_trait::async_trait]
@@ -453,73 +582,18 @@ impl IbcProvider for EthereumClient {
 		}
 		info!(target: "hyperspace_ethereum", "Proving");
 
-		let tries = 1;
-		let mut i = 0;
-		let header = loop {
-			let maybe_proof = prove(self, &client_state, block_to + i, 0).await;
-			i += 1;
-			match maybe_proof {
-				Ok(x) => break x,
-				Err(e) => {
-					log::error!(target: "hyperspace_ethereum", "failed to prove block {}:  {e}", block_to + 1);
-					sleep(Duration::from_millis(200)).await;
-					if i >= tries {
-						return Ok(vec![])
-					}
-				},
-			};
-		};
-		let from = latest_cp_client_height + 1;
-		let to = header.inner.execution_payload.block_number;
+		let updates = self
+			.fetch_next_updates(
+				counterparty,
+				client_id,
+				&client_state,
+				latest_cp_client_height,
+				latest_revision,
+				MAX_UPDATES_PER_ITER,
+			)
+			.await?;
 
-		info!(target: "hyperspace_ethereum", "Getting blocks {}..{}", from, to);
-
-		let logs = self.get_logs(from, to.into(), None).await?;
-
-		let update = &header.inner;
-
-		info!(target: "hyperspace_ethereum",
-			"proven: state root = {}, body root = {}, slot = {}, block number = {}",
-			update.finalized_header.state_root,
-			update.finalized_header.body_root,
-			update.finalized_header.slot,
-			update.execution_payload.block_number
-		);
-		// finality_checkpoint.finalized.epoch <= client_state.latest_finalized_epoch
-		if update.execution_payload.block_number <= client_state.latest_height().revision_height {
-			info!(target: "hyperspace_ethereum", "no new events");
-			return Ok(vec![])
-		}
-		let update_height =
-			Height::new(latest_revision, update.execution_payload.block_number.into());
-		let mut events = vec![];
-		for log in logs {
-			if let Some(event) = parse_ethereum_event(&self, log).await? {
-				events.push(event);
-			}
-		}
-
-		events.iter().for_each(|x| {
-			info!("ev height = {}", x.height());
-		});
-
-		let update_client_header = {
-			info!(target: "hyperspace_ethereum", "update client header height: {}, finalized slot: {}",
-				update.execution_payload.block_number,
-				update.finalized_header.slot
-			);
-			let msg = MsgUpdateAnyClient::<LocalClientTypes> {
-				client_id: client_id.clone(),
-				client_message: AnyClientMessage::Ethereum(ClientMessage::Header(header)),
-				signer: counterparty.account_id(),
-			};
-			let value = msg.encode_vec().map_err(|e| {
-				ClientError::from(format!("Failed to encode MsgUpdateClient {msg:?}: {e:?}"))
-			})?;
-			Any { value, type_url: msg.type_url() }
-		};
-
-		Ok(vec![(update_client_header, update_height, events, UpdateType::Mandatory)])
+		Ok(updates)
 	}
 
 	// TODO: this function is mostly used in tests and in 'fishing' mode.
