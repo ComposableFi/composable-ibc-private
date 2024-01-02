@@ -404,7 +404,7 @@ pub async fn parse_events(
 				},
 			IbcEvent::CloseInitChannel(close_init) => {
 				let channel_id = close_init.channel_id;
-				let height = close_init.height();
+				let height = consensus_height.unwrap();
 				let channel_response = source
 					.query_channel_end(height, channel_id, close_init.port_id.clone())
 					.await?;
