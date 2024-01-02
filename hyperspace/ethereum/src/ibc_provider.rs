@@ -44,7 +44,7 @@ use ibc_proto::ibc::core::{
 	},
 };
 use itertools::Itertools;
-use primitives::{IbcProvider, KeyProvider, UpdateType};
+use primitives::{Chain, IbcProvider, KeyProvider, UpdateType};
 use prost::Message;
 use std::{
 	collections::{HashMap, HashSet},
@@ -426,6 +426,9 @@ impl EthereumClient {
 		};
 		let from = latest_cp_client_height + 1;
 		let to = header.inner.execution_payload.block_number;
+		if to < from {
+			return Ok(None)
+		}
 
 		info!(target: "hyperspace_ethereum", "Getting blocks {}..{}", from, to);
 
@@ -540,7 +543,7 @@ impl IbcProvider for EthereumClient {
 
 	async fn query_latest_ibc_events<T>(
 		&mut self,
-		finality_event: Self::FinalityEvent,
+		_finality_event: Self::FinalityEvent,
 		counterparty: &T,
 	) -> Result<Vec<(Any, Height, Vec<IbcEvent>, UpdateType)>, anyhow::Error>
 	where
@@ -562,6 +565,7 @@ impl IbcProvider for EthereumClient {
 			unreachable!()
 		};
 		let latest_cp_client_height = client_state.latest_height().revision_height;
+
 		let latest_height = self.latest_height_and_timestamp().await?.0;
 		let latest_revision = latest_height.revision_number;
 		let block_to;
@@ -580,7 +584,8 @@ impl IbcProvider for EthereumClient {
 			number = self.client().get_block_number().await?.as_u64();
 			block_to = number;
 		}
-		info!(target: "hyperspace_ethereum", "Proving");
+
+		info!(target: "hyperspace_ethereum", "Getting blocks {}..{}", from, to);
 
 		let updates = self
 			.fetch_next_updates(
@@ -766,6 +771,7 @@ impl IbcProvider for EthereumClient {
 		at: Height,
 		client_id: ClientId,
 	) -> Result<QueryClientStateResponse, Self::Error> {
+		info!(target: "hyperspace_ethereum", "querying client state for client {} at {}", client_id, at);
 		// First, we try to find an `UpdateClient` event at the given height...
 		let mut client_state = None;
 		let maybe_log = self
@@ -1476,7 +1482,7 @@ impl IbcProvider for EthereumClient {
 	) -> Result<(Height, Timestamp), Self::Error> {
 		info!(target: "hyperspace_ethereum", "query_client_update_time_and_height: {client_id:?}, {client_height:?}");
 
-		let (_, log) = self
+		let result = self
 			.get_logs_for_event_name::<UpdateClientHeightFilter>(
 				self.contract_creation_block(),
 				BlockNumber::Latest,
@@ -1486,11 +1492,27 @@ impl IbcProvider for EthereumClient {
 				),
 				None,
 			)
-			.await?.pop().ok_or_else(|| Self::Error::Other("no logs found".to_owned()))?;
+			.await?.pop().ok_or_else(|| Self::Error::Other("no logs found".to_owned())).map(|(_, log)| log.block_number);
+		let block_number = match result {
+			Ok(v) => v,
+			Err(_) => {
+				 self
+					.get_logs_for_event_name::<CreateClientHeightFilter>(
+						self.contract_creation_block(),
+						BlockNumber::Latest,
+						&format!(
+							"event_data->>'client_id' = '{client_id}' AND event_data->'client_height'->>'revision_number' = '{}' AND event_data->'client_height'->>'revision_height' = '{}'",
+							client_height.revision_number, client_height.revision_height
+						),
+						None,
+					)
+					.await?.pop().ok_or_else(|| Self::Error::Other("no logs found".to_owned()))?.1.block_number
+			},
+		};
 
 		let height = Height::new(
 			0,
-			log.block_number
+			block_number
 				.ok_or(ClientError::Other(
 					"block number not found in query_client_update_time_and_height".to_string(),
 				))?

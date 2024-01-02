@@ -21,7 +21,7 @@ use ethers_solc::Artifact;
 use futures::SinkExt;
 use ibc::core::ics24_host::identifier::ClientId;
 
-pub const USE_GETH: bool = true;
+pub const USE_GETH: bool = false;
 
 pub const ETH_NODE_PORT: u16 = 8545;
 pub const ETH_NODE_PORT_WS: u16 = 8546;
@@ -45,8 +45,10 @@ pub async fn spawn_anvil() -> (AnvilInstance, Arc<SignerMiddleware<Provider<Http
 	#[cfg(not(feature = "no_beacon"))]
 	let anvil = Anvil::new().spawn();
 	#[cfg(feature = "no_beacon")]
+	// let anvil = Anvil::new().spawn();
 	let anvil = Anvil::new().port(8545u16).spawn();
 
+	log::info!("Anvil started at {}", anvil.endpoint());
 	println!("{:?}", std::env::current_dir().unwrap());
 	let wallet: LocalWallet = if USE_GETH {
 		LocalWallet::decrypt_keystore(

@@ -1,60 +1,59 @@
 http_rpc_url = "http://localhost:8545/"
-ws_rpc_url = "ws://127.0.0.1:8546/"
+ws_rpc_url = "ws://localhost:8545/"
 beacon_rpc_url = "http://localhost:3500/"
-private_key_path = "/Users/vmark/work/centauri-private/hyperspace/ethereum/keys/0x73db010c3275eb7a92e5c38770316248f4c644ee"
+private_key = "-----BEGIN EC PRIVATE KEY-----\rMGsCAQEEIKwJdL7Dmhfja6SmtNI4/5RLrLR4y+1e/K54TXv08v+AoUQDQgAEgxhT\rW1QQXUp6rmDAj8RflocYG0/fxiW9GnU/pzl/7XU1R/EcqGlmRvLzrLCOMQFq+sI+\rYwxdEfWfYf71ew0qpQ==\r-----END EC PRIVATE KEY-----\r"
 max_block_weight = 1
 name = "ethereum-client"
 client_id = "07-tendermint-0"
 channel_whitelist = []
 commitment_prefix = "696263"
-diamond_address = "0x9ffb077b0671cb474136e6e25aa49e0b89efcd5d"
-tendermint_address = "0xfd99d3c5f7c95acd9cb5ae51befcaece978fe705"
-gov_proxy_address = "0x55b727c1dab718a1b8b79f4851da6bb2903f8765"
-ics20_transfer_bank_address = "0xe9ccb2175cec77e76eff19b7aad46564b073a4bd"
-ics20_bank_address = "0xabff4d4c9b514641f670a07d30920765231d218a"
+diamond_address = "0xb7f8bc63bbcad18155201308c8f3540b07f84f5e"
+tendermint_address = "0x959922be3caee4b8cd9a407cc3ac1c251c2007b1"
+gov_proxy_address = "0xa51c1fc2f0d1a1b8494ed1fe312d7c3a78ed91c0"
+ics20_transfer_bank_address = "0x3aa5ebb10dc797cac828524e59a333d0a371443c"
+ics20_bank_address = "0x68b1d87f95878fe05b998f19b66f4baba5de1aed"
 diamond_facets = [
     [
     "IBCClient",
-    "0x1f4533b3a54e24fe0b521b370d809a4de414e285",
+    "0xe7f1725e7734ce288f8367e1bb143e90bb3f0512",
 ],
     [
     "IBCConnection",
-    "0x7ba7f77cb1f0c7b6499637677445a320a2cb9a88",
+    "0x9fe46736679d2d9a65f0992f2272de9f3c7fa6e0",
 ],
     [
     "IBCChannelHandshake",
-    "0x0d383b00228730e78eeef2a27cd7bf2e41aece53",
+    "0xcf7ed3acca5a467e9e704c703e8d87f634fb0fc9",
 ],
     [
     "IBCPacket",
-    "0xc7fa186cad3d2c497c324c5ba2375ec66099f73e",
+    "0xdc64a140aa3e981100a9beca4e685f962f0cf6c9",
 ],
     [
     "IBCQuerier",
-    "0x74059067e5491087196047f60d02e1931c9105bd",
+    "0x5fc8d32690cc91d4c39d9d3abcbd16989f875707",
 ],
     [
     "DiamondCutFacet",
-    "0xfd4778b3245159d26046296527dbe6422b7321c3",
+    "0x0165878a594ca255338adfa4d48449f69242eb8f",
 ],
     [
     "DiamondLoupeFacet",
-    "0x158535be2f870910d51f998c02877773f63c68fc",
+    "0xa513e6e4b8f2a923d98304ec87f64353c4d5c853",
 ],
     [
     "OwnershipFacet",
-    "0x6ce26cb40f9b7815f39e04cd3978f00f7a280cb3",
+    "0x2279b7a0a67db372996a5fab50d91eaa73d2ebe6",
 ],
     [
     "GovernanceFacet",
-    "0x2afffbfdd5c9ee4b0f8b6de2c5d2886576a398f2",
+    "0x8a791620dd6260079bf849dc5567adc3f2fdc318",
 ],
     [
     "RelayerWhitelistFacet",
-    "0xa37250103542c2103f7e2637ad0e4314467ade59",
+    "0x610178da211fef7d417bc0e6fed39f05609ad788",
 ],
 ]
 client_type = "07-tendermint"
-jwt_secret_path = "/Users/vmark/work/eth-pos-devnet/execution/jwtsecret"
 indexer_pg_url = "pg://postgres:password@localhost/postgres"
 indexer_redis_url = "redis://localhost:6379"
