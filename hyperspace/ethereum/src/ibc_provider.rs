@@ -112,7 +112,7 @@ use sync_committee_primitives::{
 use tokio::time::sleep;
 
 pub const INDEXER_DELAY_BLOCKS: u64 = 1;
-pub const MAX_UPDATES_PER_ITER: u64 = 10;
+pub const MAX_UPDATES_PER_ITER: usize = 10;
 
 abigen!(
 	IbcClientAbi,
@@ -443,8 +443,11 @@ impl EthereumClient {
 			update.finalized_header.slot,
 			update.execution_payload.block_number
 		);
-		// finality_checkpoint.finalized.epoch <= client_state.latest_finalized_epoch
-		if update.execution_payload.block_number <= client_state.latest_height().revision_height {
+
+		if update.execution_payload.block_number <= client_state.latest_height().revision_height ||
+			update.attested_header.slot <= client_state.inner.finalized_header.slot ||
+			update.finality_proof.epoch <= client_state.inner.latest_finalized_epoch
+		{
 			info!(target: "hyperspace_ethereum", "no new events");
 			return Ok(None)
 		}
@@ -568,24 +571,6 @@ impl IbcProvider for EthereumClient {
 
 		let latest_height = self.latest_height_and_timestamp().await?.0;
 		let latest_revision = latest_height.revision_number;
-		let block_to;
-		let number;
-		#[cfg(not(feature = "no_beacon"))]
-		{
-			let prover = self.prover();
-			let block = prover.fetch_block("head").await?;
-			block_to = (client_state.inner.finalized_header.slot +
-				NUMBER_OF_BLOCKS_TO_PROCESS_PER_ITER)
-				.min(block.slot);
-			number = block.body.execution_payload.block_number;
-		}
-		#[cfg(feature = "no_beacon")]
-		{
-			number = self.client().get_block_number().await?.as_u64();
-			block_to = number;
-		}
-
-		info!(target: "hyperspace_ethereum", "Getting blocks {}..{}", from, to);
 
 		let updates = self
 			.fetch_next_updates(

@@ -1,3 +1,12 @@
+use ethereum::client::ClientError;
+use ibc::{
+	core::{ics02_client::client_state::ClientState, ics24_host::identifier::ClientId},
+	timestamp::Timestamp,
+	Height,
+};
+use pallet_ibc::light_clients::AnyClientState;
+use primitives::Chain;
+
 pub async fn query_latest_update_time_and_height<A: Chain, B: Chain>(
 	source: &A,
 	sink: &B,

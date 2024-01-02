@@ -78,7 +78,7 @@ use tendermint_rpc::{
 use tokio::{task::JoinSet, time::sleep};
 
 pub const NUMBER_OF_BLOCKS_TO_PROCESS_PER_ITER: u64 = 250;
-pub const MANDATORY_UPDATES_PERIOD: usize = 25;
+pub const MANDATORY_UPDATES_PERIOD: usize = 50;
 
 #[derive(Clone, Debug)]
 pub enum FinalityEvent {
@@ -175,6 +175,8 @@ where
 		let mut mandatory_updates_num = 0;
 		let mut updates = Vec::new();
 		let len = update_headers.len();
+		let has_mandatory_updates =
+			update_headers.iter().any(|(_h, ty)| matches!(ty, UpdateType::Mandatory));
 		for (i, (events, (update_header, mut update_type))) in block_events
 			.into_iter()
 			.map(|(_, events)| events)
@@ -182,9 +184,8 @@ where
 			.enumerate()
 		{
 			let height = update_header.height();
-			if len >= MANDATORY_UPDATES_PERIOD && mandatory_updates_num < 2 && i >= len - 2 {
+			if !has_mandatory_updates && len >= MANDATORY_UPDATES_PERIOD && i >= len - 1 {
 				update_type = UpdateType::Mandatory;
-				mandatory_updates_num += 1;
 			}
 			let update_client_header = {
 				let msg = MsgUpdateAnyClient::<LocalClientTypes> {

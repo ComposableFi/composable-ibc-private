@@ -66,7 +66,7 @@ use std::{
 use tendermint::{validator::Set, PublicKey};
 use tokio::{task::JoinHandle, time::sleep};
 
-const USE_CONFIG: bool = false;
+const USE_CONFIG: bool = true;
 const SAVE_TO_CONFIG: bool = true;
 
 #[derive(Debug, Clone)]
@@ -394,7 +394,7 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 		common: CommonClientConfig {
 			skip_optional_client_updates: true,
 			max_packets_to_process: 200,
-			client_update_interval_sec: 5 * 60,
+			client_update_interval_sec: 30,
 		},
 	};
 
@@ -470,7 +470,6 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 			}
 		});
 	}
-	// EthereumClient {}.config.anvil.unwrap().lock().unwrap().mine_block();
 
 	let (handle, channel_a, channel_b, connection_id_a, connection_id_b) =
 		setup_connection_and_channel(&mut chain_a, &mut chain_b, Duration::from_secs(1)).await;

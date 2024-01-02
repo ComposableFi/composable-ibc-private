@@ -256,11 +256,11 @@ impl EthereumClient {
 
 		let redis = redis::Client::open(config.indexer_redis_url.clone())
 			.expect("Unable to connect with Redis server");
-
+		let common_state = CommonClientState::from_config(&config.common);
 		Ok(Self {
 			http_rpc: client,
 			ws_uri: config.ws_rpc_url.clone(),
-			common_state: Default::default(),
+			common_state: CommonClientState { ..common_state },
 			yui,
 			client_id: Arc::new(Mutex::new(config.client_id.clone())),
 			counterparty_client_id: Arc::new(Mutex::new(None)),

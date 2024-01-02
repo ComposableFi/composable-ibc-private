@@ -19,6 +19,7 @@
 #![allow(clippy::all)]
 
 extern crate alloc;
+extern crate core;
 
 pub mod abi;
 pub mod client_def;

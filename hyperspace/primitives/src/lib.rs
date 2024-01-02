@@ -118,6 +118,16 @@ pub struct CommonClientConfig {
 	pub client_update_interval_sec: u32,
 }
 
+impl Default for CommonClientConfig {
+	fn default() -> Self {
+		Self {
+			skip_optional_client_updates: default_skip_optional_client_updates(),
+			max_packets_to_process: max_packets_to_process(),
+			client_update_interval_sec: 30,
+		}
+	}
+}
+
 /// A common data that all clients should keep.
 #[derive(Debug, Clone)]
 pub struct CommonClientState {
@@ -161,6 +171,20 @@ impl Default for CommonClientState {
 }
 
 impl CommonClientState {
+	pub fn from_config(config: &CommonClientConfig) -> Self {
+		Self {
+			skip_optional_client_updates: config.skip_optional_client_updates,
+			maybe_has_undelivered_packets: Default::default(),
+			rpc_call_delay: Duration::from_millis(10),
+			initial_rpc_call_delay: Duration::from_millis(10),
+			misbehaviour_client_msg_queue: Arc::new(Default::default()),
+			max_packets_to_process: config.max_packets_to_process as usize,
+			ignored_timeouted_sequences: Arc::new(Default::default()),
+			client_update_interval: Duration::from_secs(config.client_update_interval_sec.into()),
+			last_client_update_time: SystemTime::now(),
+		}
+	}
+
 	pub async fn on_undelivered_sequences(&self, has: bool, kind: UndeliveredType) {
 		log::trace!(
 			target: "hyperspace",

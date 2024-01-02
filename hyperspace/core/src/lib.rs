@@ -23,7 +23,9 @@ pub mod packets;
 pub mod queue;
 #[cfg(feature = "parachain")]
 pub mod substrate;
+mod utils;
 
+use crate::utils::query_latest_update_time_and_height;
 use anyhow::anyhow;
 use events::parse_events;
 use futures::{future::ready, StreamExt, TryFutureExt};
@@ -36,11 +38,9 @@ use ibc::{
 use ibc_proto::google::protobuf::Any;
 use itertools::Itertools;
 use metrics::handler::MetricsHandler;
-use primitives::{mock::LocalClientTypes, Chain, IbcProvider, UndeliveredType, UpdateType};
+use primitives::{utils::RecentStream, Chain, IbcProvider, UndeliveredType, UpdateType};
 use std::collections::HashSet;
 use tendermint_proto::Protobuf;
-
-use primitives::utils::{query_latest_update_time_and_height, RecentStream};
 
 #[derive(Copy, Debug, Clone)]
 pub enum Mode {
@@ -300,11 +300,11 @@ async fn process_updates<A: Chain, B: Chain>(
 		target: "hyperspace",
 		"update_time: {}, interval: {}",
 		update_time,
-		source.common_state().client_update_interval.as_secs()
+		sink.common_state().client_update_interval.as_secs()
 	);
 	if let Some(not_updated_during) = Timestamp::now().duration_since(&update_time) {
 		if not_updated_during < source.common_state().client_update_interval {
-			log::debug!(target: "hyperspace", "Skipping update, not updated during {} seconds, need {}", not_updated_during.as_secs(), source.common_state().client_update_interval.as_secs());
+			log::debug!(target: "hyperspace", "Sending only mandatory updates, not updated during {} seconds, need {}", not_updated_during.as_secs(), sink.common_state().client_update_interval.as_secs());
 			update_delay_passed = false;
 		}
 	} else {
@@ -341,7 +341,15 @@ async fn process_updates<A: Chain, B: Chain>(
 		has_instant_events
 	{
 		let (forced_update, height) = updates.last().map(|(msg, h, ..)| (msg.clone(), h)).unwrap();
-		mandatory_updates.push((forced_update, *height));
+		if !mandatory_updates.is_empty() {
+			let (_, last_height) =
+				mandatory_updates.last().map(|(msg, h)| (msg.clone(), h)).unwrap();
+			if last_height != height {
+				mandatory_updates.push((forced_update, *height));
+			}
+		} else {
+			mandatory_updates.push((forced_update, *height));
+		}
 	}
 	if mandatory_updates.is_empty() && !has_events {
 		log::info!(target: "hyperspace", "No messages to send");

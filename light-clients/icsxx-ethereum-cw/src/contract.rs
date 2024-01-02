@@ -44,9 +44,8 @@ use icsxx_ethereum::{
 	client_def::EthereumClient, client_state::ClientState, consensus_state::ConsensusState,
 };
 // use light_client_common::{verify_membership, verify_non_membership};
-use icsxx_ethereum::{client_message::ClientMessage, verify::verify_ibc_proof};
+use icsxx_ethereum::verify::verify_ibc_proof;
 use std::{collections::BTreeSet, str::FromStr};
-use sync_committee_primitives::util::compute_sync_committee_period_at_slot;
 
 /*
 // version info for migration info
