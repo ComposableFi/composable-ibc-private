@@ -181,7 +181,7 @@ impl Header {
 		headers_compatible(&self.signed_header, &other_header.signed_header)
 	}
 
-	pub fn get_zk_input(&self, size: usize) -> Vec<(Vec<u8>, Vec<u8>, Vec<u8>)> {
+	pub fn get_zk_input(&self, size: usize) -> Result<Vec<(Vec<u8>, Vec<u8>, Vec<u8>)>, Error> {
 		struct ZKInput {
 			pub_key: Vec<u8>,
 			signature: Vec<u8>,
@@ -209,7 +209,7 @@ impl Header {
 		for (signature, vote) in non_absent_votes {
 			// Ensure we only count a validator's power once
 			if seen_validators.contains(&vote.validator_address) {
-				return vec![];
+				return Err(Error::validation("validator seen twice".to_string()));
 			} else {
 				seen_validators.insert(vote.validator_address);
 			}
@@ -222,7 +222,8 @@ impl Header {
 			let signed_vote =
 				match SignedVote::from_vote(vote.clone(), signed_header.header.chain_id.clone()) {
 					Some(signed_vote) => signed_vote,
-					None => return vec![],
+					None =>
+						return Err(Error::validation("signed vote cannot be converted".to_string())),
 				};
 
 			// If the vote is neither absent nor nil, tally its power
@@ -270,14 +271,14 @@ impl Header {
 
 		// signed votes haven't
 		if voting_power_amount_validator_size * 2 <= total_voting_power * 3 {
-			// TODO return error
+			return Err(Error::validation("voting power is not > 2/3 + 1".to_string()))
 		}
 
-		pre_input
+		Ok(pre_input
 			.into_iter()
 			.take(size)
 			.map(|ZKInput { pub_key, signature, message, .. }| (pub_key, signature, message))
-			.collect()
+			.collect())
 	}
 }
 
