@@ -254,6 +254,9 @@ impl Header {
 
 		if pre_input.len() < size {
 			// TODO: return error as there aren't enough votes
+			return Err(Error::validation(
+				"not enough validators have successfully signed".to_string(),
+			))
 		}
 
 		// sort by voting power increased
