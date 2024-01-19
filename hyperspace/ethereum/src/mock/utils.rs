@@ -22,7 +22,7 @@ use futures::SinkExt;
 use ibc::core::ics24_host::identifier::ClientId;
 use primitives::CommonClientConfig;
 
-pub const USE_GETH: bool = true;
+pub const USE_GETH: bool = false;
 
 pub const ETH_NODE_PORT: u16 = 8545;
 pub const ETH_NODE_PORT_WS: u16 = 8546;
@@ -31,14 +31,16 @@ pub const PRIVATE_KEY: &str = "/Users/vmark/work/centauri-private/hyperspace/eth
 
 #[track_caller]
 pub fn yui_ibc_solidity_path() -> PathBuf {
-	let base = env!("CARGO_MANIFEST_DIR");
-	let default = PathBuf::from(base).join("yui-ibc-solidity");
+	return PathBuf::from("/Users/mykyta/development/composable/yui-ibc-solidity-private-eth");
+	
+	// let base = env!("CARGO_MANIFEST_DIR");
+	// let default = PathBuf::from(base).join("yui-ibc-solidity");
 
-	if let Ok(path) = std::env::var("YUI_IBC_SOLIDITY_PATH") {
-		path.into()
-	} else {
-		default
-	}
+	// if let Ok(path) = std::env::var("YUI_IBC_SOLIDITY_PATH") {
+	// 	path.into()
+	// } else {
+	// 	default
+	// }
 }
 
 #[track_caller]
@@ -46,8 +48,8 @@ pub async fn spawn_anvil() -> (AnvilInstance, Arc<SignerMiddleware<Provider<Http
 	#[cfg(not(feature = "no_beacon"))]
 	let anvil = Anvil::new().spawn();
 	#[cfg(feature = "no_beacon")]
-	let anvil = Anvil::new().spawn();
-	// let anvil = Anvil::new().port(8545u16).spawn();
+	// let anvil = Anvil::new().spawn();
+	let anvil = Anvil::new().port(8545u16).spawn();
 
 	log::info!("Anvil started at {}", anvil.endpoint());
 	println!("{:?}", std::env::current_dir().unwrap());

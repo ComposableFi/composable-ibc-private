@@ -82,7 +82,7 @@ pub struct EventResponse {
 	pub execution_optimistic: bool,
 }
 
-#[cfg(not(feature = "no_beacon"))]
+// #[cfg(not(feature = "no_beacon"))]
 pub async fn prove(
 	sync_committee_prover: &SyncCommitteeProver,
 	eth_client_state: &ClientState<HostFunctionsManager>,
