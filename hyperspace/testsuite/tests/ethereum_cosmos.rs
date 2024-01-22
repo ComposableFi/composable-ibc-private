@@ -69,7 +69,7 @@ use std::{
 use tendermint::{validator::Set, PublicKey};
 use tokio::{task::JoinHandle, time::sleep};
 
-const USE_CONFIG: bool = false;
+const USE_CONFIG: bool = true;
 const SAVE_TO_CONFIG: bool = true;
 
 #[derive(Debug, Clone)]
@@ -408,9 +408,15 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 	};
 
 	let chain_b = CosmosClient::<()>::new(config_b.clone()).await.unwrap();
+	println!("wasm path {:?}", args.wasm_path);
+	println!("chain_b path {:?}", chain_b.rpc_url);
+
+	thread::sleep(Duration::from_secs(5));
 
 	let wasm_data = tokio::fs::read(&args.wasm_path).await.expect("Failed to read wasm file");
-	let code_id = match chain_b.upload_wasm(wasm_data.clone()).await {
+	let h = chain_b.latest_height_and_timestamp().await.unwrap();
+	println!("h: {:?}", h);
+	let code_id = match chain_b.upload_wasm([1,1,1].to_vec()).await {
 		Ok(code_id) => code_id,
 		Err(e) => {
 			let e_str = format!("{e:?}");
@@ -420,6 +426,7 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 			sha2_256(&wasm_data).to_vec()
 		},
 	};
+	println!("code_id: {:?}", code_id);
 	let code_id_str = hex::encode(code_id);
 	config_b.wasm_code_id = Some(code_id_str);
 
@@ -504,15 +511,15 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 		)
 		.await;
 
-		// let method = eth
-		// 	.yui
-		// 	.method_diamond::<_, ()>(
-		// 		"whitelistToken",
-		// 		(erc20_token.address(), "TST".to_string()),
-		// 		ContractName::BankDiamond,
-		// 	)
-		// 	.unwrap();
-		// send_retrying(&method).await.unwrap();
+		let method = eth
+			.yui
+			.method_diamond::<_, ()>(
+				"whitelistToken",
+				(erc20_token.address(), "TST".to_string()),
+				ContractName::BankDiamond,
+			)
+			.unwrap();
+		send_retrying(&method).await.unwrap();
 	}
 
 	let (handle, channel_a, channel_b, connection_id_a, connection_id_b) =
