@@ -1566,6 +1566,7 @@ where
 	D: Detokenize,
 {
 	loop {
+		println!("sending transaction : {}", method.function.name);
 		let _ = method.call().await.unwrap_contract_error();
 		let result = method.send().await;
 		match result {

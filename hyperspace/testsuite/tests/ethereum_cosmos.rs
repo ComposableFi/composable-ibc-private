@@ -463,7 +463,7 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	let asset_id_native_a = AnyAssetId::Ethereum(asset_native_str.clone());
 	let (mut chain_a, mut chain_b, _indexer_handle) = setup_clients().await;
 	sleep(Duration::from_secs(12)).await;
-	return;
+	// return;
 	if !USE_GETH {
 		let a = chain_a.clone();
 		let _h = tokio::spawn(async move {
@@ -504,20 +504,21 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 		)
 		.await;
 
-		let method = eth
-			.yui
-			.method_diamond::<_, ()>(
-				"whitelistToken",
-				(erc20_token.address(), "TST".to_string()),
-				ContractName::BankDiamond,
-			)
-			.unwrap();
-		send_retrying(&method).await.unwrap();
+		// let method = eth
+		// 	.yui
+		// 	.method_diamond::<_, ()>(
+		// 		"whitelistToken",
+		// 		(erc20_token.address(), "TST".to_string()),
+		// 		ContractName::BankDiamond,
+		// 	)
+		// 	.unwrap();
+		// send_retrying(&method).await.unwrap();
 	}
 
 	let (handle, channel_a, channel_b, connection_id_a, connection_id_b) =
 		setup_connection_and_channel(&mut chain_a, &mut chain_b, Duration::from_secs(1)).await;
 
+	return;
 	let asset_id_b_on_a =
 		AnyAssetId::Ethereum(format!("transfer/{}/{}", channel_a, asset_str.clone()));
 	let asset_id_b = AnyAssetId::Cosmos(asset_str.to_string());
