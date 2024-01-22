@@ -497,12 +497,12 @@ impl EthereumClient {
 			log::debug!(target: "hyperspace_ethereum", "No new updates");
 			return Ok(vec![])
 		}
+		updates.sort_by_key(|h| h.inner.finalized_header.slot);
 		let headers = updates.clone();
 		drop(updates);
 
 		let latest_cp_client_height = client_state.latest_height().revision_height;
 		let from = latest_cp_client_height + 1;
-		let to = headers.last().map(|h| h.inner.execution_payload.block_number);
 
 		for header in headers.into_iter().take(max_updates) {
 			let maybe_update = self
@@ -526,7 +526,7 @@ impl EthereumClient {
 			}
 		}
 		if !updates_with_events.is_empty() {
-			let to = to.unwrap();
+			let to = updates_with_events.last().map(|(_, h, ..)| h.revision_height).unwrap();
 			let mut events = vec![];
 			let logs = self.get_logs(from, to.into(), None).await?;
 
@@ -595,13 +595,14 @@ impl IbcProvider for EthereumClient {
 			// }
 			self.updates_fetcher_handle = Arc::new(run_updates_fetcher(
 				client_state.clone(),
+				self.clone(),
 				sync_committee_prover,
 				self.updates.clone(),
 			));
 		}
 
 		let updates = self
-			.fetch_next_updates(counterparty, client_id, &client_state, latest_revision, 1)
+			.fetch_next_updates(counterparty, client_id, &client_state, latest_revision, 10)
 			.await
 			.unwrap();
 
