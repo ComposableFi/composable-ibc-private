@@ -352,7 +352,7 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 			&anvil,
 			yui_ibc,
 			"pg://postgres:password@localhost/postgres",
-			"redis://localhost:6379",
+			"redis://localhost:6380",
 		)
 		.await;
 		config_a.tendermint_diamond_address = Some(tendermint_address);
