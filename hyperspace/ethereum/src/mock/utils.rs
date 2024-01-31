@@ -44,8 +44,8 @@ pub fn yui_ibc_solidity_path() -> PathBuf {
 #[track_caller]
 pub async fn spawn_anvil() -> (AnvilInstance, Arc<SignerMiddleware<Provider<Http>, LocalWallet>>) {
 	#[cfg(not(feature = "no_beacon"))]
-	let anvil = Anvil::new().spawn();
-	// let anvil = Anvil::new().port(8545u16).spawn();
+	// let anvil = Anvil::new().spawn();
+	let anvil = Anvil::new().port(8545u16).spawn();
 	#[cfg(feature = "no_beacon")]
 	let anvil = Anvil::new().port(8545u16).spawn();
 	// let anvil = Anvil::new().spawn();
