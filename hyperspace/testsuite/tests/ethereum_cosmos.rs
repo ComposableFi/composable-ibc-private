@@ -560,8 +560,6 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 		send_transfer(&chain_b, &chain_a, asset_id_b.clone(), channel_b, None).await;
 	assert_send_transfer(&chain_b, asset_id_b.clone(), previous_balance, 4800).await;
 
-	handle.await.unwrap();
-
 	// Run tests sequentially
 	// no timeouts + connection delay
 	ibc_messaging_with_connection_delay(
