@@ -564,92 +564,92 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 
 	// Run tests sequentially
 	// no timeouts + connection delay
-	// ibc_messaging_with_connection_delay(
-	// 	&mut chain_a,
-	// 	&mut chain_b,
-	// 	asset_id_native_a.clone(),
-	// 	asset_id_native_b.clone(),
-	// 	channel_a,
-	// 	channel_b,
-	// )
-	// .await;
-	//
-	// ibc_messaging_with_connection_delay(
-	// 	&mut chain_a,
-	// 	&mut chain_b,
-	// 	asset_id_a.clone(),
-	// 	asset_id_a_on_b.clone(),
-	// 	channel_a,
-	// 	channel_b,
-	// )
-	// .await;
-	//
-	// ibc_messaging_with_connection_delay(
-	// 	&mut chain_b,
-	// 	&mut chain_a,
-	// 	asset_id_b.clone(),
-	// 	asset_id_b_on_a.clone(),
-	// 	channel_b,
-	// 	channel_a,
-	// )
-	// .await;
-	//
-	// // timeouts + connection delay
-	// ibc_messaging_packet_height_timeout_with_connection_delay(
-	// 	&mut chain_b,
-	// 	&mut chain_a,
-	// 	asset_id_b.clone(),
-	// 	channel_b,
-	// 	channel_a,
-	// )
-	// .await;
-	//
-	// // timeouts + connection delay
-	// ibc_messaging_packet_height_timeout_with_connection_delay_native(
-	// 	&mut chain_a,
-	// 	&mut chain_b,
-	// 	asset_id_native_a.clone(),
-	// 	channel_a,
-	// 	channel_b,
-	// )
-	// .await;
-	//
-	// ibc_messaging_packet_height_timeout_with_connection_delay(
-	// 	&mut chain_a,
-	// 	&mut chain_b,
-	// 	asset_id_b_on_a.clone(),
-	// 	channel_a,
-	// 	channel_b,
-	// )
-	// .await;
-	//
-	// ibc_messaging_packet_height_timeout_with_connection_delay(
-	// 	&mut chain_a,
-	// 	&mut chain_b,
-	// 	asset_id_a.clone(),
-	// 	channel_a,
-	// 	channel_b,
-	// )
-	// .await;
-	//
-	// ibc_messaging_packet_timestamp_timeout_with_connection_delay(
-	// 	&mut chain_b,
-	// 	&mut chain_a,
-	// 	asset_id_b.clone(),
-	// 	channel_b,
-	// 	channel_a,
-	// )
-	// .await;
-	//
-	// ibc_messaging_packet_timestamp_timeout_with_connection_delay(
-	// 	&mut chain_a,
-	// 	&mut chain_b,
-	// 	asset_id_native_a.clone(),
-	// 	channel_a,
-	// 	channel_b,
-	// )
-	// .await;
-	//
+	ibc_messaging_with_connection_delay(
+		&mut chain_a,
+		&mut chain_b,
+		asset_id_native_a.clone(),
+		asset_id_native_b.clone(),
+		channel_a,
+		channel_b,
+	)
+	.await;
+
+	ibc_messaging_with_connection_delay(
+		&mut chain_a,
+		&mut chain_b,
+		asset_id_a.clone(),
+		asset_id_a_on_b.clone(),
+		channel_a,
+		channel_b,
+	)
+	.await;
+
+	ibc_messaging_with_connection_delay(
+		&mut chain_b,
+		&mut chain_a,
+		asset_id_b.clone(),
+		asset_id_b_on_a.clone(),
+		channel_b,
+		channel_a,
+	)
+	.await;
+
+	// timeouts + connection delay
+	ibc_messaging_packet_height_timeout_with_connection_delay(
+		&mut chain_b,
+		&mut chain_a,
+		asset_id_b.clone(),
+		channel_b,
+		channel_a,
+	)
+	.await;
+
+	// timeouts + connection delay
+	ibc_messaging_packet_height_timeout_with_connection_delay_native(
+		&mut chain_a,
+		&mut chain_b,
+		asset_id_native_a.clone(),
+		channel_a,
+		channel_b,
+	)
+	.await;
+
+	ibc_messaging_packet_height_timeout_with_connection_delay(
+		&mut chain_a,
+		&mut chain_b,
+		asset_id_b_on_a.clone(),
+		channel_a,
+		channel_b,
+	)
+	.await;
+
+	ibc_messaging_packet_height_timeout_with_connection_delay(
+		&mut chain_a,
+		&mut chain_b,
+		asset_id_a.clone(),
+		channel_a,
+		channel_b,
+	)
+	.await;
+
+	ibc_messaging_packet_timestamp_timeout_with_connection_delay(
+		&mut chain_b,
+		&mut chain_a,
+		asset_id_b.clone(),
+		channel_b,
+		channel_a,
+	)
+	.await;
+
+	ibc_messaging_packet_timestamp_timeout_with_connection_delay(
+		&mut chain_a,
+		&mut chain_b,
+		asset_id_native_a.clone(),
+		channel_a,
+		channel_b,
+	)
+	.await;
+
 	// // channel closing semantics
 	// ibc_messaging_packet_timeout_on_channel_close(
 	// 	&mut chain_a,
