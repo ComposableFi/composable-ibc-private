@@ -47,8 +47,8 @@ pub async fn spawn_anvil() -> (AnvilInstance, Arc<SignerMiddleware<Provider<Http
 	let anvil = Anvil::new().spawn();
 	// let anvil = Anvil::new().port(8545u16).spawn();
 	#[cfg(feature = "no_beacon")]
-	// let anvil = Anvil::new().port(8545u16).spawn();
-	let anvil = Anvil::new().spawn();
+	let anvil = Anvil::new().port(8545u16).spawn();
+	// let anvil = Anvil::new().spawn();
 
 	log::info!("Anvil started at {}, {}", anvil.endpoint(), anvil.ws_endpoint());
 	println!("{:?}", std::env::current_dir().unwrap());

@@ -96,11 +96,11 @@ pub async fn create_clients(
 
 	let msg = Any { type_url: msg.type_url(), value: msg.encode_vec()? };
 
-	let tx_id = chain_b.submit(vec![msg]).await?;
-	let client_id_a_on_b = chain_b.query_client_id_from_tx_hash(tx_id).await?;
-	chain_a.set_client_id(client_id_b_on_a.clone());
+	// let tx_id = chain_b.submit(vec![msg]).await?;
+	// let client_id_a_on_b = chain_b.query_client_id_from_tx_hash(tx_id).await?;
+	// chain_a.set_client_id(client_id_b_on_a.clone());
 
-	Ok((client_id_a_on_b, client_id_b_on_a))
+	Ok((ClientId::new("00-unknown", 0).unwrap(), client_id_b_on_a))
 }
 
 /// Completes the connection handshake process

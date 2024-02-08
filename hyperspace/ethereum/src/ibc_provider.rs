@@ -458,7 +458,7 @@ impl EthereumClient {
 		let update_type = if header.inner.sync_committee_update.is_some() {
 			UpdateType::Mandatory
 		} else {
-			UpdateType::Optional
+			UpdateType::Mandatory
 		};
 		Ok(Some((header, (update_client_header, update_height, events, update_type))))
 	}
@@ -487,6 +487,8 @@ impl EthereumClient {
 		});
 		if let Some(remove_up_to) = idx {
 			updates.drain(0..remove_up_to);
+		} else {
+			updates.clear();
 		}
 
 		if updates.is_empty() {
