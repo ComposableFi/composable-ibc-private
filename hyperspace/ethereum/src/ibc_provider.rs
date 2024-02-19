@@ -58,27 +58,16 @@ use std::{
 };
 
 use crate::{
-	client::{ClientError, EthereumClient},
-	events::TryFromEvent,
-};
-use futures::{FutureExt, Stream, StreamExt};
-use log::info;
-use ssz_rs::{Merkleized, Node};
-use sync_committee_primitives::consensus_types::BeaconBlockHeader;
-
-// #[cfg(not(feature = "no_beacon"))]
-// use crate::prove::prove;
-#[cfg(feature = "no_beacon")]
-use crate::prove::prove_fast as prove;
-use crate::{
 	chain::{
 		client_state_abi_token, client_state_from_abi_token, consensus_state_from_abi_token,
 		tm_header_from_abi_token,
 	},
-	client::run_updates_fetcher,
+	client::{run_updates_fetcher, ClientError, EthereumClient},
 	config::ContractName,
+	events::TryFromEvent,
 	utils::{create_intervals, SEQUENCES_PER_ITER},
 };
+use futures::{FutureExt, Stream, StreamExt};
 use ibc::{
 	applications::transfer::{Amount, BaseDenom, PrefixedCoin, PrefixedDenom, TracePath},
 	core::{
@@ -92,6 +81,7 @@ use ibc::{
 	},
 	events::IbcEvent,
 	protobuf::Protobuf,
+	signer::Signer,
 	tx_msg::Msg,
 };
 use ibc_proto::{
@@ -109,11 +99,14 @@ use icsxx_ethereum::{
 	client_state::ClientState,
 	consensus_state::ConsensusState,
 };
+use log::info;
 use pallet_ibc::light_clients::{
 	AnyClientMessage, AnyClientState, AnyConsensusState, HostFunctionsManager,
 };
 use primitives::mock::LocalClientTypes;
+use ssz_rs::Node;
 use sync_committee_primitives::{
+	consensus_types::BeaconBlockHeader,
 	types::VerifierState as LightClientState,
 	util::{compute_epoch_at_slot, compute_sync_committee_period_at_slot},
 };
@@ -189,6 +182,9 @@ abigen!(
 
 	CallBatchFacetAbi,
 	"hyperspace/ethereum/src/abi/call-batch-facet-abi.json";
+
+	Ics23ContractAbi,
+	"hyperspace/ethereum/src/abi/ics23-contract-abi.json";
 );
 
 impl From<HeightData> for Height {
@@ -296,7 +292,7 @@ impl EthereumClient {
 		// First, we try to find an `UpdateClient` event at the given height...
 		let mut client_state = None;
 		let maybe_log = self
-			.get_logs_for_event_name::<UpdateClientHeightFilter>(
+			.get_logs_for_event_name::<UpdateClientFilter>(
 				self.contract_creation_block(),
 				at.revision_height,
 				&format!("event_data->>'client_id' = '{client_id}'"),
@@ -645,7 +641,7 @@ impl IbcProvider for EthereumClient {
 		// First, we try to find an `UpdateClient` event at the given height...
 		let mut consensus_state = None;
 		let maybe_log = self
-			.get_logs_for_event_name::<UpdateClientHeightFilter>(
+			.get_logs_for_event_name::<UpdateClientFilter>(
                 self.contract_creation_block(),
 				at.revision_height,
 				&format!(
@@ -783,7 +779,7 @@ impl IbcProvider for EthereumClient {
 		// First, we try to find an `UpdateClient` event at the given height...
 		let mut client_state = None;
 		let maybe_log = self
-			.get_logs_for_event_name::<UpdateClientHeightFilter>(
+			.get_logs_for_event_name::<UpdateClientFilter>(
 				self.contract_creation_block(),
 				at.revision_height,
 				&format!("event_data->>'client_id' = '{client_id}'"),
@@ -1498,7 +1494,7 @@ impl IbcProvider for EthereumClient {
 		info!(target: "hyperspace_ethereum", "query_client_update_time_and_height: {client_id:?}, {client_height:?}");
 
 		let result = self
-			.get_logs_for_event_name::<UpdateClientHeightFilter>(
+			.get_logs_for_event_name::<UpdateClientFilter>(
 				self.contract_creation_block(),
 				BlockNumber::Latest,
 				&format!(
@@ -1512,7 +1508,7 @@ impl IbcProvider for EthereumClient {
 			Ok(v) => v,
 			Err(_) => {
 				 self
-					.get_logs_for_event_name::<CreateClientHeightFilter>(
+					.get_logs_for_event_name::<CreateClientFilter>(
 						self.contract_creation_block(),
 						BlockNumber::Latest,
 						&format!(
@@ -1556,15 +1552,16 @@ impl IbcProvider for EthereumClient {
 	async fn query_ibc_balance(
 		&self,
 		asset_id: Self::AssetId,
+		account_id: Option<&Signer>,
 	) -> Result<Vec<PrefixedCoin>, Self::Error> {
 		let balance = self
 			.yui
 			.method_diamond::<_, U256>(
 				"balanceOf",
 				(
-					H160::from_str(&self.account_id().to_string()).map_err(|_| {
-						ClientError::Other("failed get bytes from account id".to_string())
-					})?,
+					H160::from_str(&account_id.unwrap_or(&self.account_id()).to_string()).map_err(
+						|_| ClientError::Other("failed get bytes from account id".to_string()),
+					)?,
 					asset_id.clone(),
 				),
 				ContractName::IbcTransferDiamond,

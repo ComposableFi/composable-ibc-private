@@ -10,9 +10,10 @@ use crate::{
 		TENDERMINTCLIENTABI_ABI,
 	},
 };
-use cast::revm::primitives::hex_literal::hex;
 use ethers::{
-	abi::{AbiError, Address, Detokenize, EventExt, Function, Token, Tokenizable, Tokenize},
+	abi::{
+		AbiEncode, AbiError, Address, Detokenize, EventExt, Function, Token, Tokenizable, Tokenize,
+	},
 	contract::{ContractFactory, ContractInstance, FunctionCall},
 	core::types::Bytes,
 	middleware::SignerMiddleware,
@@ -26,18 +27,19 @@ use ethers::{
 use ethers_solc::{
 	artifacts::{
 		output_selection::OutputSelection, Libraries, Optimizer, OptimizerDetails, Settings,
-		StorageLayout,
 	},
-	report::{BasicStdoutReporter, Report},
 	Artifact, ArtifactOutput, ConfigurableContractArtifact, EvmVersion, Project,
 	ProjectCompileOutput, ProjectPathsConfig, SolcConfig,
 };
+use hex_literal::hex;
 use ibc::core::{
 	ics02_client::client_state::ClientType,
 	ics04_channel::packet::Packet,
 	ics23_commitment::{commitment::CommitmentProofBytes, merkle::MerkleProof},
 };
-use ics23::commitment_proof::Proof;
+use ics23::{
+	commitment_proof::Proof, CommitmentProof, ExistenceProof, InnerOp, LeafOp, NonExistenceProof,
+};
 use icsxx_ethereum::utils::keccak256;
 use log::info;
 use pallet_ibc::light_clients::HostFunctionsManager;
@@ -45,7 +47,6 @@ use std::{
 	borrow::Borrow,
 	collections::{HashMap, HashSet},
 	iter::once,
-	ops::Mul,
 	path::{Path, PathBuf},
 	str::FromStr,
 	sync::{Arc, Mutex},
@@ -1056,7 +1057,6 @@ pub async fn cut_diamond<M: Middleware>(
 	let mut deployed_facets = vec![];
 	for facet_name in facet_names {
 		let facet_name_str = facet_name.to_string();
-
 		let facet = deploy_contract(&facet_name_str, &[project_output], (), client.clone()).await;
 		let facet_address = facet.address();
 		println!("Deployed {facet_name} on {facet_address:?}");
@@ -1083,7 +1083,11 @@ pub async fn cut_diamond<M: Middleware>(
 		let f = yui
 			.method_diamond::<_, ()>(
 				"diamondCut",
-				(cuts.clone(), Address::zero(), Token::Bytes(vec![].into())),
+				Token::Tuple(vec![
+					cuts.clone(),
+					Token::Address(Address::zero()),
+					Token::Bytes(vec![].into()),
+				]),
 				diamond,
 			)
 			.unwrap();
@@ -1116,7 +1120,16 @@ where
 	let mut sigs = HashMap::<[u8; 4], (ContractName, String)>::new();
 	let mut facet_cuts = vec![];
 	let mut deployed_facets = vec![];
-	for facet_name in facet_names {
+	let mut code = format!(
+		r#"
+		address addr;
+        bytes4[] memory selectors;
+        IDiamondCut.FacetCut[] memory diamondCut = new IDiamondCut.FacetCut[]({});
+		DiamondInit init = new DiamondInit();
+	"#,
+		facet_names.len()
+	);
+	for (i, facet_name) in facet_names.into_iter().enumerate() {
 		let facet_name_str = facet_name.to_string();
 
 		let facet = if let Some(facet) =
@@ -1132,10 +1145,35 @@ where
 			)
 			.await
 		};
+
 		let facet_address = facet.address();
 		println!("Deployed {facet_name} on {facet_address:?}");
 		let selectors = get_selectors(&facet);
 		deployed_facets.push(NamedContract::new(facet, facet_name));
+
+		code += &format!(
+			r#"
+			addr = address(new {facet_name}());
+			bytes4[{}] memory selectors{facet_name}Fixed = [
+				{}
+			];
+			selectors = new bytes4[](selectors{facet_name}Fixed.length);
+			for (uint i = 0; i < selectors{facet_name}Fixed.length; i++) {{
+				selectors[i] = selectors{facet_name}Fixed[i];
+			}}
+			diamondCut[{i}] = IDiamond.FacetCut({{
+				facetAddress: address(addr),
+				action: IDiamond.FacetCutAction.Add,
+				functionSelectors: selectors
+			}});
+		"#,
+			selectors.len(),
+			selectors
+				.iter()
+				.map(|(_, selector)| format!("bytes4(hex\"{}\")", hex::encode(selector)))
+				.collect::<Vec<_>>()
+				.join(",\n"),
+		);
 
 		for (name, selector) in &selectors {
 			if sigs.contains_key(selector) {
@@ -1152,6 +1190,8 @@ where
 		facet_cuts.push(facet_cut);
 	}
 	let init_calldata = diamond_init.method::<_, ()>("init", ()).unwrap().calldata().unwrap();
+
+	log::debug!(target: "hyperspace-sol-codegen", "{code}");
 
 	let diamond = deploy_contract(
 		"Diamond",
@@ -1296,6 +1336,8 @@ pub async fn deploy_transfer_module<M: Middleware, S: Signer>(
 	ibc_core_diamond_address: Address,
 	client: Arc<SignerMiddleware<M, S>>,
 	min_timeout_timestamp: u64,
+	fee_percentage: u32,
+	fee_collector: Address,
 ) -> Result<
 	(
 		ContractInstance<Arc<SignerMiddleware<M, S>>, SignerMiddleware<M, S>>,
@@ -1355,6 +1397,8 @@ pub async fn deploy_transfer_module<M: Middleware, S: Signer>(
 			Token::Address(ibc_core_diamond_address),
 			Token::Address(bank_diamond.address()),
 			min_timeout_timestamp,
+			fee_percentage,
+			fee_collector,
 		),
 		IbcTransferDiamond,
 	)?;
@@ -1411,33 +1455,52 @@ pub struct Header {
 
 impl rlp::Encodable for Header {
 	fn rlp_append(&self, s: &mut RlpStream) {
+		let Header {
+			parent_hash,
+			ommers_hash,
+			beneficiary,
+			state_root,
+			transactions_root,
+			receipts_root,
+			logs_bloom,
+			difficulty,
+			number,
+			gas_limit,
+			gas_used,
+			timestamp,
+			extra_data,
+			mix_hash,
+			nonce,
+			base_fee_per_gas,
+			withdrawals_root,
+		} = self;
 		let mut list_len = 15;
-		if self.base_fee_per_gas.is_some() {
+		if base_fee_per_gas.is_some() {
 			list_len += 1;
 		}
-		if self.withdrawals_root.is_some() {
+		if withdrawals_root.is_some() {
 			list_len += 1;
 		}
 		s.begin_list(list_len);
-		s.append(&self.parent_hash);
-		s.append(&self.ommers_hash);
-		s.append(&self.beneficiary);
-		s.append(&self.state_root);
-		s.append(&self.transactions_root);
-		s.append(&self.receipts_root);
-		s.append(&self.logs_bloom);
-		s.append(&self.difficulty);
-		s.append(&self.number);
-		s.append(&self.gas_limit);
-		s.append(&self.gas_used);
-		s.append(&self.timestamp);
-		s.append(&self.extra_data.as_ref());
-		s.append(&self.mix_hash);
-		s.append(&self.nonce);
-		if let Some(ref base_fee) = self.base_fee_per_gas {
+		s.append(parent_hash);
+		s.append(ommers_hash);
+		s.append(beneficiary);
+		s.append(state_root);
+		s.append(transactions_root);
+		s.append(receipts_root);
+		s.append(logs_bloom);
+		s.append(difficulty);
+		s.append(number);
+		s.append(gas_limit);
+		s.append(gas_used);
+		s.append(timestamp);
+		s.append(&extra_data.as_ref());
+		s.append(mix_hash);
+		s.append(nonce);
+		if let Some(ref base_fee) = base_fee_per_gas {
 			s.append(base_fee);
 		}
-		if let Some(ref root) = self.withdrawals_root {
+		if let Some(ref root) = withdrawals_root {
 			s.append(root);
 		}
 	}
@@ -1497,10 +1560,13 @@ fn test_block_header_rlp_encoding() {
 		))),
 		nonce: Some(H64(hex!("6af23caae95692ef"))),
 		base_fee_per_gas: None,
+		blob_gas_used: None,
+		excess_blob_gas: None,
 		withdrawals_root: None,
 		withdrawals: None,
 		size: None,
 		other: Default::default(),
+		parent_beacon_block_root: None,
 	};
 	let header: Header = block.clone().into();
 	let rlp_encoded_header = rlp::encode(&header).to_vec();
@@ -1558,12 +1624,111 @@ pub fn clear_proof_value(
 					if i == 0 {
 						p.value.clear();
 					},
+				Proof::Nonexist(_) => (),
 				p => return Err(ClientError::Other(format!("unexpected proof type: {:?}", p))),
 			}
 		}
 	}
 	let new_raw_proof = RawMerkleProof::from(merkle_proof.clone());
 	Ok(CommitmentProofBytes::try_from(new_raw_proof).unwrap())
+}
+
+pub fn redecode_proof(
+	commitment_proof: &CommitmentProofBytes,
+) -> Result<CommitmentProofBytes, ClientError> {
+	use ibc_proto::ibc::core::commitment::v1::MerkleProof as RawMerkleProof;
+
+	let proof = commitment_proof.as_bytes();
+	let merkle_proof: MerkleProof<HostFunctionsManager> =
+		RawMerkleProof::try_from(CommitmentProofBytes::try_from(proof.to_vec()).unwrap())
+			.unwrap()
+			.into();
+	let result = [
+		hex!("0000000000000000000000000000000000000000000000000000000000000020").to_vec(), // indicates an offset to the start of the data part
+		MerkleProofData::from(merkle_proof).encode(),
+	]
+	.concat();
+	Ok(CommitmentProofBytes::try_from(result).unwrap())
+}
+
+use crate::ibc_provider::{
+	CommitmentProofData, ExistenceProofData, InnerOpData, LeafOpData, MerkleProofData,
+	NonExistenceProofData,
+};
+
+impl<H> From<MerkleProof<H>> for MerkleProofData {
+	fn from(value: MerkleProof<H>) -> Self {
+		MerkleProofData { proofs: value.proofs.into_iter().map(|x| x.into()).collect() }
+	}
+}
+
+impl From<CommitmentProof> for CommitmentProofData {
+	fn from(value: CommitmentProof) -> Self {
+		let value = value.proof.expect("proof not found");
+		match value {
+			Proof::Exist(p) => CommitmentProofData {
+				exist: p.into(),
+				nonexist: Default::default(),
+				batch: Default::default(),
+				compressed: Default::default(),
+			},
+			Proof::Nonexist(p) => CommitmentProofData {
+				exist: Default::default(),
+				nonexist: p.into(),
+				batch: Default::default(),
+				compressed: Default::default(),
+			},
+			Proof::Batch(_) => {
+				unimplemented!("batch proof is not supported")
+			},
+			Proof::Compressed(_) => {
+				unimplemented!("compressed proof is not supported")
+			},
+		}
+	}
+}
+
+impl From<ExistenceProof> for ExistenceProofData {
+	fn from(value: ExistenceProof) -> Self {
+		ExistenceProofData {
+			key: value.key.into(),
+			value: value.value.into(),
+			leaf: value.leaf.map(|x| x.into()).unwrap_or_default(),
+			path: value.path.into_iter().map(|x| x.into()).collect(),
+		}
+	}
+}
+
+impl From<NonExistenceProof> for NonExistenceProofData {
+	fn from(value: NonExistenceProof) -> Self {
+		NonExistenceProofData {
+			key: value.key.into(),
+			left: value.left.map(Into::into).unwrap_or_default(),
+			right: value.right.map(Into::into).unwrap_or_default(),
+		}
+	}
+}
+
+impl From<LeafOp> for LeafOpData {
+	fn from(value: LeafOp) -> Self {
+		LeafOpData {
+			hash: value.hash as _,
+			prehash_key: value.prehash_key as _,
+			prehash_value: value.prehash_value as _,
+			length: value.length as _,
+			prefix: value.prefix.into(),
+		}
+	}
+}
+
+impl From<InnerOp> for InnerOpData {
+	fn from(value: InnerOp) -> Self {
+		InnerOpData {
+			hash: value.hash as _,
+			prefix: value.prefix.into(),
+			suffix: value.suffix.into(),
+		}
+	}
 }
 
 pub async fn send_retrying<B, M, D>(

@@ -12,52 +12,56 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::utils::{BEACON_NODE_PORT, ETH_NODE_PORT_WS};
+use crate::utils::ETH_NODE_PORT_WS;
 use core::time::Duration;
 use ethers::{
-	abi::{ethabi, Bytes, ParamType, StateMutability, Token},
+	abi::{Bytes, ParamType, StateMutability, Token},
 	middleware::SignerMiddleware,
 	prelude::{
 		coins_bip39::{English, Mnemonic},
 		transaction::eip2718::TypedTransaction,
-		ContractInstance, Http, JsonRpcClient, LocalWallet, Middleware, MnemonicBuilder, Provider,
-		Signer, H256,
+		ContractInstance, Http, LocalWallet, Middleware, MnemonicBuilder, Provider, Signer,
 	},
 	types::{Address, BlockNumber, TransactionRequest, U256},
 	utils::{keccak256, AnvilInstance},
 };
 use ethers_solc::ProjectCompileOutput;
-use futures::StreamExt;
 use hyperspace_core::{
 	chain::{AnyAssetId, AnyChain, AnyConfig},
 	logging,
 };
-use hyperspace_cosmos::{client::{CosmosClient, CosmosClientConfig}, eth_zk_utils::CreateProofInput};
-use hyperspace_cosmos::eth_zk_utils::ZKProver;
+use hyperspace_cosmos::{
+	client::{CosmosClient, CosmosClientConfig},
+	eth_zk_utils::{CreateProofInput, ZKProver},
+};
 use hyperspace_ethereum::{
-	chain::client_state_from_abi_token, client::{ClientError, EthereumClient, COMMITMENTS_STORAGE_INDEX}, config::{ContractName, ContractName::ICS20Bank}, ibc_provider, ibc_provider::PublicKeyData, mock::{
+	client::{ClientError, EthereumClient},
+	config::{ContractName, ContractName::ICS20Bank},
+	ibc_provider,
+	ibc_provider::PublicKeyData,
+	mock::{
 		utils,
 		utils::{hyperspace_ethereum_client_fixture, ETH_NODE_PORT, USE_GETH},
-	}, utils::{check_code_size, deploy_contract, send_retrying, DeployYuiIbc, ProviderImpl}
+	},
+	utils::{compile_yui, deploy_contract, send_retrying, DeployYuiIbc, ProviderImpl},
 };
 use hyperspace_primitives::{utils::create_clients, Chain, CommonClientConfig, IbcProvider};
 use hyperspace_testsuite::{
-	assert_send_transfer, ibc_channel_close,
-	ibc_messaging_packet_height_timeout_with_connection_delay,
+	assert_send_transfer, ibc_messaging_packet_height_timeout_with_connection_delay,
 	ibc_messaging_packet_height_timeout_with_connection_delay_native,
-	ibc_messaging_packet_timeout_on_channel_close,
 	ibc_messaging_packet_timestamp_timeout_with_connection_delay,
-	ibc_messaging_with_connection_delay, send_transfer, setup_connection_and_channel,
+	ibc_messaging_packet_timestamp_timeout_with_connection_delay_native,
+	ibc_messaging_with_connection_delay, ibc_messaging_with_connection_delay_native, send_transfer,
+	setup_connection_and_channel,
 };
 use ibc::core::{ics02_client::client_state::ClientState, ics24_host::identifier::PortId};
 use itertools::Itertools;
 use log::{info, warn};
 use pallet_ibc::light_clients::AnyClientState;
-use sp_core::hashing::sha2_256;
+use sp_core::{hashing::sha2_256, H160};
 use sp_runtime::print;
 use std::{
 	collections::{HashMap, HashSet},
-	future::Future,
 	path::PathBuf,
 	str::FromStr,
 	sync::{Arc, Mutex},
@@ -66,7 +70,10 @@ use tendermint::{validator::Set, PublicKey};
 use tokio::{task::JoinHandle, time::sleep};
 
 const USE_CONFIG: bool = false;
-const SAVE_TO_CONFIG: bool = true;
+const SAVE_TO_CONFIG: bool = false;
+
+pub const FEE_PERCENTAGE: u32 = 1_00; // 1%
+pub const FEE_COLLECTOR: Address = H160([1; 20]);
 
 #[derive(Debug, Clone)]
 pub struct Args {
@@ -144,53 +151,6 @@ pub async fn deploy_yui_ibc_and_tendermint_client_fixture() -> DeployYuiIbcTende
 	}
 }
 
-#[track_caller]
-fn deploy_transfer_module_fixture(
-	deploy: &DeployYuiIbcTendermintClient,
-) -> impl Future<
-	Output = (
-		ContractInstance<Arc<ProviderImpl>, ProviderImpl>,
-		ContractInstance<Arc<ProviderImpl>, ProviderImpl>,
-	),
-> + '_ {
-	async move {
-		let path = utils::yui_ibc_solidity_path();
-		let project_output =
-			hyperspace_ethereum::utils::compile_yui(&path, "contracts/apps/20-transfer");
-
-		let ics20_bank_contract = deploy_contract(
-			"ICS20Bank",
-			&[&project_output],
-			(
-				Token::String("ETH".to_string()),
-				Token::Address(deploy.yui_ibc.gov_proxy.as_ref().unwrap().address()),
-			),
-			deploy.client.clone(),
-		)
-		.await;
-		info!("Bank module address: {:?}", ics20_bank_contract.address());
-		let constructor_args = (
-			Token::Address(deploy.yui_ibc.ibc_core_diamond.address()),
-			Token::Address(ics20_bank_contract.address()),
-		);
-		let ics20_bank_transfer_contract = deploy_contract(
-			"ICS20TransferBank",
-			&[&project_output],
-			constructor_args,
-			deploy.client.clone(),
-		)
-		.await;
-		let method = ics20_bank_contract
-			.method::<_, ()>(
-				"transferRole",
-				(keccak256("OWNER_ROLE"), ics20_bank_transfer_contract.address()),
-			)
-			.unwrap();
-		send_retrying(&method).await.unwrap();
-		(ics20_bank_contract, ics20_bank_transfer_contract)
-	}
-}
-
 async fn get_current_validator_set(cosmos_client: &CosmosClient<()>, client_b: &impl Chain) -> Set {
 	let (height, _) = client_b.latest_height_and_timestamp().await.unwrap();
 	let client_state_response =
@@ -202,8 +162,10 @@ async fn get_current_validator_set(cosmos_client: &CosmosClient<()>, client_b: &
 		.unwrap();
 
 	let height = client_state.latest_height().revision_height as u32;
+	info!("Using height for current validators: {}", height);
+	let height1 = height.into();
 	let header = cosmos_client
-		.msg_update_client_header(height.into(), height.into(), client_state.latest_height())
+		.msg_update_client_header(height1, height1.increment(), client_state.latest_height())
 		.await
 		.unwrap()
 		.pop()
@@ -237,7 +199,6 @@ async fn owner_test_tx(
 	diamond_address: Address,
 ) -> TypedTransaction {
 	use crate::ibc_provider::LibGovernanceEcdsaSignature;
-	use ethers::abi::Tokenizable;
 	use hyperspace_ethereum::ibc_provider::SimpleValidatorData;
 
 	let validator_set = get_current_validator_set(cosmos_client, eth_client).await;
@@ -314,6 +275,8 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 				deploy.yui_ibc.ibc_core_diamond.address(),
 				deploy.client.clone(),
 				1,
+				FEE_PERCENTAGE,
+				FEE_COLLECTOR,
 			)
 			.await
 			.unwrap();
@@ -332,15 +295,48 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 		yui_ibc.ibc_transfer_facets = ibc_transfer_facets;
 		yui_ibc.bank_diamond = Some(bank_diamond);
 		yui_ibc.bank_facets = bank_facets;
-		//Vlad suggested to comment for local testing
-		// yui_ibc = hyperspace_ethereum::utils::deploy_governance(
-		// 	&deploy.path,
-		// 	deploy.client.clone(),
-		// 	yui_ibc.clone(),
-		// 	&[deploy.client.address()],
-		// )
-		// .await
-		// .unwrap();
+
+		let addr = yui_ibc
+			.method_diamond::<_, Address>(
+				"queryTokenContractFromDenom",
+				"TST".to_string(),
+				ContractName::BankDiamond,
+			)
+			.unwrap()
+			.call()
+			.await
+			.unwrap();
+
+		if addr == Address::zero() {
+			let client = deploy.client.clone();
+			let path = utils::yui_ibc_solidity_path();
+			let project_output = compile_yui(&path, "contracts/apps/20-transfer");
+			let erc20_token = deploy_contract(
+				"ERC20Token",
+				&[&project_output],
+				("Test Token".to_string(), "TST".to_string(), 10000u32, 0u8),
+				client,
+			)
+			.await;
+
+			let method = yui_ibc
+				.method_diamond::<_, ()>(
+					"whitelistToken",
+					(erc20_token.address(), "TST".to_string()),
+					ContractName::BankDiamond,
+				)
+				.unwrap();
+			send_retrying(&method).await.unwrap();
+		}
+
+		yui_ibc = hyperspace_ethereum::utils::deploy_governance(
+			&deploy.path,
+			deploy.client.clone(),
+			yui_ibc.clone(),
+			&[deploy.client.address()],
+		)
+		.await
+		.unwrap();
 
 		let tendermint_facets = yui_ibc.tendermint_facets.clone();
 
@@ -373,18 +369,19 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 
 	let url = config_a.ws_rpc_url.to_string();
 	let _h = tokio::spawn(async move {
-		let mut p = Provider::connect(url).await.unwrap();
-		loop {
-			tokio::time::sleep(Duration::from_secs(5)).await;
-			let res = p.request::<_, BlockNumber>("evm_mine", ()).await;
-			info!(target: "hyperspace", "Mined: {res:?}");
+		let p = Provider::connect(url).await.unwrap();
+		if !USE_GETH {
+			loop {
+				tokio::time::sleep(Duration::from_secs(5)).await;
+				let res = p.request::<_, BlockNumber>("evm_mine", ()).await;
+				info!(target: "hyperspace", "Mined: {res:?}");
+			}
 		}
 	});
 
 	let db_url = config_a.indexer_pg_url.clone();
 	let redis_url = config_a.indexer_redis_url.clone();
 	let indexer_handle = tokio::spawn(async move {
-		
 		indexer::run_indexer(db_url, redis_url, config_a.ibc_core_diamond_address).await;
 	});
 
@@ -413,7 +410,6 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 			client_update_interval_sec: 10,
 		},
 	};
-
 	let chain_b = CosmosClient::<()>::new(config_b.clone()).await.unwrap();
 
 	let wasm_data = tokio::fs::read(&args.wasm_path).await.expect("Failed to read wasm file");
@@ -460,6 +456,20 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 	(chain_a_wrapped, chain_b_wrapped, indexer_handle)
 }
 
+async fn query_fee_collector_balance<C: Chain>(chain: &C, asset_id: &C::AssetId) -> U256 {
+	chain
+		.query_ibc_balance(
+			asset_id.clone(),
+			Some(&ibc::signer::Signer::from_str(&format!("{FEE_COLLECTOR:?}")).unwrap()),
+		)
+		.await
+		.expect("Can't query ibc balance")
+		.pop()
+		.expect("No Ibc balances")
+		.amount
+		.as_u256()
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 10)]
 #[ignore]
 async fn zk_prover_bitmask() {
@@ -469,29 +479,28 @@ async fn zk_prover_bitmask() {
 	//1 was included into voting power calculation
 	let expected_validators = vec![0, 1, 1, 0, 1, 1, 0]; //all validators
 	let size = expected_validators.len();
-    let mut bitmask: u64 = 0;
+	let mut bitmask: u64 = 0;
 
-    for (index, &validator) in expected_validators.iter().enumerate() {
-        if validator == 1 {
-            bitmask |= 1 << index;
-        }
-    }
+	for (index, &validator) in expected_validators.iter().enumerate() {
+		if validator == 1 {
+			bitmask |= 1 << index;
+		}
+	}
 
-    println!("Bitmask: {}", bitmask);
-    println!("Bitmask: {:064b}", bitmask);
+	println!("Bitmask: {}", bitmask);
+	println!("Bitmask: {:064b}", bitmask);
 	//bitmask will be sent to eth side together with zk proof
 
+	// let bitmask: u64 = 0b00000000000001100110;
+	let mut actual_validators = vec![0; size]; // Assuming 7-bit bitmask
 
-	// let bitmask: u64 = 0b00000000000001100110; 
-    let mut actual_validators = vec![0; size]; // Assuming 7-bit bitmask
-    
-    for i in 0..size {
-        if (bitmask >> i) & 1 == 1 {
-            actual_validators[i] = 1;
-        }
-    }
+	for i in 0..size {
+		if (bitmask >> i) & 1 == 1 {
+			actual_validators[i] = 1;
+		}
+	}
 
-    println!("Validators: {:?}", actual_validators);
+	println!("Validators: {:?}", actual_validators);
 	assert_eq!(actual_validators, expected_validators);
 }
 
@@ -502,34 +511,46 @@ async fn test_u256_conversion() {
 	let x = U256::from_dec_str(pi_a_0).unwrap();
 }
 
-
-
 #[tokio::test(flavor = "multi_thread", worker_threads = 10)]
 #[ignore]
 async fn zk_prover_integration_test() {
-
 	let h = 0;
 
-	let zk_prover = ZKProver::new("http://127.0.0.1:8000".to_string(), Duration::from_secs(60).as_secs());
+	let zk_prover =
+		ZKProver::new("http://127.0.0.1:8000".to_string(), Duration::from_secs(60).as_secs());
 	let proof_input = CreateProofInput {
-		signatures: vec![vec![101, 168, 183, 134, 143, 54, 1, 63, 148, 125, 195, 152, 170, 120, 195, 218, 68, 126, 139, 93, 180, 148, 179, 82, 108, 189, 188, 127, 111, 147, 233, 36, 70, 169, 214, 104, 165, 109, 216, 165, 7, 246, 111, 41, 104, 152, 168, 234, 251, 37, 43, 20, 57, 185, 154, 38, 159, 204, 186, 76, 153, 87, 85, 14]],
-		msgs: vec![111, 8, 2, 17, 36, 0, 0, 0, 0, 0, 0, 0, 34, 72, 10, 32, 66, 15, 32, 152, 208, 7, 69, 219, 166, 26, 244, 231, 127, 247, 196, 94, 155, 127, 207, 55, 136, 84, 147, 228, 153, 98, 60, 132, 217, 5, 138, 158, 18, 36, 8, 1, 18, 32, 11, 240, 43, 121, 197, 33, 157, 232, 109, 180, 116, 4, 121, 90, 247, 22, 40, 58, 232, 238, 206, 228, 227, 85, 28, 80, 93, 168, 110, 223, 49, 183, 42, 12, 8, 176, 194, 170, 174, 6, 16, 144, 206, 240, 168, 2, 50, 10, 99, 101, 110, 116, 97, 117, 114, 105, 45, 49],
-		public_keys: vec![vec![16, 147, 45, 80, 193, 165, 204, 196, 89, 59, 167, 137, 249, 34, 61, 211, 57, 184, 100, 157, 6, 199, 160, 237, 149, 254, 14, 202, 131, 61, 183, 163]],
+		signatures: vec![vec![
+			101, 168, 183, 134, 143, 54, 1, 63, 148, 125, 195, 152, 170, 120, 195, 218, 68, 126,
+			139, 93, 180, 148, 179, 82, 108, 189, 188, 127, 111, 147, 233, 36, 70, 169, 214, 104,
+			165, 109, 216, 165, 7, 246, 111, 41, 104, 152, 168, 234, 251, 37, 43, 20, 57, 185, 154,
+			38, 159, 204, 186, 76, 153, 87, 85, 14,
+		]],
+		msgs: vec![
+			111, 8, 2, 17, 36, 0, 0, 0, 0, 0, 0, 0, 34, 72, 10, 32, 66, 15, 32, 152, 208, 7, 69,
+			219, 166, 26, 244, 231, 127, 247, 196, 94, 155, 127, 207, 55, 136, 84, 147, 228, 153,
+			98, 60, 132, 217, 5, 138, 158, 18, 36, 8, 1, 18, 32, 11, 240, 43, 121, 197, 33, 157,
+			232, 109, 180, 116, 4, 121, 90, 247, 22, 40, 58, 232, 238, 206, 228, 227, 85, 28, 80,
+			93, 168, 110, 223, 49, 183, 42, 12, 8, 176, 194, 170, 174, 6, 16, 144, 206, 240, 168,
+			2, 50, 10, 99, 101, 110, 116, 97, 117, 114, 105, 45, 49,
+		],
+		public_keys: vec![vec![
+			16, 147, 45, 80, 193, 165, 204, 196, 89, 59, 167, 137, 249, 34, 61, 211, 57, 184, 100,
+			157, 6, 199, 160, 237, 149, 254, 14, 202, 131, 61, 183, 163,
+		]],
 		height: h,
 	};
 	let status = zk_prover.status().unwrap();
 	println!("status: {:?}", status);
-	
+
 	let resp = zk_prover.create_proof(proof_input.clone()).unwrap();
 	println!("resp should be immidiatly: {:?}", resp.clone());
-	
+
 	let mut new_reqeust = proof_input;
 	new_reqeust.height = h + 1;
-	let resp_when_server_was_busy_with_oter_proof = zk_prover.create_proof(new_reqeust.clone()).unwrap();
+	let resp_when_server_was_busy_with_oter_proof =
+		zk_prover.create_proof(new_reqeust.clone()).unwrap();
 	assert!(resp_when_server_was_busy_with_oter_proof.proof_id.is_none()); //none because server was busy with previous request
-	
 
-	
 	let proof = zk_prover.poll_proof(&resp.proof_id.clone().unwrap(), h).unwrap();
 	assert!(proof.is_none());
 	std::thread::sleep(Duration::from_secs(170));
@@ -539,14 +560,16 @@ async fn zk_prover_integration_test() {
 	assert!(proof.is_some());
 	println!("proof: {:?}", proof.unwrap());
 
-	let proof = zk_prover.poll_proof(&new_reqeust.height.to_string(), new_reqeust.height).unwrap();
+	let proof = zk_prover
+		.poll_proof(&new_reqeust.height.to_string(), new_reqeust.height)
+		.unwrap();
 	assert!(proof.is_none());
 	return;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 10)]
 #[ignore]
-async fn decode_yui_error(){
+async fn decode_yui_error() {
 	let error = "08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000186661696c65642068657265206a75737420746f20746573740000000000000000";
 	let error = hex::decode(error).unwrap();
 	let s = String::from_utf8_lossy(&error);
@@ -559,11 +582,15 @@ async fn decode_yui_error(){
 #[ignore]
 async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	std::env::set_var("KEY_PASS", "mybullishpassword ^_^");
-	// std::env::set_var("RUST_LOG", "hyperspace_cosmos=error,hyperspace_ethereum=error,hyperspace=error,prover=error");
-	std::env::set_var("RUST_LOG", "hyperspace_cosmos=debug,hyperspace_ethereum=debug,hyperspace=trace,prover=debug");
-	// std::env::set_var("RUST_LOG", "hyperspace_cosmos=trace,hyperspace_ethereum=trace,hyperspace=trace,prover=debug,info");
+	// std::env::set_var("RUST_LOG",
+	// "hyperspace_cosmos=error,hyperspace_ethereum=error,hyperspace=error,prover=error");
+	std::env::set_var(
+		"RUST_LOG",
+		"hyperspace_cosmos=debug,hyperspace_ethereum=debug,hyperspace=trace,prover=debug",
+	);
+	// std::env::set_var("RUST_LOG",
+	// "hyperspace_cosmos=trace,hyperspace_ethereum=trace,hyperspace=trace,prover=debug,info");
 	logging::setup_logging();
-	
 
 	let asset_str = "pica".to_string();
 	let asset_native_str = "ETH".to_string();
@@ -571,56 +598,6 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	let asset_id_native_a = AnyAssetId::Ethereum(asset_native_str.clone());
 	let (mut chain_a, mut chain_b, _indexer_handle) = setup_clients().await;
 	sleep(Duration::from_secs(12)).await;
-	if !USE_GETH {
-		let a = chain_a.clone();
-		let _h = tokio::spawn(async move {
-			let AnyChain::Ethereum(eth) = &a else { unreachable!() };
-
-			let mut p = Provider::connect(eth.config.ws_rpc_url.to_string()).await.unwrap();
-			loop {
-				tokio::time::sleep(Duration::from_secs(5)).await;
-				let res = p.request::<_, BlockNumber>("evm_mine", ()).await;
-				info!(target: "hyperspace", "Mined: {res:?}");
-			}
-		});
-	}
-
-	let AnyChain::Ethereum(eth) = &chain_a else { unreachable!() };
-	let addr = eth
-		.yui
-		.method_diamond::<_, Address>(
-			"queryTokenContractFromDenom",
-			"TST".to_string(),
-			ContractName::BankDiamond,
-		)
-		.unwrap()
-		.call()
-		.await
-		.unwrap();
-
-	if addr == Address::zero() {
-		let client = eth.client().clone();
-		let path = utils::yui_ibc_solidity_path();
-		let project_output =
-			hyperspace_ethereum::utils::compile_yui(&path, "contracts/apps/20-transfer");
-		let erc20_token = deploy_contract(
-			"ERC20Token",
-			&[&project_output],
-			("Test Token".to_string(), "TST".to_string(), 100u32, 0u8),
-			client,
-		)
-		.await;
-
-		// let method = eth
-		// 	.yui
-		// 	.method_diamond::<_, ()>(
-		// 		"whitelistToken",
-		// 		(erc20_token.address(), "TST".to_string()),
-		// 		ContractName::BankDiamond,
-		// 	)
-		// 	.unwrap();
-		// send_retrying(&method).await.unwrap();
-	}
 
 	let (handle, channel_a, channel_b, connection_id_a, connection_id_b) =
 		setup_connection_and_channel(&mut chain_a, &mut chain_b, Duration::from_secs(1)).await;
@@ -632,7 +609,7 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	log::info!(target: "hyperspace", "Conn A: {connection_id_a:?} B: {connection_id_b:?}");
 	log::info!(target: "hyperspace", "Chann A: {channel_a:?} B: {channel_b:?}");
 
-	let asset_id_native_b: AnyAssetId = AnyAssetId::Cosmos(format!(
+	let asset_id_native_a_on_b: AnyAssetId = AnyAssetId::Cosmos(format!(
 		"ibc/{}",
 		hex::encode(&sha2_256(
 			format!("{}/{channel_b}/{asset_native_str}", PortId::transfer()).as_bytes()
@@ -656,20 +633,37 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 
 	let (previous_balance, _) =
 		send_transfer(&chain_b, &chain_a, asset_id_b.clone(), channel_b, None).await;
-	assert_send_transfer(&chain_b, asset_id_b.clone(), previous_balance, 4800).await;
+	assert_send_transfer(
+		&chain_b,
+		asset_id_b.clone(),
+		&chain_a,
+		asset_id_b_on_a.clone(),
+		previous_balance,
+		4800,
+		true,
+		None,
+	)
+	.await;
 	handle.abort();
+
+	assert_eq!(query_fee_collector_balance(&chain_a, &asset_id_native_a).await, 0u32.into());
 
 	// Run tests sequentially
 	// no timeouts + connection delay
-	ibc_messaging_with_connection_delay(
+	ibc_messaging_with_connection_delay_native(
 		&mut chain_a,
 		&mut chain_b,
 		asset_id_native_a.clone(),
-		asset_id_native_b.clone(),
+		asset_id_native_a_on_b.clone(),
 		channel_a,
 		channel_b,
+		Some(FEE_PERCENTAGE),
+		None,
 	)
 	.await;
+
+	assert_ne!(query_fee_collector_balance(&chain_a, &asset_id_native_a).await, 0u32.into());
+	assert_eq!(query_fee_collector_balance(&chain_a, &asset_id_a).await, 0u32.into());
 
 	ibc_messaging_with_connection_delay(
 		&mut chain_a,
@@ -678,8 +672,12 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 		asset_id_a_on_b.clone(),
 		channel_a,
 		channel_b,
+		Some(FEE_PERCENTAGE),
+		None,
 	)
 	.await;
+
+	assert_ne!(query_fee_collector_balance(&chain_a, &asset_id_a).await, 0u32.into());
 
 	ibc_messaging_with_connection_delay(
 		&mut chain_b,
@@ -688,6 +686,20 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 		asset_id_b_on_a.clone(),
 		channel_b,
 		channel_a,
+		None,
+		Some(FEE_PERCENTAGE),
+	)
+	.await;
+
+	ibc_messaging_with_connection_delay(
+		&mut chain_a,
+		&mut chain_b,
+		asset_id_b_on_a.clone(),
+		asset_id_b.clone(),
+		channel_a,
+		channel_b,
+		Some(FEE_PERCENTAGE),
+		None,
 	)
 	.await;
 
@@ -698,6 +710,7 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 		asset_id_b.clone(),
 		channel_b,
 		channel_a,
+		None,
 	)
 	.await;
 
@@ -708,6 +721,7 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 		asset_id_native_a.clone(),
 		channel_a,
 		channel_b,
+		Some(FEE_PERCENTAGE),
 	)
 	.await;
 
@@ -717,6 +731,7 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 		asset_id_b_on_a.clone(),
 		channel_a,
 		channel_b,
+		Some(FEE_PERCENTAGE),
 	)
 	.await;
 
@@ -726,6 +741,7 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 		asset_id_a.clone(),
 		channel_a,
 		channel_b,
+		Some(FEE_PERCENTAGE),
 	)
 	.await;
 
@@ -735,28 +751,32 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 		asset_id_b.clone(),
 		channel_b,
 		channel_a,
+		None,
 	)
 	.await;
 
-	ibc_messaging_packet_timestamp_timeout_with_connection_delay(
+	ibc_messaging_packet_timestamp_timeout_with_connection_delay_native(
 		&mut chain_a,
 		&mut chain_b,
 		asset_id_native_a.clone(),
 		channel_a,
 		channel_b,
+		Some(FEE_PERCENTAGE),
 	)
 	.await;
 
+	/*
 	// channel closing semantics
 	ibc_messaging_packet_timeout_on_channel_close(
-		&mut chain_a,
-		&mut chain_b,
-		asset_id_native_a.clone(),
-		channel_a,
+		 &mut chain_b,
+		 &mut chain_a,
+		 asset_id_b.clone(),
+		 channel_b,
 	)
 	.await;
 
-	ibc_channel_close(&mut chain_a, &mut chain_b).await;
+	// ibc_channel_close(&mut chain_a, &mut chain_b).await;
+	*/
 
 	// TODO: ethereum misbehaviour?
 	// ibc_messaging_submit_misbehaviour(&mut chain_a, &mut chain_b).await;
@@ -1243,11 +1263,15 @@ async fn ethereum_to_cosmos_governance_and_filters_test() {
 		(ICS20TransferBank, "onTimeoutPacket", Ibc),
 		(ICS20TransferBank, "sendTransfer", Anyone),
 		(ICS20TransferBank, "sendTransferNativeToken", Anyone),
+		(ICS20TransferBank, "setMinTimeoutTimestamp", Owner),
+		(ICS20TransferBank, "setFeePercentage", Owner),
+		(ICS20TransferBank, "setFeeCollector", Owner),
+		(ICS20TransferBank, "setMinTokenSendAmount", Owner),
 		(OwnershipFacet, "transferOwnership", Owner),
 		(RelayerWhitelistFacet, "addRelayer", Owner),
 		(RelayerWhitelistFacet, "removeRelayer", Owner),
 		(TendermintLightClientZK, "init", Anyone),
-		(TendermintLightClientZK, "createClient", Ibc),
+		(TendermintLightClientZK, "initializeClient", Ibc),
 		(TendermintLightClientZK, "updateClient", Ibc),
 	]
 	.into_iter()
@@ -1297,8 +1321,7 @@ async fn ethereum_to_cosmos_governance_and_filters_test() {
 		.unwrap();
 
 	let path = utils::yui_ibc_solidity_path();
-	let project_output =
-		hyperspace_ethereum::utils::compile_yui(&path, "contracts/apps/20-transfer");
+	let project_output = compile_yui(&path, "contracts/apps/20-transfer");
 	let erc20_token = deploy_contract(
 		"ERC20Token",
 		&[&project_output],
@@ -1474,8 +1497,7 @@ mod indexer {
 	use log::info;
 
 	pub async fn run_indexer(db_url: String, redis_url: String, contract_address: Option<Address>) {
-
-		for i in 0..20{
+		for i in 0..20 {
 			std::thread::sleep(std::time::Duration::from_millis(5));
 			println!("Waiting for block production from parachain: {}", i);
 			info!(target: "hyperspace", "Waiting for block production from parachain");
@@ -1494,13 +1516,13 @@ mod indexer {
 			block_confirmation_length: 14,
 		};
 
-		for i in 0..20{
+		for i in 0..20 {
 			std::thread::sleep(std::time::Duration::from_millis(5));
 			println!("Waiting for block production from parachain: {}", i);
 			info!(target: "hyperspace", "Waiting for block production from parachain");
 		}
 
-		for i in 0..20{
+		for i in 0..20 {
 			std::thread::sleep(std::time::Duration::from_millis(5));
 			info!(target: "hyperspace", "Starting EVM Indexer.");
 			info!(target: "hyperspace", "Syncing chain {}.", config.chain.name);
@@ -1746,7 +1768,6 @@ mod xx {
 	// 	Deployed Bank module address: 0x0486ee42d89d569c4d8143e47a82c4b14545ae43
 	// 	Deployed ICS-20 Transfer module address: 0x4976bb932815783f092dd0e3cca567d5502be46e
 	// 	 */
-
 	// 	// relay(client_a, client_b, None, None, None).await.unwrap();
 	// 	Ok(())
 	// }

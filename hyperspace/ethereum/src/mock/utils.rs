@@ -22,7 +22,7 @@ use futures::SinkExt;
 use ibc::core::ics24_host::identifier::ClientId;
 use primitives::CommonClientConfig;
 
-pub const USE_GETH: bool = false;
+pub const USE_GETH: bool = true;
 
 pub const ETH_NODE_PORT: u16 = 8545;
 pub const ETH_NODE_PORT_WS: u16 = 8546;
@@ -48,8 +48,8 @@ pub async fn spawn_anvil() -> (AnvilInstance, Arc<SignerMiddleware<Provider<Http
 	let anvil = Anvil::new().spawn();
 	// let anvil = Anvil::new().port(8545u16).spawn();
 	#[cfg(feature = "no_beacon")]
-	let anvil = Anvil::new().port(8545u16).spawn();
-	// let anvil = Anvil::new().spawn();
+	// let anvil = Anvil::new().port(8545u16).spawn();
+	let anvil = Anvil::new().spawn();
 
 	log::info!("Anvil started at {}, {}", anvil.endpoint(), anvil.ws_endpoint());
 	println!("{:?}", std::env::current_dir().unwrap());
@@ -68,7 +68,7 @@ pub async fn spawn_anvil() -> (AnvilInstance, Arc<SignerMiddleware<Provider<Http
 		if USE_GETH { format!("http://localhost:{}", ETH_NODE_PORT) } else { anvil.endpoint() };
 	let provider = Provider::<Http>::try_from(endpoint)
 		.unwrap()
-		.interval(Duration::from_millis(10u64));
+		.interval(Duration::from_millis(100u64));
 	let chain_id =
 		if USE_GETH { provider.get_chainid().await.unwrap().as_u64() } else { anvil.chain_id() };
 	let client = SignerMiddleware::new(provider, wallet.with_chain_id(chain_id));
