@@ -17748,7 +17748,7 @@ dependencies = [
  "log",
  "once_cell",
  "rustls 0.21.6",
- "rustls-webpki 0.101.3",
+ "rustls-webpki",
  "serde",
  "serde_json",
  "url",
