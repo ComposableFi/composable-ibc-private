@@ -1230,7 +1230,7 @@ pub async fn deploy_client<M: Middleware>(
 		deploy_contract("TendermintZKContract", &[&project_output1], (), client.clone()).await;
 
 	let groth16_verifier_contract =
-		deploy_contract("Groth16Verifier12_118", &[&project_output1], (), client.clone()).await;
+		deploy_contract("Groth16Verifier", &[&project_output1], (), client.clone()).await;
 
 	let contract_name = ContractName::from_str(client_name).map_err(|_| {
 		ClientError::Other(format!("invalid contract name: {}", client_name.to_string()))
