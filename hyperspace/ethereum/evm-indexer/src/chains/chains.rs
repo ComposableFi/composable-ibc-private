@@ -45,7 +45,7 @@ pub const ETHEREUM_GOERLI: Chain = Chain {
 	abi_source_api: "https://api-goerli.etherscan.io/api",
 	abi_source_require_auth: true,
 	supports_blocks_receipts: true,
-	public_rpc: "http://localhost:8545",
+	public_rpc: "http://127.0.0.1:8545",
 	tokens_lists: &[],
 };
 
@@ -56,7 +56,7 @@ pub const ETHEREUM_SEPOLIA: Chain = Chain {
 	abi_source_api: "https://api-sepolia.etherscan.io/api",
 	abi_source_require_auth: true,
 	supports_blocks_receipts: true,
-	public_rpc: "http://localhost:8545",
+	public_rpc: "http://127.0.0.1:8545",
 	tokens_lists: &[],
 };
 
@@ -67,7 +67,7 @@ pub const ETHEREUM_DEVNET: Chain = Chain {
 	abi_source_api: "",
 	abi_source_require_auth: true,
 	supports_blocks_receipts: true,
-	public_rpc: "http://localhost:8545",
+	public_rpc: "http://127.0.0.1:8545",
 	tokens_lists: &[],
 };
 
