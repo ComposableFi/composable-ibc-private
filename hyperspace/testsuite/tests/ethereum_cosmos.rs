@@ -456,7 +456,7 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 	(chain_a_wrapped, chain_b_wrapped, indexer_handle)
 }
 
-async fn setup_yui() -> (AnyChain, AnyChain, JoinHandle<()>) {
+async fn tm_yui_isolated_test() -> (AnyChain, AnyChain, JoinHandle<()>) {
 	info!(target: "hyperspace", "=========================== Starting Test ===========================");
 	let args = Args::default();
 
@@ -625,83 +625,6 @@ async fn setup_yui() -> (AnyChain, AnyChain, JoinHandle<()>) {
 		))).unwrap();
 	}
 	
-	// Ok((block_hash, receipt.transaction_hash));
-	// yui.method(name, args)
-
-	// let yui_ibc = yui_ibc;
-
-	// let mut config_b = CosmosClientConfig {
-	// 	name: "centauri".to_string(),
-	// 	rpc_url: args.chain_b.clone().parse().unwrap(),
-	// 	grpc_url: args.cosmos_grpc.clone().parse().unwrap(),
-	// 	websocket_url: args.cosmos_ws.clone().parse().unwrap(),
-	// 	chain_id: "centauri-1".to_string(),
-	// 	client_id: None,
-	// 	connection_id: None,
-	// 	account_prefix: "centauri".to_string(),
-	// 	fee_denom: "pica".to_string(),
-	// 	fee_amount: "4000".to_string(),
-	// 	gas_limit: (i64::MAX - 1) as u64,
-	// 	store_prefix: args.connection_prefix_b,
-	// 	max_tx_size: 200000,
-	// 	mnemonic:
-	// 		"sense state fringe stool behind explain area quit ugly affair develop thumb clinic weasel choice atom gesture spare sea renew penalty second upon peace"
-	// 			.to_string(),
-	// 	wasm_code_id: None,
-	// 	channel_whitelist: vec![],
-	// 	common: CommonClientConfig {
-	// 		skip_optional_client_updates: true,
-	// 		max_packets_to_process: 200,
-	// 		client_update_interval_sec: 10,
-	// 	},
-	// 	zk_prover_remote_uri: "http://127.0.0.1:8000".to_string(),
-	// 	zk_prover_allowed_delay_secs: 160,
-	// 	zk_val_len: 1usize,
-	// };
-	// let chain_b = CosmosClient::<()>::new(config_b.clone()).await.unwrap();
-
-	// let wasm_data = tokio::fs::read(&args.wasm_path).await.expect("Failed to read wasm file");
-	// let code_id = match chain_b.upload_wasm(wasm_data.clone()).await {
-	// 	Ok(code_id) => code_id,
-	// 	Err(e) => {
-	// 		let e_str = format!("{e:?}");
-	// 		if !e_str.contains("wasm code already exists") {
-	// 			panic!("Failed to upload wasm: {e_str}");
-	// 		}
-	// 		sha2_256(&wasm_data).to_vec()
-	// 	},
-	// };
-	// let code_id_str = hex::encode(code_id);
-	// config_b.wasm_code_id = Some(code_id_str);
-
-	// let mut chain_a_wrapped = AnyConfig::Ethereum(config_a).into_client().await.unwrap();
-	// let mut chain_b_wrapped = AnyConfig::Cosmos(config_b).into_client().await.unwrap();
-
-	// let mut clients_on_a =
-	// 	chain_a_wrapped.query_clients(&"07-tendermint".to_string()).await.unwrap();
-	// let mut clients_on_b = chain_b_wrapped.query_clients(&"08-wasm".to_string()).await.unwrap();
-
-	// let mut client_id_a = None;
-	// let mut client_id_b = None;
-	// if !clients_on_a.is_empty() && !clients_on_b.is_empty() {
-	// 	let client_a = clients_on_b.pop().unwrap();
-	// 	let client_b = clients_on_a.pop().unwrap();
-	// 	// info!(target: "hyperspace", "Reusing clients A: {client_a:?} B: {client_b:?}");
-	// 	// client_id_a = Some(client_a);
-	// 	// client_id_b = Some(client_b);
-	// }
-
-	// if client_id_a.is_none() || client_id_b.is_none() {
-	// 	let (client_b, client_a) =
-	// 		create_clients(&mut chain_b_wrapped, &mut chain_a_wrapped).await.unwrap();
-	// 	info!(target: "hyperspace", "Created clients A: {client_a:?} B: {client_b:?}");
-	// 	client_id_a = Some(client_a);
-	// 	client_id_b = Some(client_b);
-	// }
-
-	// chain_a_wrapped.set_client_id(client_id_a.unwrap());
-	// chain_b_wrapped.set_client_id(client_id_b.unwrap());
-	// (chain_a_wrapped, chain_b_wrapped, indexer_handle)
 	todo!()
 }
 
@@ -879,7 +802,7 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test_yui() {
 	let asset_native_str = "ETH".to_string();
 	let asset_id_a = AnyAssetId::Ethereum("TST".to_string());
 	let asset_id_native_a = AnyAssetId::Ethereum(asset_native_str.clone());
-	let (mut chain_a, mut chain_b, _indexer_handle) = setup_yui().await;
+	let (mut chain_a, mut chain_b, _indexer_handle) = tm_yui_isolated_test().await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 10)]
