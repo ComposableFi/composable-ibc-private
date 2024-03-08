@@ -1488,6 +1488,12 @@ impl EthereumClient {
 
 				let bts = ethers::abi::encode(&vec![token.clone()]);
 				let bytes = self.yui.create_client_calldata(token).await;
+				
+				//write into file the bytes
+				use std::fs::File;
+				use std::io::Write;
+				let mut file = File::create("create_client_calldata").unwrap();
+				file.write_all(&bytes).unwrap();
 
 				calls.push(bytes);
 			} else if msg.type_url == ibc::core::ics02_client::msgs::update_client::TYPE_URL {
@@ -1704,8 +1710,14 @@ impl EthereumClient {
 					]),
 				]);
 				
+				let x = self.yui.update_client_calldata(token).await;
+				//write into file the bytes
+				use std::fs::File;
+				use std::io::Write;
+				let mut file = File::create(header.signed_header.header.height.to_string()).unwrap();
+				file.write_all(&x).unwrap();
 
-				calls.push(self.yui.update_client_calldata(token).await);
+				calls.push(x);
 			} else if msg.type_url == ibc::core::ics03_connection::msgs::conn_open_init::TYPE_URL {
 				let msg = MsgConnectionOpenInit::decode_vec(&msg.value).map_err(|_| {
 					ClientError::Other("conn_open_init: failed to decode_vec".into())
