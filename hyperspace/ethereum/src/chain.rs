@@ -1473,6 +1473,12 @@ impl EthereumClient {
 				let client_state_abi_token = client_state_abi_token(client_state);
 				let consensus_state_abi_token = consensus_state_abi_token(client_consensus);
 
+				//write to file json of client state
+				std::fs::write("create_client_state.json", serde_json::to_string(&client_state).unwrap()).unwrap();
+				std::fs::write("create_consensus_state.json", serde_json::to_string(&client_consensus).unwrap()).unwrap();
+				std::fs::write("client_type.json", serde_json::to_string(&self.config.client_type).unwrap()).unwrap();
+
+
 				let client_state_data_vec = ethers_encode(&[client_state_abi_token]);
 				let consensus_state_data_vec = ethers_encode(&[consensus_state_abi_token]);
 
@@ -1517,13 +1523,16 @@ impl EthereumClient {
 					*m = Some(client_id.clone());
 				}
 
+				let mut client_state_test_data : Option<ClientState<()>> = None;
 				let latest_client_state = if let Some(cs) = &temp_client_state {
+					client_state_test_data = Some(cs.clone());
 					Token::Bytes(ethabi::encode(&[client_state_abi_token(cs)]))
 				} else {
 					let (state, _) =
 						self.get_latest_client_state_exact_token(client_id.clone()).await?;
 					let x = client_state_from_abi_token::<()>(state.clone())?;
 					temp_client_state = Some(x.clone());
+					client_state_test_data = Some(x.clone());
 					Token::Bytes(ethabi::encode(&[client_state_abi_token(&x)]))
 				};
 
@@ -1675,6 +1684,43 @@ impl EthereumClient {
 					uint[3] _pubSignals;
 				*/
 
+				#[derive(serde::Serialize, serde::Deserialize)]
+				struct ClientUpdateMsgDataTest{
+					pub clint_id : String,
+					pub tm_header : Vec<u8>,
+					pub latest_client_state : ClientState<()>,
+					pub zk_proof : Vec<u8>,
+					pub zk_bitmask : u64,
+					pub pi_a_0 : U256,
+					pub pi_a_1 : U256,
+					pub pi_b_0 : U256,
+					pub pi_b_1 : U256,
+					pub pi_b_2 : U256,
+					pub pi_b_3 : U256,
+					pub pi_c_0 : U256,
+					pub pi_c_1 : U256,
+				}
+
+				let data_data = ClientUpdateMsgDataTest{
+					clint_id : client_id.to_string(),
+					tm_header : tm_header_bytes.clone(),
+					latest_client_state : client_state_test_data.unwrap(),
+					zk_proof : header.zk_proof.clone(),
+					zk_bitmask : header.zk_bitmask.into(),
+					pi_a_0 : pi_a_0,
+					pi_a_1 : pi_a_1,
+					pi_b_0 : pi_b_0,
+					pi_b_1 : pi_b_1,
+					pi_b_2 : pi_b_2,
+					pi_b_3 : pi_b_3,
+					pi_c_0 : pi_c_0,
+					pi_c_1 : pi_c_1,
+				};
+
+				let data = serde_json::to_string(&data_data).unwrap();
+				let file_name = format!("client_update_msg_data_{}_{}.json", client_id.to_string(), header.signed_header.header.height.to_string());
+				std::fs::write(file_name, data).unwrap();
+
 				let token = EthersToken::Tuple(vec![
 					//should be the same that we use to create client
 					//client id
@@ -1709,6 +1755,8 @@ impl EthereumClient {
 						EthersToken::Uint(pi_c_1),
 					]),
 				]);
+
+
 				
 				let x = self.yui.update_client_calldata(token).await;
 				//write into file the bytes
