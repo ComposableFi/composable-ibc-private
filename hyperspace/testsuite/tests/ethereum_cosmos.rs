@@ -30,11 +30,8 @@ use hyperspace_core::{
 use hyperspace_cosmos::{client::{CosmosClient, CosmosClientConfig}, eth_zk_utils::CreateProofInput};
 use hyperspace_cosmos::eth_zk_utils::ZKProver;
 use hyperspace_ethereum::{
-	client::{ClientError, EthereumClient}, config::{ContractName, ContractName::ICS20Bank}, ibc_provider, ibc_provider::PublicKeyData, mock::{
-		utils,
-		utils::{hyperspace_ethereum_client_fixture, ETH_NODE_PORT, USE_GETH},
-	},
-	utils::{compile_yui, deploy_contract, send_retrying, DeployYuiIbc, ProviderImpl},
+	client::{ClientError, EthereumClient}, config::ContractName::{self, ICS20Bank}, ibc_provider::{self, PublicKeyData}, mock::utils::{self, hyperspace_ethereum_client_fixture, ETH_NODE_PORT, USE_GETH},
+	utils::{compile_yui, deploy_contract, handle_gas_usage, send_retrying, DeployYuiIbc, ProviderImpl},
 	yui_types::IntoToken,
 };
 use hyperspace_primitives::{
@@ -459,6 +456,256 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 	(chain_a_wrapped, chain_b_wrapped, indexer_handle)
 }
 
+async fn setup_yui() -> (AnyChain, AnyChain, JoinHandle<()>) {
+	info!(target: "hyperspace", "=========================== Starting Test ===========================");
+	let args = Args::default();
+
+	// Create client configurations
+	let config_a = if USE_CONFIG {
+		toml::from_str(include_str!("../../../config/ethereum-local.toml")).unwrap()
+	} else {
+		let deploy = deploy_yui_ibc_and_tendermint_client_fixture().await;
+		let (ibc_transfer_diamond, ibc_transfer_facets, bank_diamond, bank_facets) =
+			hyperspace_ethereum::utils::deploy_transfer_module(
+				&deploy.path,
+				deploy.yui_ibc.clone(),
+				deploy.yui_ibc.ibc_core_diamond.address(),
+				deploy.client.clone(),
+				1,
+				FEE_PERCENTAGE,
+				FEE_COLLECTOR,
+			)
+			.await
+			.unwrap();
+		let DeployYuiIbcTendermintClient {
+			anvil,
+			tendermint_client,
+			ics20_module: _,
+			mut yui_ibc,
+			..
+		} = deploy;
+		let tendermint_address = yui_ibc.tendermint_diamond.as_ref().map(|x| x.address()).unwrap();
+
+		info!(target: "hyperspace", "Deployed diamond: {:?}, tendermint client: {:?}, bank: {:?}", yui_ibc.ibc_core_diamond.address(), tendermint_client.address(), bank_diamond.address());
+		info!(target: "hyperspace", "Using addr = {:?}", deploy.client.address());
+		yui_ibc.ibc_transfer_diamond = Some(ibc_transfer_diamond);
+		yui_ibc.ibc_transfer_facets = ibc_transfer_facets;
+		yui_ibc.bank_diamond = Some(bank_diamond);
+		yui_ibc.bank_facets = bank_facets;
+
+		let addr = yui_ibc
+			.method_diamond::<_, Address>(
+				"queryTokenContractFromDenom",
+				"TST".to_string(),
+				ContractName::BankDiamond,
+			)
+			.unwrap()
+			.call()
+			.await
+			.unwrap();
+
+		if addr == Address::zero() {
+			let client = deploy.client.clone();
+			let path = utils::yui_ibc_solidity_path();
+			let project_output = compile_yui(&path, "contracts/apps/20-transfer");
+			let erc20_token = deploy_contract(
+				"ERC20Token",
+				&[&project_output],
+				("Test Token".to_string(), "TST".to_string(), 10000u32, 0u8),
+				client,
+			)
+			.await;
+
+			let method = yui_ibc
+				.method_diamond::<_, ()>(
+					"whitelistToken",
+					(erc20_token.address(), "TST".to_string()),
+					ContractName::BankDiamond,
+				)
+				.unwrap();
+			send_retrying(&method).await.unwrap();
+		}
+
+		// yui_ibc = hyperspace_ethereum::utils::deploy_governance(
+		// 	&deploy.path,
+		// 	deploy.client.clone(),
+		// 	yui_ibc.clone(),
+		// 	&[deploy.client.address()],
+		// )
+		// .await
+		// .unwrap();
+
+		let tendermint_facets = yui_ibc.tendermint_facets.clone();
+
+		//replace the tendermint client address in hyperspace config with a real one
+		let mut config_a = hyperspace_ethereum_client_fixture(
+			&anvil,
+			yui_ibc,
+			"pg://postgres:password@localhost/postgres",
+			"redis://localhost:6379",
+		)
+		.await;
+		config_a.tendermint_diamond_address = Some(tendermint_address);
+		config_a.tendermint_facets = tendermint_facets
+			.into_iter()
+			.map(|contract| (contract.abi_name(), contract.contract().address()))
+			.collect();
+		if !USE_GETH {
+			config_a.ws_rpc_url = "ws://localhost:8545/".parse().unwrap(); //anvil.ws_endpoint().parse().unwrap();
+			config_a.http_rpc_url = "http://localhost:8545/".parse().unwrap(); //anvil.ws_endpoint().parse().unwrap();
+			config_a.anvil = Some(Arc::new(Mutex::new(anvil)));
+		}
+
+		if SAVE_TO_CONFIG {
+			let config_path = PathBuf::from_str("../../config/ethereum-local.toml").unwrap();
+			let config_a_str = toml::to_string_pretty(&config_a).unwrap();
+			std::fs::write(config_path, config_a_str).unwrap();
+		}
+		config_a
+	};
+
+	let url = config_a.ws_rpc_url.to_string();
+	let _h = tokio::spawn(async move {
+		let p = Provider::connect(url).await.unwrap();
+		if !USE_GETH {
+			loop {
+				tokio::time::sleep(Duration::from_secs(5)).await;
+				let res = p.request::<_, BlockNumber>("evm_mine", ()).await;
+				info!(target: "hyperspace", "Mined: {res:?}");
+			}
+		}
+	});
+
+	let db_url = config_a.indexer_pg_url.clone();
+	let redis_url = config_a.indexer_redis_url.clone();
+	let indexer_handle = tokio::spawn(async move {
+
+		indexer::run_indexer(db_url, redis_url, config_a.ibc_core_diamond_address).await;
+	});
+	
+	let yui = config_a.yui.unwrap();
+	let s = vec!["create_client_calldata", "31", "85"];
+	for i in s{
+		//read from file bytes to send client create message
+		let mut file = tokio::fs::File::open(i).await.unwrap();
+		use tokio::io::AsyncReadExt;
+		use ethers::core::types::Bytes;
+		let mut bytes = vec![];
+		file.read_to_end(&mut bytes).await.unwrap();
+		let bytes = Bytes::from(bytes);
+		let mut calls = vec![];
+		calls.push(bytes);
+		let method = yui.method::<_, (Vec<bool>, Vec<Vec<u8>>)>("callBatch", calls).unwrap();
+
+		let data = method.call().await.unwrap();
+		let receipt = method
+			.send()
+			.await.unwrap()
+			.await.unwrap()
+			.ok_or_else(|| ClientError::Other("tx failed".into())).unwrap();
+		handle_gas_usage(&receipt);
+		if receipt.status != Some(1.into()) {
+			log::error!(target: "hyperspace_ethereum", "{}", format!("tx failed: {:?}", receipt));
+			// return Err(ClientError::Other(format!("tx failed: {:?}", receipt)))
+		}
+
+		tokio::time::sleep(Duration::from_secs(15)).await;
+
+		for (i, (success, result)) in
+			data.0.into_iter().zip(data.1.into_iter()).into_iter().enumerate()
+		{
+			if !success {
+				log::error!(target: "hyperspace_ethereum", "tx failed {i}: {}", hex::encode(&result));
+			}
+		}
+
+		let block_hash = receipt.block_hash.ok_or(ClientError::Other(format!(
+			"Block hash is missing for tx hash: {:?}",
+			receipt.transaction_hash
+		))).unwrap();
+	}
+	
+	// Ok((block_hash, receipt.transaction_hash));
+	// yui.method(name, args)
+
+	// let yui_ibc = yui_ibc;
+
+	// let mut config_b = CosmosClientConfig {
+	// 	name: "centauri".to_string(),
+	// 	rpc_url: args.chain_b.clone().parse().unwrap(),
+	// 	grpc_url: args.cosmos_grpc.clone().parse().unwrap(),
+	// 	websocket_url: args.cosmos_ws.clone().parse().unwrap(),
+	// 	chain_id: "centauri-1".to_string(),
+	// 	client_id: None,
+	// 	connection_id: None,
+	// 	account_prefix: "centauri".to_string(),
+	// 	fee_denom: "pica".to_string(),
+	// 	fee_amount: "4000".to_string(),
+	// 	gas_limit: (i64::MAX - 1) as u64,
+	// 	store_prefix: args.connection_prefix_b,
+	// 	max_tx_size: 200000,
+	// 	mnemonic:
+	// 		"sense state fringe stool behind explain area quit ugly affair develop thumb clinic weasel choice atom gesture spare sea renew penalty second upon peace"
+	// 			.to_string(),
+	// 	wasm_code_id: None,
+	// 	channel_whitelist: vec![],
+	// 	common: CommonClientConfig {
+	// 		skip_optional_client_updates: true,
+	// 		max_packets_to_process: 200,
+	// 		client_update_interval_sec: 10,
+	// 	},
+	// 	zk_prover_remote_uri: "http://127.0.0.1:8000".to_string(),
+	// 	zk_prover_allowed_delay_secs: 160,
+	// 	zk_val_len: 1usize,
+	// };
+	// let chain_b = CosmosClient::<()>::new(config_b.clone()).await.unwrap();
+
+	// let wasm_data = tokio::fs::read(&args.wasm_path).await.expect("Failed to read wasm file");
+	// let code_id = match chain_b.upload_wasm(wasm_data.clone()).await {
+	// 	Ok(code_id) => code_id,
+	// 	Err(e) => {
+	// 		let e_str = format!("{e:?}");
+	// 		if !e_str.contains("wasm code already exists") {
+	// 			panic!("Failed to upload wasm: {e_str}");
+	// 		}
+	// 		sha2_256(&wasm_data).to_vec()
+	// 	},
+	// };
+	// let code_id_str = hex::encode(code_id);
+	// config_b.wasm_code_id = Some(code_id_str);
+
+	// let mut chain_a_wrapped = AnyConfig::Ethereum(config_a).into_client().await.unwrap();
+	// let mut chain_b_wrapped = AnyConfig::Cosmos(config_b).into_client().await.unwrap();
+
+	// let mut clients_on_a =
+	// 	chain_a_wrapped.query_clients(&"07-tendermint".to_string()).await.unwrap();
+	// let mut clients_on_b = chain_b_wrapped.query_clients(&"08-wasm".to_string()).await.unwrap();
+
+	// let mut client_id_a = None;
+	// let mut client_id_b = None;
+	// if !clients_on_a.is_empty() && !clients_on_b.is_empty() {
+	// 	let client_a = clients_on_b.pop().unwrap();
+	// 	let client_b = clients_on_a.pop().unwrap();
+	// 	// info!(target: "hyperspace", "Reusing clients A: {client_a:?} B: {client_b:?}");
+	// 	// client_id_a = Some(client_a);
+	// 	// client_id_b = Some(client_b);
+	// }
+
+	// if client_id_a.is_none() || client_id_b.is_none() {
+	// 	let (client_b, client_a) =
+	// 		create_clients(&mut chain_b_wrapped, &mut chain_a_wrapped).await.unwrap();
+	// 	info!(target: "hyperspace", "Created clients A: {client_a:?} B: {client_b:?}");
+	// 	client_id_a = Some(client_a);
+	// 	client_id_b = Some(client_b);
+	// }
+
+	// chain_a_wrapped.set_client_id(client_id_a.unwrap());
+	// chain_b_wrapped.set_client_id(client_id_b.unwrap());
+	// (chain_a_wrapped, chain_b_wrapped, indexer_handle)
+	todo!()
+}
+
+
 async fn query_fee_collector_balance<C: Chain>(chain: &C, asset_id: &C::AssetId) -> U256 {
 	chain
 		.query_ibc_balance(
@@ -612,10 +859,27 @@ async fn test_de(){
 #[tokio::test(flavor = "multi_thread", worker_threads = 10)]
 #[ignore]
 async fn decode_yui_error(){
-	let error = "0x08c379a00000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000001570726f6f665f726573756c742069732066616c73650000000";
+	let error = "08c379a00000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000006a4865696768743a2033362c2048617368313a203233353639383131363731393638333938373637333236373937303132323130393832383239302c2048617368323a2031353630343336383931393437323136323135353539303430323637373838313533343336383900000000000000000000000000000000000000000000";
 	let error = hex::decode(error).unwrap();
 	let s = String::from_utf8_lossy(&error);
 	println!("s: {:?}", s);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 10)]
+#[ignore]
+async fn ethereum_to_cosmos_ibc_messaging_full_integration_test_yui() {
+	std::env::set_var("KEY_PASS", "mybullishpassword ^_^");
+	// std::env::set_var("RUST_LOG", "hyperspace_cosmos=error,hyperspace_ethereum=error,hyperspace=error,prover=error");
+	std::env::set_var("RUST_LOG", "hyperspace_cosmos=debug,hyperspace_ethereum=debug,hyperspace=trace,prover=debug");
+	// std::env::set_var("RUST_LOG", "hyperspace_cosmos=trace,hyperspace_ethereum=trace,hyperspace=trace,prover=debug,info");
+	logging::setup_logging();
+
+
+	let asset_str = "pica".to_string();
+	let asset_native_str = "ETH".to_string();
+	let asset_id_a = AnyAssetId::Ethereum("TST".to_string());
+	let asset_id_native_a = AnyAssetId::Ethereum(asset_native_str.clone());
+	let (mut chain_a, mut chain_b, _indexer_handle) = setup_yui().await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 10)]
