@@ -82,6 +82,23 @@ use tendermint::{
 };
 use tokio::time::sleep;
 
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct ClientUpdateMsgDataTest{
+	pub clint_id : String,
+	pub tm_header : Vec<u8>,
+	pub latest_client_state : ClientState<()>,
+	pub zk_proof : Vec<u8>,
+	pub zk_bitmask : u64,
+	pub pi_a_0 : U256,
+	pub pi_a_1 : U256,
+	pub pi_b_0 : U256,
+	pub pi_b_1 : U256,
+	pub pi_b_2 : U256,
+	pub pi_b_3 : U256,
+	pub pi_c_0 : U256,
+	pub pi_c_1 : U256,
+}
+
 #[async_trait::async_trait]
 impl MisbehaviourHandler for EthereumClient {
 	async fn check_for_misbehaviour<C>(
@@ -1683,23 +1700,6 @@ impl EthereumClient {
 					uint[2] _pC;
 					uint[3] _pubSignals;
 				*/
-
-				#[derive(serde::Serialize, serde::Deserialize)]
-				struct ClientUpdateMsgDataTest{
-					pub clint_id : String,
-					pub tm_header : Vec<u8>,
-					pub latest_client_state : ClientState<()>,
-					pub zk_proof : Vec<u8>,
-					pub zk_bitmask : u64,
-					pub pi_a_0 : U256,
-					pub pi_a_1 : U256,
-					pub pi_b_0 : U256,
-					pub pi_b_1 : U256,
-					pub pi_b_2 : U256,
-					pub pi_b_3 : U256,
-					pub pi_c_0 : U256,
-					pub pi_c_1 : U256,
-				}
 
 				let data_data = ClientUpdateMsgDataTest{
 					clint_id : client_id.to_string(),
