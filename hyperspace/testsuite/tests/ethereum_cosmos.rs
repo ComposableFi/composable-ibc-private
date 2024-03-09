@@ -455,7 +455,7 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 	(chain_a_wrapped, chain_b_wrapped, indexer_handle)
 }
 
-async fn tm_yui_isolated_test() -> (AnyChain, AnyChain, JoinHandle<()>) {
+async fn tm_yui_isolated_test(create_client_state : &str, create_consensus_state : &str, client_updates: Vec<&str>) {
 	info!(target: "hyperspace", "=========================== Starting Test ===========================");
 	let args = Args::default();
 
@@ -583,64 +583,13 @@ async fn tm_yui_isolated_test() -> (AnyChain, AnyChain, JoinHandle<()>) {
 	// });
 	
 	let yui = config_a.yui.unwrap();
-	// let s = vec!["create_client_calldata", "31", "85"];
-	// for i in s{
-	// 	//read from file bytes to send client create message
-	// 	let mut file = tokio::fs::File::open(i).await.unwrap();
-	// 	use tokio::io::AsyncReadExt;
-	// 	use ethers::core::types::Bytes;
-	// 	let mut bytes = vec![];
-	// 	file.read_to_end(&mut bytes).await.unwrap();
-	// 	let bytes = Bytes::from(bytes);
-	// 	let mut calls = vec![];
-	// 	calls.push(bytes);
-	// 	let method = yui.method::<_, (Vec<bool>, Vec<Vec<u8>>)>("callBatch", calls).unwrap();
-
-	// 	let data = method.call().await.unwrap();
-	// 	let receipt = method
-	// 		.send()
-	// 		.await.unwrap()
-	// 		.await.unwrap()
-	// 		.ok_or_else(|| ClientError::Other("tx failed".into())).unwrap();
-	// 	handle_gas_usage(&receipt);
-	// 	if receipt.status != Some(1.into()) {
-	// 		log::error!(target: "hyperspace_ethereum", "{}", format!("tx failed: {:?}", receipt));
-	// 		// return Err(ClientError::Other(format!("tx failed: {:?}", receipt)))
-	// 	}
-
-	// 	tokio::time::sleep(Duration::from_secs(15)).await;
-
-	// 	for (i, (success, result)) in
-	// 		data.0.into_iter().zip(data.1.into_iter()).into_iter().enumerate()
-	// 	{
-	// 		if !success {
-	// 			log::error!(target: "hyperspace_ethereum", "tx failed {i}: {}", hex::encode(&result));
-	// 		}
-	// 	}
-
-	// 	let block_hash = receipt.block_hash.ok_or(ClientError::Other(format!(
-	// 		"Block hash is missing for tx hash: {:?}",
-	// 		receipt.transaction_hash
-	// 	))).unwrap();
-	// }
-
-
-	//read from file bytes to send client create message
-	// let mut file = tokio::fs::File::open(i).await.unwrap();
-	// use tokio::io::AsyncReadExt;
-	// use ethers::core::types::Bytes;
-	// let mut bytes = vec![];
-	// file.read_to_end(&mut bytes).await.unwrap();
 	
 	let mut calls = vec![];
 
 
-	//read json frol file
 	use tokio::io::AsyncReadExt;
-	//read all from file create_client_state
 
-	let mut file = tokio::fs::File::open("create_client_state.json").await.unwrap();
-	// let mut file = tokio::fs::File::open(i).await.unwrap();
+	let mut file = tokio::fs::File::open(create_client_state).await.unwrap();
 	use ethers::core::types::Bytes;
 	let mut bytes = vec![];
 	file.read_to_end(&mut bytes).await.unwrap();
@@ -651,7 +600,7 @@ async fn tm_yui_isolated_test() -> (AnyChain, AnyChain, JoinHandle<()>) {
 	let client_state : TMClientState::<HostFunctionsManager> = json::from_str(contents.as_str())
 	.expect("Failed to deserialize JSON");
 
-	let mut file = tokio::fs::File::open("create_consensus_state.json").await.unwrap();
+	let mut file = tokio::fs::File::open(create_consensus_state).await.unwrap();
 	let mut bytes = vec![];
 	file.read_to_end(&mut bytes).await.unwrap();
 	//bytes to string
@@ -659,10 +608,10 @@ async fn tm_yui_isolated_test() -> (AnyChain, AnyChain, JoinHandle<()>) {
 	let c_consensus : ics07_tendermint::consensus_state::ConsensusState = json::from_str(contents.as_str())
 	.expect("Failed to deserialize JSON");
 
-	let client_state_abi_token = client_state_abi_token(&client_state);
+	let client_state_abi_t = client_state_abi_token(&client_state);
 	let consensus_state_abi_token = consensus_state_abi_token(&c_consensus);
 
-	let client_state_data_vec = ethers_encode(&[client_state_abi_token]);
+	let client_state_data_vec = ethers_encode(&[client_state_abi_t]);
 	let consensus_state_data_vec = ethers_encode(&[consensus_state_abi_token]);
 	
 	use ethers::abi::{encode as ethers_encode, Token as EthersToken};
@@ -709,9 +658,88 @@ async fn tm_yui_isolated_test() -> (AnyChain, AnyChain, JoinHandle<()>) {
 		receipt.transaction_hash
 	))).unwrap();
 
-	
-	
-	todo!()
+
+	for i in client_updates{
+		let mut file = tokio::fs::File::open(i.to_string()).await.unwrap();
+		// let mut file = tokio::fs::File::open(i).await.unwrap();
+		use ethers::core::types::Bytes;
+		let mut bytes = vec![];
+		file.read_to_end(&mut bytes).await.unwrap();
+		//bytes to string
+		let contents = String::from_utf8_lossy(&bytes).to_string();
+		use hyperspace_ethereum::chain::ClientUpdateMsgDataTest;
+
+		let client_update : ClientUpdateMsgDataTest = json::from_str(contents.as_str())
+		.expect("Failed to deserialize JSON");
+
+		let latest_client_state = Token::Bytes(ethabi::encode(&[client_state_abi_token(&client_update.latest_client_state)]));
+
+		let token = EthersToken::Tuple(vec![
+			//should be the same that we use to create client
+			//client id
+			EthersToken::String(client_update.clint_id.clone()),
+			//tm header
+			EthersToken::Bytes(client_update.tm_header.clone()),
+			// previous client state
+			latest_client_state,
+			//zk proof
+			EthersToken::Bytes(client_update.zk_proof.clone()),
+			//zk bitmask
+			EthersToken::Uint(client_update.zk_bitmask.clone().into()),
+			//uint[2] _pA;
+			EthersToken::FixedArray(vec![
+				EthersToken::Uint(client_update.pi_a_0.clone()),
+				EthersToken::Uint(client_update.pi_a_1.clone()),
+			]),
+			//uint[2][2] _pB;
+			EthersToken::FixedArray(vec![
+				EthersToken::FixedArray(vec![
+					EthersToken::Uint(client_update.pi_b_0.clone()),
+					EthersToken::Uint(client_update.pi_b_1.clone()),
+				]),
+				EthersToken::FixedArray(vec![
+					EthersToken::Uint(client_update.pi_b_2.clone()),
+					EthersToken::Uint(client_update.pi_b_3.clone()),
+				]),
+			]),
+			//uint[2] _pC;
+			EthersToken::FixedArray(vec![
+				EthersToken::Uint(client_update.pi_c_0.clone()),
+				EthersToken::Uint(client_update.pi_c_1.clone()),
+			]),
+		]);
+		
+		let x = yui.update_client_calldata(token).await;
+		let mut calls = vec![];
+		calls.push(x);
+		let method = yui.method::<_, (Vec<bool>, Vec<Vec<u8>>)>("callBatch", calls).unwrap();
+
+		let data = method.call().await.unwrap();
+		let receipt = method
+			.send()
+			.await.unwrap()
+			.await.unwrap()
+			.ok_or_else(|| ClientError::Other("tx failed".into())).unwrap();
+		handle_gas_usage(&receipt);
+		if receipt.status != Some(1.into()) {
+			log::error!(target: "hyperspace_ethereum", "{}", format!("tx failed: {:?}", receipt));
+		}
+
+		tokio::time::sleep(Duration::from_secs(15)).await;
+
+		for (i, (success, result)) in
+			data.0.into_iter().zip(data.1.into_iter()).into_iter().enumerate()
+		{
+			if !success {
+				log::error!(target: "hyperspace_ethereum", "tx failed {i}: {}", hex::encode(&result));
+			}
+		}
+
+		let block_hash = receipt.block_hash.ok_or(ClientError::Other(format!(
+			"Block hash is missing for tx hash: {:?}",
+			receipt.transaction_hash
+		))).unwrap();
+	}
 }
 
 
@@ -877,10 +905,15 @@ async fn decode_yui_error(){
 #[tokio::test(flavor = "multi_thread", worker_threads = 10)]
 #[ignore]
 async fn ethereum_to_cosmos_ibc_messaging_full_integration_test_yui() {
+
+	//command to run this test
+	/*
+		cargo +nightly-2023-04-25 test --package hyperspace-testsuite --test ethereum_cosmos -- ethereum_to_cosmos_ibc_messaging_full_integration_test_yui --exact --nocapture --ignored
+	*/
+
 	std::env::set_var("KEY_PASS", "mybullishpassword ^_^");
-	// std::env::set_var("RUST_LOG", "hyperspace_cosmos=error,hyperspace_ethereum=error,hyperspace=error,prover=error");
+	std::env::set_var("YUI_IBC_SOLIDITY_PATH", "/Users/mykyta/development/composable/yui-ibc-solidity-private-eth");
 	std::env::set_var("RUST_LOG", "hyperspace_cosmos=debug,hyperspace_ethereum=debug,hyperspace=trace,prover=debug");
-	// std::env::set_var("RUST_LOG", "hyperspace_cosmos=trace,hyperspace_ethereum=trace,hyperspace=trace,prover=debug,info");
 	logging::setup_logging();
 
 
@@ -888,7 +921,18 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test_yui() {
 	let asset_native_str = "ETH".to_string();
 	let asset_id_a = AnyAssetId::Ethereum("TST".to_string());
 	let asset_id_native_a = AnyAssetId::Ethereum(asset_native_str.clone());
-	let (mut chain_a, mut chain_b, _indexer_handle) = tm_yui_isolated_test().await;
+
+	let create_client_state = "create_client_state.json";
+	let create_consensus_state = "create_consensus_state.json";
+
+	let client_updates = vec![
+		"client_update_msg_data_07-tendermint-0_61.json", 
+		"client_update_msg_data_07-tendermint-0_163.json", 
+		"client_update_msg_data_07-tendermint-0_247.json"
+	];
+
+	let _ = 
+	tm_yui_isolated_test(create_client_state, create_consensus_state, client_updates).await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 10)]

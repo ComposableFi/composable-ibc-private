@@ -32,12 +32,13 @@ pub const PRIVATE_KEY: &str = "/Users/mykyta/development/rustninja/composable-ib
 #[track_caller]
 pub fn yui_ibc_solidity_path() -> PathBuf {
 	let base = env!("CARGO_MANIFEST_DIR");
-	return PathBuf::from("/Users/mykyta/development/composable/yui-ibc-solidity-private-eth");
+	// return PathBuf::from("/Users/mykyta/development/composable/yui-ibc-solidity-private-eth");
 	let default = PathBuf::from(base).join("yui-ibc-solidity");
 
 	if let Ok(path) = std::env::var("YUI_IBC_SOLIDITY_PATH") {
 		path.into()
 	} else {
+		return PathBuf::from("/Users/mykyta/development/composable/yui-ibc-solidity-private-eth");
 		default
 	}
 }
