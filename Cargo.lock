@@ -5875,6 +5875,7 @@ dependencies = [
  "hyperspace-primitives",
  "ibc",
  "ibc-proto",
+ "ics07-tendermint",
  "ics10-grandpa",
  "itertools 0.12.0",
  "light-client-common",
