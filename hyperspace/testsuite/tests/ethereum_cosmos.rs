@@ -904,11 +904,11 @@ async fn decode_yui_error(){
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 10)]
 #[ignore]
-async fn ethereum_to_cosmos_ibc_messaging_full_integration_test_yui() {
+async fn ethereum_to_cosmos_tm_yui_isolated_test() {
 
 	//command to run this test
 	/*
-		cargo +nightly-2023-04-25 test --package hyperspace-testsuite --test ethereum_cosmos -- ethereum_to_cosmos_ibc_messaging_full_integration_test_yui --exact --nocapture --ignored
+		cargo +nightly-2023-04-25 test --package hyperspace-testsuite --test ethereum_cosmos -- ethereum_to_cosmos_tm_yui_isolated_test --exact --nocapture --ignored
 	*/
 	/*
 		yui solidity commit hash f0a590056d3d944277ce0d98b6b6aa938ed178c2
