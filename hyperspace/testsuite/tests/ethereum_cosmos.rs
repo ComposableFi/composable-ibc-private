@@ -30,9 +30,7 @@ use hyperspace_core::{
 use hyperspace_cosmos::{client::{CosmosClient, CosmosClientConfig}, eth_zk_utils::CreateProofInput};
 use hyperspace_cosmos::eth_zk_utils::ZKProver;
 use hyperspace_ethereum::{
-	client::{ClientError, EthereumClient}, config::ContractName::{self, ICS20Bank}, ibc_provider::{self, PublicKeyData}, mock::utils::{self, hyperspace_ethereum_client_fixture, ETH_NODE_PORT, USE_GETH},
-	utils::{compile_yui, deploy_contract, handle_gas_usage, send_retrying, DeployYuiIbc, ProviderImpl},
-	yui_types::IntoToken,
+	chain::{client_state_abi_token, consensus_state_abi_token}, client::{ClientError, EthereumClient}, config::ContractName::{self, ICS20Bank}, ibc_provider::{self, PublicKeyData}, mock::utils::{self, hyperspace_ethereum_client_fixture, ETH_NODE_PORT, USE_GETH}, utils::{compile_yui, deploy_contract, handle_gas_usage, send_retrying, DeployYuiIbc, ProviderImpl}, yui_types::IntoToken
 };
 use hyperspace_primitives::{
 	packet_info_to_packet, utils::create_clients, Chain, CommonClientConfig, IbcProvider,
@@ -50,9 +48,10 @@ use ibc::core::{
 	ics04_channel::msgs::recv_packet::MsgRecvPacket,
 	ics24_host::identifier::{ChannelId, PortId},
 };
+// use ibc_proto::ibc::lightclients::solomachine::v1::ClientState;
 use itertools::Itertools;
 use log::{info, warn};
-use pallet_ibc::light_clients::AnyClientState;
+use pallet_ibc::light_clients::{AnyClientState, HostFunctionsManager};
 use sp_core::{hashing::sha2_256, H160};
 use sp_runtime::print;
 use std::{
@@ -578,52 +577,139 @@ async fn tm_yui_isolated_test() -> (AnyChain, AnyChain, JoinHandle<()>) {
 
 	let db_url = config_a.indexer_pg_url.clone();
 	let redis_url = config_a.indexer_redis_url.clone();
-	let indexer_handle = tokio::spawn(async move {
+	// let indexer_handle = tokio::spawn(async move {
 
-		indexer::run_indexer(db_url, redis_url, config_a.ibc_core_diamond_address).await;
-	});
+	// 	indexer::run_indexer(db_url, redis_url, config_a.ibc_core_diamond_address).await;
+	// });
 	
 	let yui = config_a.yui.unwrap();
-	let s = vec!["create_client_calldata", "31", "85"];
-	for i in s{
-		//read from file bytes to send client create message
-		let mut file = tokio::fs::File::open(i).await.unwrap();
-		use tokio::io::AsyncReadExt;
-		use ethers::core::types::Bytes;
-		let mut bytes = vec![];
-		file.read_to_end(&mut bytes).await.unwrap();
-		let bytes = Bytes::from(bytes);
-		let mut calls = vec![];
-		calls.push(bytes);
-		let method = yui.method::<_, (Vec<bool>, Vec<Vec<u8>>)>("callBatch", calls).unwrap();
+	// let s = vec!["create_client_calldata", "31", "85"];
+	// for i in s{
+	// 	//read from file bytes to send client create message
+	// 	let mut file = tokio::fs::File::open(i).await.unwrap();
+	// 	use tokio::io::AsyncReadExt;
+	// 	use ethers::core::types::Bytes;
+	// 	let mut bytes = vec![];
+	// 	file.read_to_end(&mut bytes).await.unwrap();
+	// 	let bytes = Bytes::from(bytes);
+	// 	let mut calls = vec![];
+	// 	calls.push(bytes);
+	// 	let method = yui.method::<_, (Vec<bool>, Vec<Vec<u8>>)>("callBatch", calls).unwrap();
 
-		let data = method.call().await.unwrap();
-		let receipt = method
-			.send()
-			.await.unwrap()
-			.await.unwrap()
-			.ok_or_else(|| ClientError::Other("tx failed".into())).unwrap();
-		handle_gas_usage(&receipt);
-		if receipt.status != Some(1.into()) {
-			log::error!(target: "hyperspace_ethereum", "{}", format!("tx failed: {:?}", receipt));
-			// return Err(ClientError::Other(format!("tx failed: {:?}", receipt)))
-		}
+	// 	let data = method.call().await.unwrap();
+	// 	let receipt = method
+	// 		.send()
+	// 		.await.unwrap()
+	// 		.await.unwrap()
+	// 		.ok_or_else(|| ClientError::Other("tx failed".into())).unwrap();
+	// 	handle_gas_usage(&receipt);
+	// 	if receipt.status != Some(1.into()) {
+	// 		log::error!(target: "hyperspace_ethereum", "{}", format!("tx failed: {:?}", receipt));
+	// 		// return Err(ClientError::Other(format!("tx failed: {:?}", receipt)))
+	// 	}
 
-		tokio::time::sleep(Duration::from_secs(15)).await;
+	// 	tokio::time::sleep(Duration::from_secs(15)).await;
 
-		for (i, (success, result)) in
-			data.0.into_iter().zip(data.1.into_iter()).into_iter().enumerate()
-		{
-			if !success {
-				log::error!(target: "hyperspace_ethereum", "tx failed {i}: {}", hex::encode(&result));
-			}
-		}
+	// 	for (i, (success, result)) in
+	// 		data.0.into_iter().zip(data.1.into_iter()).into_iter().enumerate()
+	// 	{
+	// 		if !success {
+	// 			log::error!(target: "hyperspace_ethereum", "tx failed {i}: {}", hex::encode(&result));
+	// 		}
+	// 	}
 
-		let block_hash = receipt.block_hash.ok_or(ClientError::Other(format!(
-			"Block hash is missing for tx hash: {:?}",
-			receipt.transaction_hash
-		))).unwrap();
+	// 	let block_hash = receipt.block_hash.ok_or(ClientError::Other(format!(
+	// 		"Block hash is missing for tx hash: {:?}",
+	// 		receipt.transaction_hash
+	// 	))).unwrap();
+	// }
+
+
+	//read from file bytes to send client create message
+	// let mut file = tokio::fs::File::open(i).await.unwrap();
+	// use tokio::io::AsyncReadExt;
+	// use ethers::core::types::Bytes;
+	// let mut bytes = vec![];
+	// file.read_to_end(&mut bytes).await.unwrap();
+	
+	let mut calls = vec![];
+
+
+	//read json frol file
+	use tokio::io::AsyncReadExt;
+	//read all from file create_client_state
+
+	let mut file = tokio::fs::File::open("create_client_state.json").await.unwrap();
+	// let mut file = tokio::fs::File::open(i).await.unwrap();
+	use ethers::core::types::Bytes;
+	let mut bytes = vec![];
+	file.read_to_end(&mut bytes).await.unwrap();
+	//bytes to string
+	let contents = String::from_utf8_lossy(&bytes).to_string();
+
+	use ics07_tendermint::client_state::ClientState as TMClientState;
+	let client_state : TMClientState::<HostFunctionsManager> = json::from_str(contents.as_str())
+	.expect("Failed to deserialize JSON");
+
+	let mut file = tokio::fs::File::open("create_consensus_state.json").await.unwrap();
+	let mut bytes = vec![];
+	file.read_to_end(&mut bytes).await.unwrap();
+	//bytes to string
+	let contents = String::from_utf8_lossy(&bytes).to_string();
+	let c_consensus : ics07_tendermint::consensus_state::ConsensusState = json::from_str(contents.as_str())
+	.expect("Failed to deserialize JSON");
+
+	let client_state_abi_token = client_state_abi_token(&client_state);
+	let consensus_state_abi_token = consensus_state_abi_token(&c_consensus);
+
+	let client_state_data_vec = ethers_encode(&[client_state_abi_token]);
+	let consensus_state_data_vec = ethers_encode(&[consensus_state_abi_token]);
+	
+	use ethers::abi::{encode as ethers_encode, Token as EthersToken};
+	let token = EthersToken::Tuple(vec![
+		//should be the same that we use to register client
+		//client type
+		EthersToken::String("07-tendermint".to_string()),
+		//clientStateBytes
+		EthersToken::Bytes(client_state_data_vec.clone()),
+		//consensusStateBytes
+		EthersToken::Bytes(consensus_state_data_vec.clone()),
+	]);
+
+	let bts = ethers::abi::encode(&vec![token.clone()]);
+	let bytes = yui.create_client_calldata(token).await;
+	calls.push(bytes);
+	
+	let method = yui.method::<_, (Vec<bool>, Vec<Vec<u8>>)>("callBatch", calls).unwrap();
+
+	let data = method.call().await.unwrap();
+	let receipt = method
+		.send()
+		.await.unwrap()
+		.await.unwrap()
+		.ok_or_else(|| ClientError::Other("tx failed".into())).unwrap();
+	handle_gas_usage(&receipt);
+	if receipt.status != Some(1.into()) {
+		log::error!(target: "hyperspace_ethereum", "{}", format!("tx failed: {:?}", receipt));
+		// return Err(ClientError::Other(format!("tx failed: {:?}", receipt)))
 	}
+
+	tokio::time::sleep(Duration::from_secs(15)).await;
+
+	for (i, (success, result)) in
+		data.0.into_iter().zip(data.1.into_iter()).into_iter().enumerate()
+	{
+		if !success {
+			log::error!(target: "hyperspace_ethereum", "tx failed {i}: {}", hex::encode(&result));
+		}
+	}
+
+	let block_hash = receipt.block_hash.ok_or(ClientError::Other(format!(
+		"Block hash is missing for tx hash: {:?}",
+		receipt.transaction_hash
+	))).unwrap();
+
+	
 	
 	todo!()
 }
