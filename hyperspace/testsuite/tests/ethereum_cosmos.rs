@@ -910,6 +910,9 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test_yui() {
 	/*
 		cargo +nightly-2023-04-25 test --package hyperspace-testsuite --test ethereum_cosmos -- ethereum_to_cosmos_ibc_messaging_full_integration_test_yui --exact --nocapture --ignored
 	*/
+	/*
+		yui solidity commit hash f0a590056d3d944277ce0d98b6b6aa938ed178c2
+	*/
 
 	std::env::set_var("KEY_PASS", "mybullishpassword ^_^");
 	std::env::set_var("YUI_IBC_SOLIDITY_PATH", "/Users/mykyta/development/composable/yui-ibc-solidity-private-eth");
