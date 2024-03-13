@@ -205,7 +205,16 @@ impl Header {
 		let mut seen_validators = BTreeSet::new();
 		let total_voting_power = self.validator_set.total_voting_power().value();
 
-		for (signature, vote) in non_absent_votes {
+		log::debug!(
+			target: "hyperspace",
+			"total voting power: {}, non absent votes: missed {}/{},\n{:?}, ",
+			total_voting_power,
+			non_absent_votes.clone().count(),
+			validator_set.validators().len(),
+			self.validator_set.validators()
+		);
+
+		for (signature, vote) in non_absent_votes.clone() {
 			// Ensure we only count a validator's power once
 			if seen_validators.contains(&vote.validator_address) {
 				return Err(Error::validation("validator seen twice".to_string()));
@@ -337,7 +346,9 @@ impl Header {
 			};
 
 			if validator == 1 {
-				log::info!("Validator: {:?} Voting Power: {:?}", f_pub_key.clone().unwrap_or(vec![]), self.validator_set.validators()[index].power());
+				let pub_key = f_pub_key.clone().unwrap_or(vec![]);
+				let str_pub_key = hex::encode(pub_key);
+				log::info!("Validator: {:?} Voting Power: {:?}", str_pub_key, self.validator_set.validators()[index].power());
 				bitmask |= 1 << index;
 			}
 		}
