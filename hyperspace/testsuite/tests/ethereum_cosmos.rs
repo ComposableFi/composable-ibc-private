@@ -903,7 +903,7 @@ async fn test_decode_u256(){
 	println!("s: {:?}", x);
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
 pub struct TestData {
     pub msg: Vec<Vec<u8>>,
     pub sigs: Vec<Vec<u8>>,
@@ -1500,6 +1500,79 @@ fn get_pub_inputs_12_118_the_same_12() -> TestData {
 
 	// hashes: [211318896230210628196574274176250526140, 293870744648832153179681560962762359603]
 
+	return data;
+}
+
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 10)]
+#[ignore]
+async fn solidity_hashes_test(){
+	let path = utils::yui_ibc_solidity_path();
+	println!("path: {:?}", path);
+	let (anvil, client) = utils::spawn_anvil().await;
+	warn!("endpoint: {}, chain id: {}", anvil.endpoint(), anvil.chain_id());
+
+	// let mut yui_ibc = hyperspace_ethereum::utils::deploy_ibc(&path, client.clone()).await.unwrap();
+	let project_output = hyperspace_ethereum::utils::compile_yui(&path, "contracts/clients");
+
+	let contract = deploy_contract(
+		"MockVerifier1",
+		&[&project_output],
+		(),
+		client.clone(),
+	).await;
+
+	// let test_data = deserizize_test_data("data_975703.json").await; // [22030302042075734364160433009323576356, 255460642377303106878868792889992869860]
+	// let test_data = deserizize_test_data("data_976171.json").await; //[115162746128547451411247586902253065244, 273889247159179577186945546191054619611]
+	let test_data = deserizize_test_data("data_977682.json").await; //[115162746128547451411247586902253065244, 273889247159179577186945546191054619611]
+	
+	use ethers::abi::{encode as ethers_encode, Token as EthersToken};
+	let mut vec_vec = vec![];
+	for i in 0..12 {
+		let element1 = EthersToken::Tuple(vec![
+			EthersToken::Bytes(test_data.msg[i].clone().into()),
+			EthersToken::Bytes(test_data.pubkeys[i].clone().into()),
+			EthersToken::Bytes(test_data.sigs[i].clone().into()),
+		]);
+		vec_vec.push(element1);
+	}
+	assert_eq!(vec_vec.len(), 12);
+	let array = EthersToken::Array(vec_vec);
+
+	let method = contract.method::<_, Vec::<u8>>("getZkPubInputs", (array,)).unwrap();
+	let gas_estimate_connection_id = method.estimate_gas().await.unwrap();
+	dbg!(gas_estimate_connection_id);
+	let bytes = method.call().await.unwrap();
+	println!("bytes: {:?}", bytes);
+
+	//bytes to binary string
+	let s = hex::encode(&bytes);
+	let s_len = s.len();	
+	println!("s: {:?}", s);
+	println!("s_len: {:?}", s_len);
+
+	let bytes = EthersToken::Bytes(bytes);
+	let method = contract.method::<_, Vec::<u128>>("genInputHash", (bytes,)).unwrap();
+	let gas_estimate_connection_id = method.estimate_gas().await.unwrap();
+	dbg!(gas_estimate_connection_id);
+	let hashes = method.call().await.unwrap();
+	println!("hashes: {:?}", hashes);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 10)]
+#[ignore]
+async fn deserizize_test_data_test(){
+	deserizize_test_data("data_975703.json").await;
+}
+
+async fn deserizize_test_data(file : &str) -> TestData{
+	use tokio::io::AsyncReadExt;
+	let mut file = tokio::fs::File::open(file).await.unwrap();
+	let mut bytes = vec![];
+	file.read_to_end(&mut bytes).await.unwrap();
+	//bytes to string
+	let contents = String::from_utf8_lossy(&bytes).to_string();
+	let data: TestData = json::from_str(contents.as_str()).unwrap();
 	return data;
 }
 
