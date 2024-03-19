@@ -1,6 +1,6 @@
 use super::{client::CosmosClient, tx::sign_tx};
 use crate::{error::Error, events::client_extract_attributes_from_tx, provider::FinalityEvent};
-use futures::{Stream, StreamExt};
+use futures::{FutureExt, Stream, StreamExt};
 use ibc::{
 	core::{
 		ics02_client::{events::UpdateClient, msgs::ClientMsg},
@@ -105,11 +105,17 @@ where
 			.chunks(6);
 		log::info!(target: "hyperspace_cosmos", "🛰️ Subscribed to {} listening to finality notifications", self.name);
 		let stream = subscription.filter_map(|events| {
-			let events = events
+			let events_result = events
 				.into_iter()
 				.collect::<Result<Vec<_>, _>>()
-				.map_err(|e| Error::from(format!("failed to get event {e:?}")))
-				.unwrap();
+				.map_err(|e| Error::from(format!("failed to get event {e:?}")));
+			let events = match events_result {
+				Ok(events) => events,
+				Err(e) => {
+					log::error!(target: "hyperspace_cosmos", "Failed to get events: {e:?}");
+					return futures::future::pending().boxed()
+				},
+			};
 			let get_height = |event: &Event| {
 				let Event { data, events: _, query: _ } = &event;
 				let height = match &data {
@@ -127,6 +133,7 @@ where
 				from: get_height(events.first().unwrap()),
 				to: get_height(events.last().unwrap()),
 			}))
+			.boxed()
 		});
 
 		Ok(Box::pin(stream))

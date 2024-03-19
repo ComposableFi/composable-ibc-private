@@ -1265,13 +1265,19 @@ where
 		&self,
 	) -> Result<(AnyClientState, AnyConsensusState), Self::Error> {
 		let latest_height_timestamp = self.latest_height_and_timestamp().await?;
+
+		#[cfg(feature = "testnet")]
+		let (trusting_period, unbonding_period) =
+			(Duration::from_secs(18 * 60 * 60), Duration::from_secs(24 * 60 * 60));
+		#[cfg(not(feature = "testnet"))]
+		let (trusting_period, unbonding_period) =
+			(Duration::from_secs(64000), Duration::from_secs(1814400));
+
 		let client_state = ClientState::new(
 			self.chain_id.clone(),
 			TrustThreshold::default(),
-			// Duration::from_secs(64000),
-			// Duration::from_secs(1814400),
-			Duration::from_secs(18 * 60 * 60),
-			Duration::from_secs(24 * 60 * 60),
+			trusting_period,
+			unbonding_period,
 			Duration::new(15, 0),
 			latest_height_timestamp.0,
 			ProofSpecs::default(),

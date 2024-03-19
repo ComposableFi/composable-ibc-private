@@ -88,6 +88,9 @@ ethereum-mainnet = [
 ethereum-testnet = [
     "ethereum/testnet"
 ]
+cosmos-testnet = [
+    "cosmos/testnet"
+]
 
 testing = ["primitives/testing", "parachain/testing", "cosmos/testing"]
 default = ["cosmos", "ethereum"]
