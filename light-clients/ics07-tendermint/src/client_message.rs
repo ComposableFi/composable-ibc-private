@@ -310,7 +310,7 @@ impl Header {
 
 		// signed votes haven't
 		if voting_power_amount_validator_size * 3 <= total_voting_power * 2 {
-			// return Err(Error::validation("voting power is not > 2/3 + 1".to_string()))
+			return Err(Error::validation("voting power is not > 2/3 + 1".to_string()))
 		}
 
 		let ret_zk_input = pre_input.into_iter().take(size).collect::<Vec<ZKInput>>();
@@ -333,13 +333,10 @@ impl Header {
 		let mut bitmask: u64 = 0;
 
 		for (index, s) in signed_header.commit.signatures.iter().enumerate() {
-
 			let validator_address = match s {
 				CommitSig::BlockIdFlagAbsent { .. } => None,
-				CommitSig::BlockIdFlagCommit { validator_address, .. } =>
-					Some(*validator_address),
-				CommitSig::BlockIdFlagNil { validator_address, .. } =>
-					Some(*validator_address),
+				CommitSig::BlockIdFlagCommit { validator_address, .. } => Some(*validator_address),
+				CommitSig::BlockIdFlagNil { validator_address, .. } => Some(*validator_address),
 			};
 
 			let vote = match validator_address {
@@ -347,7 +344,13 @@ impl Header {
 				None => continue,
 			};
 
-			let pub_key = &self.validator_set.validators().iter().find(|x| x.address == vote).unwrap().pub_key;
+			let pub_key = &self
+				.validator_set
+				.validators()
+				.iter()
+				.find(|x| x.address == vote)
+				.unwrap()
+				.pub_key;
 			let p = pub_key;
 			let mut f_pub_key = None;
 			match p {
