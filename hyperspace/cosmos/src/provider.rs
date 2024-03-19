@@ -233,7 +233,7 @@ where
 				let mut is_request_ready = false;
 				let mut zk_proof = Vec::new();
 				let mut zk_bitmask = 0;
-				let mock_zk_prover = self.is_mock_header_for_zk_prover;
+				let mock_zk_prover = self.is_mock_zk;
 
 				if update_type == UpdateType::Mandatory || height == max_event_height {
 					// TODO: implement mock ZK prover mode
