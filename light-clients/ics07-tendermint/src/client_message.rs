@@ -333,11 +333,7 @@ impl Header {
 		let mut bitmask: u64 = 0;
 
 		for (index, s) in signed_header.commit.signatures.iter().enumerate() {
-			let validator_address = match s {
-				CommitSig::BlockIdFlagAbsent { .. } => None,
-				CommitSig::BlockIdFlagCommit { validator_address, .. } => Some(*validator_address),
-				CommitSig::BlockIdFlagNil { validator_address, .. } => Some(*validator_address),
-			};
+			let validator_address = s.validator_address();
 
 			let vote = match validator_address {
 				Some(vote) => vote,
