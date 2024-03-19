@@ -180,6 +180,7 @@ pub struct CosmosClient<H> {
 	// heigth -> proof (HashMap)
 	pub mock_zk_prover: Arc<Mutex<MockZkProover>>,
 
+	pub is_mock_header_for_zk_prover: bool, // is relayer gonna request zk proof for block height 1 always? (for testing)
 	pub zk_prover_api: ZKProver,
 	//hashmap of height -> proof_id
 	//Did we already request proof for this height?
@@ -382,6 +383,7 @@ where
 				Duration::from_secs(config.zk_prover_allowed_delay_secs).as_secs(),
 				config.zk_val_len,
 			),
+			is_mock_header_for_zk_prover: false,
 		})
 	}
 
