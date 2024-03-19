@@ -407,6 +407,19 @@
   },
   {
     "type": "function",
+    "name": "setVerifier",
+    "inputs": [
+      {
+        "name": "_verifier",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
     "name": "stringToUint",
     "inputs": [
       {
