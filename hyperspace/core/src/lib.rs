@@ -217,10 +217,11 @@ async fn process_some_finality_event<A: Chain, B: Chain>(
 	mode: Option<Mode>,
 	finality_event: <A as IbcProvider>::FinalityEvent,
 ) -> anyhow::Result<()> {
+	let name_n = source.name().to_string();
 	let updates = source
 		.query_latest_ibc_events(finality_event, &*sink)
 		.await
-		.map_err(|e| anyhow!("Failed to fetch IBC events for finality event {e}"))?;
+		.map_err(|e| anyhow!("Failed to fetch IBC events from {name_n} for finality event {e}"))?;
 	log::trace!(target: "hyperspace", "Received updates count: {}", updates.len());
 	// query packets that can now be sent, at this sink height because of connection
 	// delay.
@@ -272,7 +273,7 @@ async fn process_updates<A: Chain, B: Chain>(
 	msgs: &mut Vec<Any>,
 ) -> anyhow::Result<()> {
 	// for timeouts we need both chains to be up to date
-	let sink_has_undelivered_acks = sink.has_undelivered_sequences(UndeliveredType::Recvs) ||
+	let sink_has_undelivered_acks =  sink.has_undelivered_sequences(UndeliveredType::Recvs) || 
 		sink.has_undelivered_sequences(UndeliveredType::Acks) ||
 		sink.has_undelivered_sequences(UndeliveredType::Timeouts);
 
@@ -340,10 +341,11 @@ async fn process_updates<A: Chain, B: Chain>(
 
 	log::debug!(target: "hyperspace", "Received'' {}, has_instant_events = {has_instant_events}, update_delay_passed = {update_delay_passed}, need_to_update = {need_to_update}", mandatory_updates.len(), );
 
+	
 	if !updates.is_empty() &&
 		(mandatory_updates.is_empty() && update_delay_passed && need_to_update) ||
 		has_instant_events
-	{
+	{	
 		let (forced_update, height) = updates.last().map(|(msg, h, ..)| (msg.clone(), h)).unwrap();
 		if !mandatory_updates.is_empty() {
 			let (_, last_height) =
@@ -355,6 +357,7 @@ async fn process_updates<A: Chain, B: Chain>(
 			mandatory_updates.push((forced_update, *height));
 		}
 	}
+
 	if mandatory_updates.is_empty() && !has_events {
 		log::info!(target: "hyperspace", "No messages to send");
 		return Ok(())
@@ -367,7 +370,6 @@ async fn process_updates<A: Chain, B: Chain>(
 		return Ok(())
 	};
 
-	log::info!(target: "hyperspace", "Received finalized events from: {} {event_types:#?}", source.name());
 	let mut new_height = source.get_proof_height(latest_update_height).await;
 	if new_height != latest_update_height {
 		new_height.revision_height -=

@@ -15,7 +15,7 @@
 #![allow(deprecated)]
 
 use crate::error::Error;
-use alloc::{string::ToString, vec::Vec};
+use alloc::{collections::BTreeSet, string::ToString, vec::Vec};
 use bytes::Buf;
 use core::cmp::Ordering;
 use ibc::{
@@ -33,7 +33,13 @@ use ibc_proto::{
 };
 use prost::Message;
 use serde::{Deserialize, Serialize};
-use tendermint::{block::signed_header::SignedHeader, validator::Set as ValidatorSet};
+use tendermint::{
+	block::{signed_header::SignedHeader, Commit, CommitSig},
+	crypto::signature::Verifier,
+	validator::Set as ValidatorSet,
+	vote::{SignedVote, ValidatorIndex},
+	PublicKey, Vote,
+};
 use tendermint_proto::Protobuf;
 
 pub const TENDERMINT_HEADER_TYPE_URL: &str = "/ibc.lightclients.tendermint.v1.Header";
@@ -174,6 +180,194 @@ impl Header {
 	pub fn compatible_with(&self, other_header: &Header) -> bool {
 		headers_compatible(&self.signed_header, &other_header.signed_header)
 	}
+
+	pub fn get_zk_input<V: Verifier>(
+		&self,
+		size: usize,
+	) -> Result<(Vec<(Vec<u8>, Vec<u8>, Vec<u8>)>, u64), Error> {
+		#[derive(Clone)]
+		struct ZKInput {
+			pub_key: Vec<u8>,
+			signature: Vec<u8>,
+			message: Vec<u8>,
+			voting_power: u64,
+		}
+
+		let mut pre_input: Vec<ZKInput> = vec![];
+
+		let validator_set = &self.validator_set;
+		let signed_header = &self.signed_header;
+		let non_absent_votes =
+			signed_header.commit.signatures.iter().enumerate().flat_map(|(idx, signature)| {
+				non_absent_vote(
+					signature,
+					ValidatorIndex::try_from(idx).unwrap(),
+					&signed_header.commit,
+				)
+				.map(|vote| (signature, vote))
+			});
+
+		let mut seen_validators = BTreeSet::new();
+		let total_voting_power = self.validator_set.total_voting_power().value();
+
+		log::debug!(
+			target: "hyperspace",
+			"total voting power: {}, non absent votes: missed {}/{},\n{:?}, ",
+			total_voting_power,
+			non_absent_votes.clone().count(),
+			validator_set.validators().len(),
+			self.validator_set.validators()
+		);
+
+		for (signature, vote) in non_absent_votes.clone() {
+			// Ensure we only count a validator's power once
+			if seen_validators.contains(&vote.validator_address) {
+				return Err(Error::validation("validator seen twice".to_string()));
+			} else {
+				seen_validators.insert(vote.validator_address);
+			}
+
+			let validator = match validator_set.validator(vote.validator_address) {
+				Some(validator) => validator,
+				None => continue, // Cannot find matching validator, so we skip the vote
+			};
+
+			let signed_vote =
+				match SignedVote::from_vote(vote.clone(), signed_header.header.chain_id.clone()) {
+					Some(signed_vote) => signed_vote,
+					None =>
+						return Err(Error::validation("signed vote cannot be converted".to_string())),
+				};
+
+			// If the vote is neither absent nor nil, tally its power
+			if !signature.is_commit() {
+				continue
+			}
+
+			// Check vote is valid
+			let sign_bytes = signed_vote.sign_bytes();
+
+			let signature = signed_vote.signature();
+			if validator.verify_signature::<V>(&sign_bytes, signed_vote.signature()).is_err() {}
+
+			let mut zk_input = ZKInput {
+				// pub_key: vote.validator_address.into(),
+				pub_key: vec![],
+				signature: signature.as_bytes().to_vec(),
+				message: sign_bytes,
+				voting_power: validator.power(),
+			};
+
+			let pub_key = &self
+				.validator_set
+				.validators()
+				.iter()
+				.find(|x| x.address == vote.validator_address)
+				.unwrap()
+				.pub_key;
+			let p = pub_key;
+			match p {
+				PublicKey::Ed25519(e) => {
+					zk_input.pub_key = e.as_bytes().to_vec();
+				},
+				_ => {},
+			};
+
+			log::debug!(target: "hyperspace", "voting power: {}, pub_key: {:?}", zk_input.voting_power, zk_input.pub_key,);
+			pre_input.push(zk_input);
+		}
+
+		if pre_input.len() < size {
+			// TODO: return error as there aren't enough votes
+			return Err(Error::validation(format!(
+				"not enough validators have successfully signed: {}/{}",
+				pre_input.len(),
+				size
+			)))
+		}
+
+		let not_sorted_pre_input = pre_input.clone();
+
+		// sort by voting power increased
+		pre_input.sort_by(
+			|ZKInput { voting_power: voting_power_1, .. },
+			 ZKInput { voting_power: voting_power_2, .. }| { voting_power_2.cmp(voting_power_1) },
+		);
+
+		// count voting power
+		let voting_power_amount_validator_size =
+			pre_input.iter().take(size).fold(0_u64, |mut acc, x| {
+				acc += x.voting_power;
+				acc
+			});
+
+		//print the validators adress and their voting power
+		for x in pre_input.iter().take(size) {
+			log::info!(target: "hyperspace", "ALL Validator: {:?} Voting Power: {:?}", x.pub_key, x.voting_power);
+		}
+
+		log::debug!(target: "hyperspace", "voting power amount: {}, validator size: {}, total voting power: {}", voting_power_amount_validator_size, size, total_voting_power);
+
+		// signed votes haven't
+		if voting_power_amount_validator_size * 3 <= total_voting_power * 2 {
+			return Err(Error::validation("voting power is not > 2/3 + 1".to_string()))
+		}
+
+		let ret_zk_input = pre_input.into_iter().take(size).collect::<Vec<ZKInput>>();
+
+		//ensure that ret is not sorted and has the same order as signed_header.commit.signatures
+		// because the pub inputs on solidity depend on the order of the pub keys and the signatures
+		// and the messages
+		let mut ret = vec![];
+		log::info!(target: "hyperspace", "Order to be sent to ZK:");
+		for i in not_sorted_pre_input.iter() {
+			// if i is in ret_zk_input add into ret
+			if ret_zk_input.iter().any(|x| x.pub_key == i.pub_key) {
+				log::info!(target: "hyperspace", "Validator for ZK: {:?} Voting Power: {:?}", i.pub_key, i.voting_power);
+				ret.push((i.pub_key.clone(), i.signature.clone(), i.message.clone()));
+			}
+		}
+
+		assert!(ret.len() == size);
+
+		let mut bitmask: u64 = 0;
+
+		for (index, s) in signed_header.commit.signatures.iter().enumerate() {
+			let validator_address = s.validator_address();
+
+			let vote = match validator_address {
+				Some(vote) => vote,
+				None => continue,
+			};
+
+			let pub_key = &self
+				.validator_set
+				.validators()
+				.iter()
+				.find(|x| x.address == vote)
+				.unwrap()
+				.pub_key;
+			let p = pub_key;
+			let mut f_pub_key = None;
+			match p {
+				PublicKey::Ed25519(e) => {
+					f_pub_key = Some(e.as_bytes().to_vec());
+				},
+				_ => {},
+			};
+			let validator =
+				if ret.iter().any(|x| x.0 == f_pub_key.clone().unwrap_or(vec![])) { 1 } else { 0 };
+
+			if validator == 1 {
+				let str_pub_key = hex::encode(vote);
+				log::info!(target: "hyperspace", "Validator when bitmask index: {} : address {:?} Voting Power: {:?}", index, str_pub_key, self.validator_set.validators()[index].power());
+				bitmask |= 1 << index;
+			}
+		}
+
+		log::info!(target: "hyperspace", "Header Height: {:?} Bitmask : {} Validators : {:?}", self.height(), bitmask, ret);
+		Ok((ret, bitmask))
+	}
 }
 
 pub fn headers_compatible(header: &SignedHeader, other: &SignedHeader) -> bool {
@@ -240,6 +434,31 @@ impl From<Header> for RawHeader {
 			trusted_validators: Some(value.trusted_validator_set.into()),
 		}
 	}
+}
+
+fn non_absent_vote(
+	commit_sig: &CommitSig,
+	validator_index: ValidatorIndex,
+	commit: &Commit,
+) -> Option<Vote> {
+	let (validator_address, timestamp, signature, block_id) = match commit_sig {
+		CommitSig::BlockIdFlagAbsent { .. } => return None,
+		CommitSig::BlockIdFlagCommit { validator_address, timestamp, signature } =>
+			(*validator_address, *timestamp, signature, Some(commit.block_id)),
+		CommitSig::BlockIdFlagNil { validator_address, timestamp, signature } =>
+			(*validator_address, *timestamp, signature, None),
+	};
+
+	Some(Vote {
+		vote_type: tendermint::vote::Type::Precommit,
+		height: commit.height,
+		round: commit.round,
+		block_id,
+		timestamp: Some(timestamp),
+		validator_address,
+		validator_index,
+		signature: signature.clone(),
+	})
 }
 
 #[cfg(test)]

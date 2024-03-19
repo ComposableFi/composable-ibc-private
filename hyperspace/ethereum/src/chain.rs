@@ -18,7 +18,7 @@ use channel_msgs::{
 };
 use elliptic_curve::bigint::Pow;
 use ethers::{
-	abi::{ethabi, ParamType, Token},
+	abi::{ethabi, Bytes, ParamType, Token},
 	contract::FunctionCall,
 	providers::Middleware,
 	types::{H256, U256},
@@ -59,7 +59,7 @@ use ics23::commitment_proof::Proof;
 use icsxx_ethereum::{
 	abi::EthereumClientAbi::EthereumClientPrimitivesConsensusStateProof, utils::keccak256,
 };
-use log::{error, info};
+use log::{debug, error, info, trace};
 use pallet_ibc::light_clients::{
 	AnyClientMessage, AnyClientState, AnyConsensusState, HostFunctionsManager,
 };
@@ -67,7 +67,7 @@ use primitives::{
 	mock::LocalClientTypes, Chain, CommonClientState, IbcProvider, LightClientSync,
 	MisbehaviourHandler,
 };
-use serde::__private::de;
+use serde::{Deserialize, Serialize, __private::de};
 use std::{
 	fmt::Debug,
 	pin::Pin,
@@ -77,12 +77,17 @@ use std::{
 	time::Duration,
 };
 use tendermint::{
-	account, block,
-	block::{header::Version, signed_header::SignedHeader, Height as TmHeight},
+	account,
+	block::{self, header::Version, signed_header::SignedHeader, CommitSig, Height as TmHeight},
+	crypto::signature,
 	trust_threshold::TrustThresholdFraction,
 	AppHash, Hash, PublicKey, Time,
 };
 use tokio::time::sleep;
+use tracing_subscriber::fmt::format;
+
+// TODO: refactor manual (de)construction of ethereum tokens. Use automatically generated structs
+// from ethers-rs
 
 #[async_trait::async_trait]
 impl MisbehaviourHandler for EthereumClient {
@@ -418,7 +423,9 @@ pub(crate) fn consensus_state_from_abi_token(token: Token) -> Result<ConsensusSt
 	})
 }
 
-fn tm_header_abi_token(header: &Header) -> Result<Token, ClientError> {
+fn tm_header_abi_token(
+	header: &ics07_tendermint_zk::client_message::ZkHeader,
+) -> Result<Token, ClientError> {
 	use ethers::abi::{encode as ethers_encode, Token as EthersToken};
 	let block_header = header.signed_header.header.clone();
 	let last_commit = header.signed_header.commit.clone();
@@ -508,6 +515,85 @@ fn tm_header_abi_token(header: &Header) -> Result<Token, ClientError> {
 		.to_vec(),
 	);
 
+	let mut list_of_commit_sig = vec![];
+
+	//enum BlockIDFlag from yui solidity
+	const BLOCK_ID_FLAG_UNKNOWN: u32 = 0;
+	const BLOCK_ID_FLAG_ABSENT: u32 = 1;
+	const BLOCK_ID_FLAG_COMMIT: u32 = 2;
+	const BLOCK_ID_FLAG_NIL: u32 = 3;
+
+	for i in header.signed_header.commit.signatures.iter() {
+		match i {
+			CommitSig::BlockIdFlagAbsent => {
+				let commit_timestamp = EthersToken::Tuple(
+					[
+						EthersToken::Int(timestamp.seconds.into()),
+						EthersToken::Int(timestamp.nanos.into()),
+					]
+					.to_vec(),
+				);
+				let tuple = EthersToken::Tuple(vec![
+					EthersToken::Int(BLOCK_ID_FLAG_ABSENT.into()),
+					EthersToken::Bytes([0; 32].into()),
+					commit_timestamp,
+					EthersToken::Bytes([0; 32].into()),
+				]);
+				list_of_commit_sig.push(tuple);
+				info!(target: "hyperspace_ethereum", "BlockIdFlagAbsent, h: {:?}, pub_key: {:?}", header.signed_header.header.height, vec![0]);
+			},
+			CommitSig::BlockIdFlagCommit { validator_address, timestamp, signature } => {
+				let timestamp_t: Timestamp = timestamp.clone().into();
+				let commit_timestamp = EthersToken::Tuple(
+					[
+						EthersToken::Int(timestamp_t.seconds.into()),
+						EthersToken::Int(timestamp_t.nanos.into()),
+					]
+					.to_vec(),
+				);
+
+				let s: Vec<u8> = signature.clone().unwrap().into();
+				let signature_bytes = EthersToken::Bytes(s.into());
+
+				let str_pub_key = hex::encode(validator_address.as_bytes());
+				info!(target: "hyperspace_ethereum", "BlockIdFlagCommit, h: {:?}, pub_key: {:?}", header.signed_header.header.height, str_pub_key);
+				let validator_address = EthersToken::Bytes(validator_address.as_bytes().into());
+				let tuple = EthersToken::Tuple(vec![
+					EthersToken::Int(BLOCK_ID_FLAG_COMMIT.into()),
+					validator_address,
+					commit_timestamp,
+					signature_bytes,
+				]);
+
+				list_of_commit_sig.push(tuple);
+			},
+			CommitSig::BlockIdFlagNil { validator_address, timestamp, signature } => {
+				let timestamp_t: Timestamp = timestamp.clone().into();
+				let commit_timestamp = EthersToken::Tuple(
+					[
+						EthersToken::Int(timestamp_t.seconds.into()),
+						EthersToken::Int(timestamp_t.nanos.into()),
+					]
+					.to_vec(),
+				);
+
+				let s: Vec<u8> = signature.clone().unwrap().into();
+				let signature_bytes = EthersToken::Bytes(s.into());
+
+				let str_pub_key = hex::encode(validator_address.as_bytes());
+				info!(target: "hyperspace_ethereum", "BlockIdFlagNil, h: {:?}, pub_key: {:?}", header.signed_header.header.height, str_pub_key);
+				let validator_address = EthersToken::Bytes(validator_address.as_bytes().into());
+				let tuple = EthersToken::Tuple(vec![
+					EthersToken::Int(BLOCK_ID_FLAG_NIL.into()),
+					validator_address,
+					commit_timestamp,
+					signature_bytes,
+				]);
+				list_of_commit_sig.push(tuple);
+			},
+		};
+	}
+
 	let signed_header_commit = EthersToken::Tuple(
 		[
 			//height
@@ -531,15 +617,34 @@ fn tm_header_abi_token(header: &Header) -> Result<Token, ClientError> {
 				]
 				.to_vec(),
 			),
+			//signatures
+			EthersToken::Array(list_of_commit_sig),
 		]
 		.to_vec(),
 	);
 
-	let trusted_validators = header
+	let validators = header
 		.validator_set
 		.validators()
 		.iter()
+		.map(|validator| validator_info_token(validator))
+		.collect::<Result<Vec<_>, _>>()?;
+
+	let validators_proposer = header.validator_set.proposer().clone().unwrap();
+	let validators_proposer = validator_info_token(&validators_proposer)?;
+
+	let validator_set = EthersToken::Tuple(vec![
+		EthersToken::Array(validators),
+		validators_proposer,
+		EthersToken::Int(header.validator_set.total_voting_power().value().into()),
+	]);
+
+	let trusted_validators = header
+		.trusted_validator_set
+		.validators()
+		.iter()
 		.map(|validator| {
+			let address = EthersToken::Bytes(validator.address.as_bytes().into());
 			let voting_power = validator.power.value();
 			let pub_key = validator.pub_key.clone();
 			let pub_key = match pub_key {
@@ -558,19 +663,121 @@ fn tm_header_abi_token(header: &Header) -> Result<Token, ClientError> {
 						"unsupported public key type, only ed25519 is supported".to_string(),
 					)),
 			};
-			Ok(EthersToken::Tuple(vec![pub_key, EthersToken::Int(voting_power.into())]))
+			Ok(EthersToken::Tuple(vec![address, pub_key, EthersToken::Int(voting_power.into())]))
 		})
 		.collect::<Result<Vec<_>, _>>()?;
 
 	let ret = EthersToken::Tuple(
 		[
 			EthersToken::Tuple([signed_header_header, signed_header_commit].to_vec()),
+			validator_set,
 			EthersToken::Int(header.trusted_height.revision_height.into()),
 			EthersToken::Array(trusted_validators),
 		]
 		.to_vec(),
 	);
 	Ok(ret)
+}
+
+fn validator_info_token(validator: &tendermint::validator::Info) -> Result<Token, ClientError> {
+	use ethers::abi::{encode as ethers_encode, Token as EthersToken};
+	let address = EthersToken::Bytes(validator.address.as_bytes().into());
+	let pub_key = validator.pub_key.clone();
+	let voting_power = EthersToken::Int(validator.power.value().into());
+	let proposer_priority = EthersToken::Int(validator.proposer_priority.value().into());
+	let pub_key = match pub_key {
+		PublicKey::Ed25519(pub_key) => EthersToken::Tuple(vec![
+			EthersToken::Bytes(pub_key.as_bytes().to_vec()),
+			EthersToken::Bytes(vec![]),
+			EthersToken::Bytes(vec![]),
+		]),
+		PublicKey::Secp256k1(pub_key) => EthersToken::Tuple(vec![
+			EthersToken::Bytes(vec![]),
+			EthersToken::Bytes(pub_key.to_bytes().to_vec()),
+			EthersToken::Bytes(vec![]),
+		]),
+		_ =>
+			return Err(ClientError::Other(
+				"unsupported public key type, only ed25519 is supported".to_string(),
+			)),
+	};
+	Ok(EthersToken::Tuple(vec![address, pub_key, voting_power, proposer_priority]))
+}
+
+pub(crate) fn prev_client_state_from_abi_token(token: Token) -> Result<Token, ClientError> {
+	let Token::Bytes(bytes) = token else {
+		return Err(ClientError::Other("invalid header".to_string()))
+	};
+	let params = vec![ParamType::Tuple(vec![
+		ParamType::Tuple(vec![
+			ParamType::Tuple(vec![
+				ParamType::Tuple(vec![ParamType::Uint(256), ParamType::Uint(256)]),
+				ParamType::String,
+				ParamType::Int(256),
+				ParamType::Tuple(vec![ParamType::Int(256), ParamType::Int(256)]),
+				ParamType::Tuple(vec![
+					ParamType::Bytes,
+					ParamType::Tuple(vec![ParamType::Uint(256), ParamType::Bytes]),
+				]),
+				ParamType::Bytes,
+				ParamType::Bytes,
+				ParamType::Bytes,
+				ParamType::Bytes,
+				ParamType::Bytes,
+				ParamType::Bytes,
+				ParamType::Bytes,
+				ParamType::Bytes,
+				ParamType::Bytes,
+			]),
+			ParamType::Tuple(vec![
+				ParamType::Int(256),
+				ParamType::Int(256),
+				ParamType::Tuple(vec![
+					ParamType::Bytes,
+					ParamType::Tuple(vec![ParamType::Uint(256), ParamType::Bytes]),
+				]),
+			]),
+		]),
+		// ValidatorSet.Data validator_set;
+		ParamType::Tuple(vec![
+			ParamType::Array(Box::new(ParamType::Tuple(vec![
+				ParamType::Bytes,
+				ParamType::Tuple(vec![ParamType::Bytes, ParamType::Bytes, ParamType::Bytes]),
+				ParamType::Int(256),
+				ParamType::Int(256),
+			]))),
+			ParamType::Tuple(vec![
+				ParamType::Bytes,
+				ParamType::Tuple(vec![ParamType::Bytes, ParamType::Bytes, ParamType::Bytes]),
+				ParamType::Int(256),
+				ParamType::Int(256),
+			]),
+			ParamType::Int(256),
+		]),
+		// int64 trusted_height;
+		ParamType::Int(256),
+		// SimpleValidator.Data[] trusted_validators;
+		ParamType::Array(Box::new(ParamType::Tuple(vec![
+			ParamType::Bytes,
+			ParamType::Tuple(vec![ParamType::Bytes, ParamType::Bytes, ParamType::Bytes]),
+			ParamType::Int(256),
+		]))),
+		// bytes prevClientState;
+		ParamType::Bytes,
+	])];
+
+	let Token::Tuple(toks) = ethers::abi::decode(&params, bytes.as_slice())?
+		.pop()
+		.ok_or(ClientError::Other("invalid header pop() return None'".to_string()))?
+	else {
+		return Err(ClientError::Other("invalid header'".to_string()))
+	};
+
+	let previous_client_state_bytes = toks.get(4).cloned().ok_or(ClientError::Other(
+		"failed to get index 2 and retrieve previous_client_state".to_string(),
+	))?;
+
+	Ok(previous_client_state_bytes)
 }
 
 pub(crate) fn tm_header_from_abi_token(token: Token) -> Result<Header, ClientError> {
@@ -609,7 +816,32 @@ pub(crate) fn tm_header_from_abi_token(token: Token) -> Result<Header, ClientErr
 				]),
 			]),
 		]),
+		// ValidatorSet.Data validator_set;
+		ParamType::Tuple(vec![
+			ParamType::Array(Box::new(ParamType::Tuple(vec![
+				ParamType::Bytes,
+				ParamType::Tuple(vec![ParamType::Bytes, ParamType::Bytes, ParamType::Bytes]),
+				ParamType::Int(256),
+				ParamType::Int(256),
+			]))),
+			ParamType::Tuple(vec![
+				ParamType::Bytes,
+				ParamType::Tuple(vec![ParamType::Bytes, ParamType::Bytes, ParamType::Bytes]),
+				ParamType::Int(256),
+				ParamType::Int(256),
+			]),
+			ParamType::Int(256),
+		]),
+		// int64 trusted_height;
 		ParamType::Int(256),
+		// SimpleValidator.Data[] trusted_validators;
+		ParamType::Array(Box::new(ParamType::Tuple(vec![
+			ParamType::Bytes,
+			ParamType::Tuple(vec![ParamType::Bytes, ParamType::Bytes, ParamType::Bytes]),
+			ParamType::Int(256),
+		]))),
+		// bytes prevClientState;
+		ParamType::Bytes,
 	])];
 
 	let Token::Tuple(toks) = ethers::abi::decode(&params, bytes.as_slice())?
@@ -893,7 +1125,7 @@ pub(crate) fn tm_header_from_abi_token(token: Token) -> Result<Header, ClientErr
 				)),
 		};
 
-	let trusted_height = match toks.get(1).cloned().ok_or(ClientError::Other(
+	let trusted_height = match toks.get(2).cloned().ok_or(ClientError::Other(
 		"failed to get index 1 and retrieve trusted_height".to_string(),
 	))? {
 		EthersToken::Int(trusted_height) => trusted_height,
@@ -1331,6 +1563,7 @@ impl Chain for EthereumClient {
 }
 
 impl EthereumClient {
+	// TODO: refactor ibc_messages_to_contract_call
 	async fn ibc_messages_to_contract_call(
 		&self,
 		messages: Vec<Any>,
@@ -1390,12 +1623,14 @@ impl EthereumClient {
 					|_| ClientError::Other("update_client: failed to decode_vec".into()),
 				)?;
 
-				let AnyClientMessage::Tendermint(client_state) =
+				let AnyClientMessage::TendermintZk(client_state) =
 					msg.client_message.unpack_recursive()
 				else {
 					return Err(ClientError::Other(format!("update_client: unsupported client_state. Should be AnyClientMessage::Tendermint")))
 				};
-				let ClientMessage::Header(header) = client_state else {
+				let ics07_tendermint_zk::client_message::ZkClientMessage::Header(header) =
+					client_state
+				else {
 					return Err(ClientError::Other("update_client: unsupported Client Message. Should be ClientMessage::Header".into()))
 				};
 
@@ -1411,26 +1646,210 @@ impl EthereumClient {
 				} else {
 					let (state, _) =
 						self.get_latest_client_state_exact_token(client_id.clone()).await?;
-					temp_client_state = Some(client_state_from_abi_token::<()>(state.clone())?);
-					state
+					let x = client_state_from_abi_token::<()>(state.clone())?;
+					temp_client_state = Some(x.clone());
+					Token::Bytes(ethabi::encode(&[client_state_abi_token(&x)]))
 				};
 
 				if let Some(cs) = &mut temp_client_state {
 					cs.latest_height.revision_height = header.signed_header.header.height.value();
 				}
 
+				if header.zk_proof.len() <= 0 {
+					let error_message = format!(
+						"zk_proof is missing for update_client for client_id: {:?} height: {:?}",
+						client_id,
+						header.height()
+					);
+					error!(target: "hyperspace_ethereum", "{}", error_message);
+					return Err(ClientError::Other(error_message));
+				}
+
+				if header.zk_bitmask <= 0 {
+					let error_message = format!(
+						"zk_bitmask is missing for update_client for client_id: {:?} height: {:?}",
+						client_id,
+						header.height()
+					);
+					error!(target: "hyperspace_ethereum", "{}", error_message);
+					return Err(ClientError::Other(error_message));
+				}
+
+				let zk_proof = header.zk_proof.clone();
+				let s = String::from_utf8(zk_proof).map_err(|e| {
+					let error_message = format!("failed to convert zk_proof into string: {:?} for client_id: {:?} height: {:?}", e, client_id, header.height());
+					error!(target: "hyperspace_ethereum", "{}", error_message);
+					ClientError::Other(error_message)
+				})?;
+
+				let s = format!(" [{}]", s);
+
+				let json_data: serde_json::Value = serde_json::from_str(s.as_str()).map_err(|e| {
+					let error_message = format!("failed to convert zk_proof into json: {:?} for client_id: {:?} height: {:?}, string : {:?}", e, client_id, header.height(), s.as_str());
+					error!(target: "hyperspace_ethereum", "{}", error_message);
+					ClientError::Other(error_message)
+				})?;
+
+				trace!(target: "hyperspace_ethereum", "json_data: {:?}", json_data.clone());
+
+				//take a first element of the array as a array of strings
+				let sa: Result<Vec<String>, ClientError> = match json_data.get(0) {
+					Some(array) =>
+						if let Some(arr) = array.as_array() {
+							let strings: Result<Vec<String>, ClientError> = arr
+								.iter()
+								.map(|x| {
+									x.as_str()
+										.ok_or_else(|| {
+											ClientError::Other(
+												"json_data[0] contains non-string elements"
+													.to_string(),
+											)
+										})
+										.map(|s| s.to_string())
+								})
+								.collect();
+							strings
+						} else {
+							Err(ClientError::Other("json_data[0] is not an array".to_string()))
+						},
+					None => Err(ClientError::Other("json_data[0] not found".to_string())),
+				};
+				let sa = sa?;
+
+				//take second element of the array as a array of arrays of strings
+				let sb: Result<Vec<Vec<String>>, ClientError> = match json_data.get(1) {
+					Some(array) =>
+						if let Some(arr) = array.as_array() {
+							let inner_vecs: Result<Vec<Vec<String>>, ClientError> = arr
+								.iter()
+								.map(|inner_array| {
+									if let Some(inner_arr) = inner_array.as_array() {
+										let inner_strings: Result<Vec<String>, ClientError> =
+											inner_arr
+												.iter()
+												.map(|x| {
+													x.as_str()
+														.ok_or_else(|| {
+															ClientError::Other("inner array contains non-string elements".to_string())
+														})
+														.map(|s| s.to_string())
+												})
+												.collect();
+										inner_strings
+									} else {
+										Err(ClientError::Other(
+											"inner array contains non-array elements".to_string(),
+										))
+									}
+								})
+								.collect();
+							inner_vecs
+						} else {
+							Err(ClientError::Other("json_data[1] is not an array".to_string()))
+						},
+					None => Err(ClientError::Other("json_data[1] not found".to_string())),
+				};
+				let sb = sb?;
+				//take third element of the array as a array of strings
+				let sc: Result<Vec<String>, ClientError> = match json_data.get(2) {
+					Some(array) =>
+						if let Some(arr) = array.as_array() {
+							let strings: Result<Vec<String>, ClientError> = arr
+								.iter()
+								.map(|x| {
+									x.as_str()
+										.ok_or_else(|| {
+											ClientError::Other(
+												"json_data[2] contains non-string elements"
+													.to_string(),
+											)
+										})
+										.map(|s| s.to_string())
+								})
+								.collect();
+							strings
+						} else {
+							Err(ClientError::Other("json_data[2] is not an array".to_string()))
+						},
+					None => Err(ClientError::Other("json_data[2] not found".to_string())),
+				};
+				let sc = sc?;
+
+				fn get_u256(s0x: &str) -> U256 {
+					let s: &'static str = Box::leak(s0x.to_string().into_boxed_str());
+					let s = s.trim_start_matches("0x");
+					let pi_a_0 = U256::from(s);
+					return pi_a_0;
+				}
+
+				let pi_a_0 = sa[0].clone();
+				let pi_a_1 = sa[1].clone();
+
+				let pi_b_0 = sb[0][0].clone();
+				let pi_b_1 = sb[0][1].clone();
+				let pi_b_2 = sb[1][0].clone();
+				let pi_b_3 = sb[1][1].clone();
+
+				let pi_c_0 = sc[0].clone();
+				let pi_c_1 = sc[1].clone();
+
+				let pi_a_0 = get_u256(pi_a_0.as_str());
+				let pi_a_1 = get_u256(pi_a_1.as_str());
+
+				let pi_b_0 = get_u256(pi_b_0.as_str());
+				let pi_b_1 = get_u256(pi_b_1.as_str());
+				let pi_b_2 = get_u256(pi_b_2.as_str());
+				let pi_b_3 = get_u256(pi_b_3.as_str());
+
+				let pi_c_0 = get_u256(pi_c_0.as_str());
+				let pi_c_1 = get_u256(pi_c_1.as_str());
+
 				//get abi token to update client
-				let tm_header_abi_token = tm_header_abi_token(header)?;
+				let mut tm_header_abi_token = tm_header_abi_token(header)?;
+
+				let Token::Tuple(ref mut tokens) = tm_header_abi_token else {
+					return Err(ClientError::Other("tm_header_abi_token is not a tuple".to_string()))
+				};
+
+				tokens.extend(vec![
+					// previous client state
+					latest_client_state, // EthersToken::Bytes(latest_client_state),
+					// zk proof
+					EthersToken::Bytes(header.zk_proof.clone()),
+					// zk bitmask
+					EthersToken::Uint(header.zk_bitmask.into()),
+					// uint[2] _pA;
+					EthersToken::FixedArray(vec![
+						EthersToken::Uint(pi_a_0),
+						EthersToken::Uint(pi_a_1),
+					]),
+					// uint[2][2] _pB;
+					EthersToken::FixedArray(vec![
+						EthersToken::FixedArray(vec![
+							EthersToken::Uint(pi_b_0),
+							EthersToken::Uint(pi_b_1),
+						]),
+						EthersToken::FixedArray(vec![
+							EthersToken::Uint(pi_b_2),
+							EthersToken::Uint(pi_b_3),
+						]),
+					]),
+					// uint[2] _pC;
+					EthersToken::FixedArray(vec![
+						EthersToken::Uint(pi_c_0),
+						EthersToken::Uint(pi_c_1),
+					]),
+				]);
+
 				let tm_header_bytes = ethers_encode(&[tm_header_abi_token]);
 
 				let token = EthersToken::Tuple(vec![
-					//should be the same that we use to create client
-					//client id
+					// should be the same that we use to create client
+					// client id
 					EthersToken::String(client_id.to_string()),
-					//tm header
+					// tm header
 					EthersToken::Bytes(tm_header_bytes),
-					// previous client state
-					latest_client_state, // EthersToken::Bytes(latest_client_state),
 				]);
 
 				calls.push(self.yui.update_client_calldata(token).await);

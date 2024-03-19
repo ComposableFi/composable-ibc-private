@@ -311,7 +311,8 @@ pub async fn query_ready_and_timed_out_packets(
 					// If sink does not have a client height that is equal to or greater than the packet
 					// creation height, we can't send it yet, packet_info.height should represent the packet
 					// creation height on source chain
-					if packet_height > latest_source_height_on_sink.revision_height {
+					
+					if source.get_proof_height(Height::new(source_height.revision_number, packet_height)).await.revision_height > latest_source_height_on_sink.revision_height {
 						// Sink does not have client update required to prove recv packet message
 						log::debug!(target: "hyperspace", "Skipping packet as sink does not have client update required to prove recv packet message: {:?}", packet);
 						recv_packets_count.fetch_add(1, Ordering::SeqCst);
@@ -439,7 +440,8 @@ pub async fn query_ready_and_timed_out_packets(
 					let ack_height = acknowledgement.height.ok_or_else(|| {
 						Error::Custom(format!("Packet height not found for packet {packet:?}"))
 					})?;
-					if ack_height > latest_source_height_on_sink.revision_height {
+
+					if source.get_proof_height(Height::new(source_height.revision_number, ack_height)).await.revision_height > latest_source_height_on_sink.revision_height {
 						// Sink does not have client update required to prove acknowledgement packet message
 						log::trace!(target: "hyperspace", "Skipping acknowledgement for packet {:?} as sink does not have client update required to prove acknowledgement packet message", packet);
 						acks_packets_count.fetch_add(1, Ordering::SeqCst);

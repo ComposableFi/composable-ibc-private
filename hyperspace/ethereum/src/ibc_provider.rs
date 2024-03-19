@@ -60,7 +60,7 @@ use std::{
 use crate::{
 	chain::{
 		client_state_abi_token, client_state_from_abi_token, consensus_state_from_abi_token,
-		tm_header_from_abi_token,
+		prev_client_state_from_abi_token, tm_header_from_abi_token,
 	},
 	client::{run_updates_fetcher, ClientError, EthereumClient},
 	config::ContractName,
@@ -98,6 +98,7 @@ use icsxx_ethereum::{
 	client_message::{ClientMessage, Header},
 	client_state::ClientState,
 	consensus_state::ConsensusState,
+	Network,
 };
 use log::info;
 use pallet_ibc::light_clients::{
@@ -292,7 +293,7 @@ impl EthereumClient {
 		// First, we try to find an `UpdateClient` event at the given height...
 		let mut client_state = None;
 		let maybe_log = self
-			.get_logs_for_event_name::<UpdateClientHeightFilter>(
+			.get_logs_for_event_name::<UpdateClientFilter>(
 				self.contract_creation_block(),
 				at.revision_height,
 				&format!("event_data->>'client_id' = '{client_id}'"),
@@ -340,7 +341,7 @@ impl EthereumClient {
 							return Err(ClientError::Other("calldata should be bytes".to_string()))
 						};
 						let header = tm_header_from_abi_token(toks[1].clone())?;
-						let client_state_token = toks[2].clone();
+						let client_state_token = prev_client_state_from_abi_token(toks[1].clone())?;
 						let mut cs =
 							client_state_from_abi_token::<LocalClientTypes>(client_state_token)?;
 						if header.signed_header.header.height.value() >
@@ -487,6 +488,8 @@ impl EthereumClient {
 		});
 		if let Some(remove_up_to) = idx {
 			updates.drain(0..remove_up_to);
+		} else {
+			updates.clear();
 		}
 
 		if updates.is_empty() {
@@ -557,7 +560,7 @@ impl IbcProvider for EthereumClient {
 		counterparty: &T,
 	) -> Result<Vec<(Any, Height, Vec<IbcEvent>, UpdateType)>, anyhow::Error>
 	where
-		T: primitives::Chain,
+		T: Chain,
 	{
 		let client_id = self.client_id();
 		let latest_cp_height = counterparty.latest_height_and_timestamp().await.unwrap().0;
@@ -598,7 +601,7 @@ impl IbcProvider for EthereumClient {
 		}
 
 		let updates = self
-			.fetch_next_updates(counterparty, client_id, &client_state, latest_revision, 20)
+			.fetch_next_updates(counterparty, client_id, &client_state, latest_revision, 50)
 			.await
 			.unwrap();
 
@@ -641,7 +644,7 @@ impl IbcProvider for EthereumClient {
 		// First, we try to find an `UpdateClient` event at the given height...
 		let mut consensus_state = None;
 		let maybe_log = self
-			.get_logs_for_event_name::<UpdateClientHeightFilter>(
+			.get_logs_for_event_name::<UpdateClientFilter>(
                 self.contract_creation_block(),
 				at.revision_height,
 				&format!(
@@ -770,6 +773,7 @@ impl IbcProvider for EthereumClient {
 		Ok(QueryConsensusStateResponse { consensus_state: Some(any), proof, proof_height })
 	}
 
+	// TODO: refactor ethereum `query_client_state`
 	async fn query_client_state(
 		&self,
 		at: Height,
@@ -779,7 +783,7 @@ impl IbcProvider for EthereumClient {
 		// First, we try to find an `UpdateClient` event at the given height...
 		let mut client_state = None;
 		let maybe_log = self
-			.get_logs_for_event_name::<UpdateClientHeightFilter>(
+			.get_logs_for_event_name::<UpdateClientFilter>(
 				self.contract_creation_block(),
 				at.revision_height,
 				&format!("event_data->>'client_id' = '{client_id}'"),
@@ -826,8 +830,10 @@ impl IbcProvider for EthereumClient {
 						let Token::Tuple(toks) = calldata else {
 							return Err(ClientError::Other("calldata should be bytes".to_string()))
 						};
+
 						let header = tm_header_from_abi_token(toks[1].clone())?;
-						let client_state_token = toks[2].clone();
+						let client_state_token = prev_client_state_from_abi_token(toks[1].clone())?;
+
 						let mut cs =
 							client_state_from_abi_token::<LocalClientTypes>(client_state_token)?;
 						if header.signed_header.header.height.value() >
@@ -1494,7 +1500,7 @@ impl IbcProvider for EthereumClient {
 		info!(target: "hyperspace_ethereum", "query_client_update_time_and_height: {client_id:?}, {client_height:?}");
 
 		let result = self
-			.get_logs_for_event_name::<UpdateClientHeightFilter>(
+			.get_logs_for_event_name::<UpdateClientFilter>(
 				self.contract_creation_block(),
 				BlockNumber::Latest,
 				&format!(
@@ -1508,7 +1514,7 @@ impl IbcProvider for EthereumClient {
 			Ok(v) => v,
 			Err(_) => {
 				 self
-					.get_logs_for_event_name::<CreateClientHeightFilter>(
+					.get_logs_for_event_name::<CreateClientFilter>(
 						self.contract_creation_block(),
 						BlockNumber::Latest,
 						&format!(
@@ -1808,7 +1814,7 @@ impl IbcProvider for EthereumClient {
 		&self,
 	) -> Result<(AnyClientState, AnyConsensusState), Self::Error> {
 		let sync_committee_prover = self.prover();
-		let block_id = "head";
+		let block_id = "finalized";
 		let block_header = sync_committee_prover.fetch_header(&block_id).await.map_err(|err| {
 			ClientError::Other(format!(
 				"failed to fetch header in initialize_client_state: {}",
@@ -1830,11 +1836,11 @@ impl IbcProvider for EthereumClient {
 		// sync_committee_prover.fetch_finalized_checkpoint().await.unwrap();
 
 		let epoch = state.current_justified_checkpoint.epoch;
-		let period_at_slot = compute_sync_committee_period_at_slot(block_header.slot);
-		info!(target: "hyperspace_ethereum", "Using init state period: {period_at_slot}");
+		let period_at_slot = compute_sync_committee_period_at_slot::<Network>(block_header.slot);
+		info!(target: "hyperspace_ethereum", "Using init state period: {period_at_slot}, slot: {}", block_header.slot);
 		let client_state = LightClientState {
 			finalized_header: block_header.clone(),
-			latest_finalized_epoch: compute_epoch_at_slot(block_header.slot),
+			latest_finalized_epoch: compute_epoch_at_slot::<Network>(block_header.slot),
 			current_sync_committee: state.current_sync_committee,
 			next_sync_committee: state.next_sync_committee,
 			state_period: period_at_slot,
