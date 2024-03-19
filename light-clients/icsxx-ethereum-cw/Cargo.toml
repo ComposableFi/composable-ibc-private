@@ -81,7 +81,7 @@ serde_json = { version = "1.0.93", default-features = false }
 backtraces = ["cosmwasm-std/backtraces"]
 # use library feature to disable all instantiate/execute/query exports
 library = []
-default = ["testnet"]
+default = []
 std = [
     "sp-runtime-interface/std",
     "sp-std/std",
