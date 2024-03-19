@@ -142,6 +142,7 @@ pub async fn deploy_yui_ibc_and_tendermint_client_fixture() -> DeployYuiIbcTende
 		yui_ibc.clone(),
 		"07-tendermint".to_string(),
 		"TendermintLightClientZK",
+		"Groth16VerifierAlwaysTrue",
 		client.clone(),
 	)
 	.await

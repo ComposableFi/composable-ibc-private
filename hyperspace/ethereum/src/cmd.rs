@@ -66,6 +66,9 @@ pub struct DeployClientCmd {
 	/// Name of the client contract
 	#[clap(long)]
 	pub client_name: String,
+	/// Name of the ZK proof verifier contract
+	#[clap(long)]
+	pub zk_verifier_name: String,
 }
 
 #[derive(Debug, Clone, Parser)]
@@ -141,6 +144,7 @@ impl DeployClientCmd {
 			yui_ibc.clone(),
 			self.client_type.clone(),
 			&self.client_name,
+			&self.zk_verifier_name,
 			client,
 		)
 		.await?;
