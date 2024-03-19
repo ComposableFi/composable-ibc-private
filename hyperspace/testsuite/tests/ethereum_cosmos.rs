@@ -422,6 +422,7 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 		zk_prover_remote_uri: "http://127.0.0.1:8000".to_string(),
 		zk_prover_allowed_delay_secs: 160,
 		zk_val_len: 1usize,
+		is_mock_zk: true,
 	};
 	let chain_b = CosmosClient::<()>::new(config_b.clone()).await.unwrap();
 
