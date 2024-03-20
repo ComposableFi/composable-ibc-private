@@ -115,10 +115,24 @@ where
 		client_message: Self::ClientMessage,
 	) -> Result<(), Ics02Error> {
 		match client_message {
-			ClientMessage::Header(_header) => {
+			ClientMessage::Header(header) => {
 				// TODO: should we verify twice (also in update_state)?
 				// let _ = verify_sync_committee_attestation(client_state.inner, header.inner)
 				// 	.map_err(|e| Ics02Error::implementation_specific(e.to_string()))?;
+
+				// Verify sync committee has super majority participants
+				let sync_committee_bits = header.inner.sync_aggregate.sync_committee_bits;
+				let sync_aggregate_participants: u64 =
+					sync_committee_bits.iter().as_bitslice().count_ones() as u64;
+
+				// TODO: there is an error in the crate, that checks for 2/3, but it should be 2/3 +
+				// 1. Remove the check when it's fixed: https://github.com/polytope-labs/hyperbridge/pull/129
+				if sync_aggregate_participants < ((2 * sync_committee_bits.len() as u64) / 3) + 1 {
+					Err(Ics02Error::implementation_specific(
+						sync_committee_verifier::error::Error::SyncCommitteeParticipantsTooLow
+							.to_string(),
+					))?
+				}
 			},
 			ClientMessage::Misbehaviour(Misbehaviour { never }) => match never {},
 		}

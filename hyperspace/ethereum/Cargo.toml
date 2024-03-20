@@ -20,9 +20,9 @@ icsxx-ethereum = { path = "../../light-clients/icsxx-ethereum" }
 pallet-ibc = { path = "../../contracts/pallet-ibc" }
 hyperspace-cosmos = { path = "../cosmos" }
 
-sync-committee-primitives = { git = "https://github.com/polytope-labs/hyperbridge", rev = "c3e940c60b718eaf5ac02a96c4801814a555dcf7" }
-sync-committee-verifier = { git = "https://github.com/polytope-labs/hyperbridge", rev = "c3e940c60b718eaf5ac02a96c4801814a555dcf7" }
-sync-committee-prover = { git = "https://github.com/polytope-labs/hyperbridge", rev = "c3e940c60b718eaf5ac02a96c4801814a555dcf7" }
+sync-committee-primitives = { git = "https://github.com/polytope-labs/hyperbridge", rev = "963cdb379480b3e8d6eed7e56aac8c110da38c84" }
+sync-committee-verifier = { git = "https://github.com/polytope-labs/hyperbridge", rev = "963cdb379480b3e8d6eed7e56aac8c110da38c84" }
+sync-committee-prover = { git = "https://github.com/polytope-labs/hyperbridge", rev = "963cdb379480b3e8d6eed7e56aac8c110da38c84" }
 #light-client-common = { path = "../common"  }
 ssz-rs = { git = "https://github.com/polytope-labs/ssz-rs", branch = "main" }
 
@@ -82,3 +82,7 @@ mainnet = [
     "icsxx-ethereum/mainnet"
 ]
 no_beacon = []
+
+[[bin]]
+name = "eth-utils"
+path = "bin/eth_utils.rs"

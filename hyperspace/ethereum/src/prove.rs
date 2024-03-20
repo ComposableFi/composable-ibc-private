@@ -121,7 +121,7 @@ pub async fn fetch_light_client_update2(
 		block_id
 	};
 	let mut block = prover.fetch_block(&slot.to_string()).await?;
-	let min_signatures = (2 * SYNC_COMMITTEE_SIZE) / 3;
+	let min_signatures = (2 * SYNC_COMMITTEE_SIZE) / 3 + 1;
 	loop {
 		debug!(target: debug_target, "Trying block: {}, current trusted: {}", block.slot, client_state.finalized_header.slot);
 		// Some checks on the epoch finalized by the signature block
@@ -237,7 +237,7 @@ pub async fn fetch_light_client_update(
 		.fetch_block(&(client_state.finalized_header.slot + 32).to_string())
 		.await?;
 	let mut next_block = block.clone();
-	let min_signatures = (2 * SYNC_COMMITTEE_SIZE) / 3;
+	let min_signatures = (2 * SYNC_COMMITTEE_SIZE) / 3 + 1;
 	let state_period = client_state.state_period;
 	let mut found = false;
 	loop {
