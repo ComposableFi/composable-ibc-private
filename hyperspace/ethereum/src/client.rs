@@ -341,7 +341,7 @@ impl EthereumClient {
 	pub fn prover(&self) -> SyncCommitteeProver<Network> {
 		let mut string = self.config.beacon_rpc_url.to_string();
 		string.pop();
-		SyncCommitteeProver::new(string)
+		SyncCommitteeProver::new(vec![string])
 	}
 
 	pub fn contract_creation_block(&self) -> BlockNumber {
