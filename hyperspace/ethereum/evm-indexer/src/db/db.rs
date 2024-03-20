@@ -1,4 +1,4 @@
-use std::{cmp::min, collections::HashSet};
+use std::{cmp::min, collections::HashSet, time::Duration};
 
 use anyhow::Result;
 use field_count::FieldCount;
@@ -36,6 +36,7 @@ impl Database {
 
 		let db_conn = PgPoolOptions::new()
 			.max_connections(5000)
+			.acquire_timeout(Duration::from_secs(60))
 			.connect_with(connect_options)
 			.await
 			.expect("Unable to connect to the database");
