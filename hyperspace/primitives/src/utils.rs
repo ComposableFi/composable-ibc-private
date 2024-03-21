@@ -192,7 +192,7 @@ pub async fn create_channel(
 
 	let mut events = timeout_future(
 		future,
-		60 * 60,
+		60 * 60 * 2,
 		format!("Didn't see OpenConfirmChannel on {}", chain_b.name()),
 	)
 	.await;
