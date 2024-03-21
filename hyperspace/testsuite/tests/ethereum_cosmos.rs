@@ -393,7 +393,7 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 	let db_url = config_a.indexer_pg_url.clone();
 	let redis_url = config_a.indexer_redis_url.clone();
 	let indexer_handle = tokio::spawn(async move {
-		indexer::run_indexer(db_url, redis_url, config_a.ibc_core_diamond_address).await;
+		// indexer::run_indexer(db_url, redis_url, config_a.ibc_core_diamond_address).await;
 	});
 
 	let mut config_b = CosmosClientConfig {
@@ -425,9 +425,9 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 		zk_val_len: 1usize,
 		is_mock_zk: true,
 	};
-	let mut config_b: CosmosClientConfig =
-		toml::from_str(include_str!("../../../config/centauri-mainnet.toml")).unwrap();
-	// let chain_b = CosmosClient::<()>::new(config_b.clone()).await.unwrap();
+	// let mut config_b: CosmosClientConfig =
+	// 	toml::from_str(include_str!("../../../config/centauri-mainnet.toml")).unwrap();
+	let chain_b = CosmosClient::<()>::new(config_b.clone()).await.unwrap();
 	// let wasm_data = tokio::fs::read(&args.wasm_path).await.expect("Failed to read wasm file");
 	// let code_id = match chain_b.upload_wasm(wasm_data.clone()).await {
 	// 	Ok(code_id) => code_id,

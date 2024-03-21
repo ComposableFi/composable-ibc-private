@@ -89,9 +89,9 @@ pub struct EthereumClient {
 	/// Channels cleared for packet relay
 	pub channel_whitelist: Arc<Mutex<HashSet<(ChannelId, PortId)>>>,
 	/// Indexer Redis database
-	pub redis: redis::Client,
+	pub redis: Option<redis::Client>,
 	/// Indexer Postgres database
-	pub db_conn: sqlx::Pool<sqlx::Postgres>,
+	pub db_conn: Option<sqlx::Pool<sqlx::Postgres>>,
 	pub updates: Arc<AsyncMutex<Vec<Header>>>,
 	pub updates_fetcher_handle: Arc<JoinHandle<()>>,
 }
@@ -299,14 +299,14 @@ impl EthereumClient {
 		let mut connect_options: PgConnectOptions = config.indexer_pg_url.parse().unwrap();
 		connect_options.disable_statement_logging();
 
-		let db_conn = PgPoolOptions::new()
-			.max_connections(5000)
-			.connect_with(connect_options)
-			.await
-			.expect("Unable to connect to the database");
+		// let db_conn = PgPoolOptions::new()
+		// 	.max_connections(5000)
+		// 	.connect_with(connect_options)
+		// 	.await
+		// 	.expect("Unable to connect to the database");
 
-		let redis = redis::Client::open(config.indexer_redis_url.clone())
-			.expect("Unable to connect with Redis server");
+		// let redis = redis::Client::open(config.indexer_redis_url.clone())
+		// 	.expect("Unable to connect with Redis server");
 		let common_state = CommonClientState::from_config(&config.common);
 
 		let updates_fetcher_handle = tokio::spawn(async move {});
@@ -323,9 +323,9 @@ impl EthereumClient {
 				config.channel_whitelist.clone().into_iter().collect(),
 			)),
 			config,
-			db_conn,
+			db_conn: None,
 			updates: Arc::new(Default::default()),
-			redis,
+			redis: None,
 			updates_fetcher_handle: Arc::new(updates_fetcher_handle),
 		})
 	}

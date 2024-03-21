@@ -15,7 +15,8 @@ use sqlx::{
 
 impl EthereumClient {
 	pub fn db(&self) -> &sqlx::Pool<sqlx::Postgres> {
-		&self.db_conn
+		// &self.db_conn
+		panic!()
 	}
 
 	pub async fn get_logs_for_event_name<T: DeserializeOwned + EthEvent>(
