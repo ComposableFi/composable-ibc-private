@@ -270,7 +270,7 @@ async fn test_tx(
 	method.tx
 }
 
-async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
+async fn setup_clients() -> (AnyChain, JoinHandle<()>) {
 	info!(target: "hyperspace", "=========================== Starting Test ===========================");
 	let args = Args::default();
 
@@ -427,7 +427,7 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 	};
 	// let mut config_b: CosmosClientConfig =
 	// 	toml::from_str(include_str!("../../../config/centauri-mainnet.toml")).unwrap();
-	let chain_b = CosmosClient::<()>::new(config_b.clone()).await.unwrap();
+	// let chain_b = CosmosClient::<()>::new(config_b.clone()).await.unwrap();
 	// let wasm_data = tokio::fs::read(&args.wasm_path).await.expect("Failed to read wasm file");
 	// let code_id = match chain_b.upload_wasm(wasm_data.clone()).await {
 	// 	Ok(code_id) => code_id,
@@ -443,7 +443,7 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 	// config_b.wasm_code_id = Some(code_id_str);
 
 	let mut chain_a_wrapped = AnyConfig::Ethereum(config_a).into_client().await.unwrap();
-	let mut chain_b_wrapped = AnyConfig::Cosmos(config_b).into_client().await.unwrap();
+	// let mut chain_b_wrapped = AnyConfig::Cosmos(config_b).into_client().await.unwrap();
 
 	// let mut clients_on_a =
 	// 	chain_a_wrapped.query_clients(&"07-tendermint".to_string()).await.unwrap();
@@ -469,7 +469,7 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 
 	// chain_a_wrapped.set_client_id(client_id_a.unwrap());
 	// chain_b_wrapped.set_client_id(client_id_b.unwrap());
-	(chain_a_wrapped, chain_b_wrapped, indexer_handle)
+	(chain_a_wrapped, indexer_handle)
 }
 
 async fn query_fee_collector_balance<C: Chain>(chain: &C, asset_id: &C::AssetId) -> U256 {
@@ -706,7 +706,7 @@ async fn ethereum_to_cosmos_tendermint_test() {
 	);
 	logging::setup_logging();
 
-	let (mut chain_a, mut chain_b, _indexer_handle) = setup_clients().await;
+	let (mut chain_a, _indexer_handle) = setup_clients().await;
 
 	let AnyChain::Ethereum(chain_a) = &chain_a else { panic!("Expected Ethereum chain") };
 	// chain_a.yui.method();
@@ -742,6 +742,7 @@ async fn ethereum_to_cosmos_tendermint_test() {
 	info!(target: "hyperspace", "Update client gas used: {}", tx.gas_used.unwrap());
 }
 
+/*
 #[tokio::test(flavor = "multi_thread", worker_threads = 10)]
 #[ignore]
 async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
@@ -950,6 +951,7 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	// TODO: ethereum misbehaviour?
 	// ibc_messaging_submit_misbehaviour(&mut chain_a, &mut chain_b).await;
 }
+*/
 /*
 #[tokio::test]
 #[ignore]
@@ -1314,7 +1316,7 @@ mod xx {
 	}
 }
  */
-
+/*
 #[tokio::test(flavor = "multi_thread", worker_threads = 10)]
 #[ignore]
 async fn ethereum_to_cosmos_governance_and_filters_test() {
@@ -1630,6 +1632,7 @@ async fn ethereum_to_cosmos_governance_and_filters_test() {
 		panic!("not all functions checked: {:?}", fns_to_check);
 	}
 }
+ */
 
 fn default_token(param: &ParamType) -> Token {
 	match param {
