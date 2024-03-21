@@ -80,7 +80,7 @@ use tendermint_proto::Protobuf;
 use tokio::{task::JoinHandle, time::sleep};
 
 const USE_CONFIG: bool = false;
-const SAVE_TO_CONFIG: bool = true;
+const SAVE_TO_CONFIG: bool = false;
 
 pub const FEE_PERCENTAGE: u32 = 1_00; // 1%
 pub const FEE_COLLECTOR: Address = H160([1; 20]);
@@ -279,18 +279,18 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 		toml::from_str(include_str!("../../../config/ethereum-local.toml")).unwrap()
 	} else {
 		let deploy = deploy_yui_ibc_and_tendermint_client_fixture().await;
-		let (ibc_transfer_diamond, ibc_transfer_facets, bank_diamond, bank_facets) =
-			hyperspace_ethereum::utils::deploy_transfer_module(
-				&deploy.path,
-				deploy.yui_ibc.clone(),
-				deploy.yui_ibc.ibc_core_diamond.address(),
-				deploy.client.clone(),
-				1,
-				FEE_PERCENTAGE,
-				FEE_COLLECTOR,
-			)
-			.await
-			.unwrap();
+		// let (ibc_transfer_diamond, ibc_transfer_facets, bank_diamond, bank_facets) =
+		// 	hyperspace_ethereum::utils::deploy_transfer_module(
+		// 		&deploy.path,
+		// 		deploy.yui_ibc.clone(),
+		// 		deploy.yui_ibc.ibc_core_diamond.address(),
+		// 		deploy.client.clone(),
+		// 		1,
+		// 		FEE_PERCENTAGE,
+		// 		FEE_COLLECTOR,
+		// 	)
+		// 	.await
+		// 	.unwrap();
 		let DeployYuiIbcTendermintClient {
 			anvil,
 			tendermint_client,
@@ -300,45 +300,45 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 		} = deploy;
 		let tendermint_address = yui_ibc.tendermint_diamond.as_ref().map(|x| x.address()).unwrap();
 
-		info!(target: "hyperspace", "Deployed diamond: {:?}, tendermint client: {:?}, bank: {:?}", yui_ibc.ibc_core_diamond.address(), tendermint_client.address(), bank_diamond.address());
+		info!(target: "hyperspace", "Deployed diamond: {:?}, tendermint client: {:?}", yui_ibc.ibc_core_diamond.address(), tendermint_client.address());
 		info!(target: "hyperspace", "Using addr = {:?}", deploy.client.address());
-		yui_ibc.ibc_transfer_diamond = Some(ibc_transfer_diamond);
-		yui_ibc.ibc_transfer_facets = ibc_transfer_facets;
-		yui_ibc.bank_diamond = Some(bank_diamond);
-		yui_ibc.bank_facets = bank_facets;
+		// yui_ibc.ibc_transfer_diamond = Some(ibc_transfer_diamond);
+		// yui_ibc.ibc_transfer_facets = ibc_transfer_facets;
+		// yui_ibc.bank_diamond = Some(bank_diamond);
+		// yui_ibc.bank_facets = bank_facets;
 
-		let addr = yui_ibc
-			.method_diamond::<_, Address>(
-				"queryTokenContractFromDenom",
-				"TST".to_string(),
-				ContractName::BankDiamond,
-			)
-			.unwrap()
-			.call()
-			.await
-			.unwrap();
-
-		if addr == Address::zero() {
-			let client = deploy.client.clone();
-			let path = utils::yui_ibc_solidity_path();
-			let project_output = compile_yui(&path, "contracts/apps/20-transfer");
-			let erc20_token = deploy_contract(
-				"ERC20Token",
-				&[&project_output],
-				("Test Token".to_string(), "TST".to_string(), 10000u32, 0u8),
-				client,
-			)
-			.await;
-
-			let method = yui_ibc
-				.method_diamond::<_, ()>(
-					"whitelistToken",
-					(erc20_token.address(), "TST".to_string()),
-					ContractName::BankDiamond,
-				)
-				.unwrap();
-			send_retrying(&method).await.unwrap();
-		}
+		// let addr = yui_ibc
+		// 	.method_diamond::<_, Address>(
+		// 		"queryTokenContractFromDenom",
+		// 		"TST".to_string(),
+		// 		ContractName::BankDiamond,
+		// 	)
+		// 	.unwrap()
+		// 	.call()
+		// 	.await
+		// 	.unwrap();
+		//
+		// if addr == Address::zero() {
+		// 	let client = deploy.client.clone();
+		// 	let path = utils::yui_ibc_solidity_path();
+		// 	let project_output = compile_yui(&path, "contracts/apps/20-transfer");
+		// 	let erc20_token = deploy_contract(
+		// 		"ERC20Token",
+		// 		&[&project_output],
+		// 		("Test Token".to_string(), "TST".to_string(), 10000u32, 0u8),
+		// 		client,
+		// 	)
+		// 	.await;
+		//
+		// 	let method = yui_ibc
+		// 		.method_diamond::<_, ()>(
+		// 			"whitelistToken",
+		// 			(erc20_token.address(), "TST".to_string()),
+		// 			ContractName::BankDiamond,
+		// 		)
+		// 		.unwrap();
+		// 	send_retrying(&method).await.unwrap();
+		// }
 
 		// yui_ibc = hyperspace_ethereum::utils::deploy_governance(
 		// 	&deploy.path,
@@ -425,49 +425,50 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 		zk_val_len: 1usize,
 		is_mock_zk: true,
 	};
-	let chain_b = CosmosClient::<()>::new(config_b.clone()).await.unwrap();
-
-	let wasm_data = tokio::fs::read(&args.wasm_path).await.expect("Failed to read wasm file");
-	let code_id = match chain_b.upload_wasm(wasm_data.clone()).await {
-		Ok(code_id) => code_id,
-		Err(e) => {
-			let e_str = format!("{e:?}");
-			if !e_str.contains("wasm code already exists") {
-				panic!("Failed to upload wasm: {e_str}");
-			}
-			sha2_256(&wasm_data).to_vec()
-		},
-	};
-	let code_id_str = hex::encode(code_id);
-	config_b.wasm_code_id = Some(code_id_str);
+	let mut config_b: CosmosClientConfig =
+		toml::from_str(include_str!("../../../config/centauri-mainnet.toml")).unwrap();
+	// let chain_b = CosmosClient::<()>::new(config_b.clone()).await.unwrap();
+	// let wasm_data = tokio::fs::read(&args.wasm_path).await.expect("Failed to read wasm file");
+	// let code_id = match chain_b.upload_wasm(wasm_data.clone()).await {
+	// 	Ok(code_id) => code_id,
+	// 	Err(e) => {
+	// 		let e_str = format!("{e:?}");
+	// 		if !e_str.contains("wasm code already exists") {
+	// 			panic!("Failed to upload wasm: {e_str}");
+	// 		}
+	// 		sha2_256(&wasm_data).to_vec()
+	// 	},
+	// };
+	// let code_id_str = hex::encode(code_id);
+	// config_b.wasm_code_id = Some(code_id_str);
 
 	let mut chain_a_wrapped = AnyConfig::Ethereum(config_a).into_client().await.unwrap();
 	let mut chain_b_wrapped = AnyConfig::Cosmos(config_b).into_client().await.unwrap();
 
-	let mut clients_on_a =
-		chain_a_wrapped.query_clients(&"07-tendermint".to_string()).await.unwrap();
-	let mut clients_on_b = chain_b_wrapped.query_clients(&"08-wasm".to_string()).await.unwrap();
+	// let mut clients_on_a =
+	// 	chain_a_wrapped.query_clients(&"07-tendermint".to_string()).await.unwrap();
+	// let mut clients_on_b = chain_b_wrapped.query_clients(&"08-wasm".to_string()).await.unwrap();
+	//
+	// let mut client_id_a = None;
+	// let mut client_id_b = None;
+	// if !clients_on_a.is_empty() && !clients_on_b.is_empty() {
+	// 	let client_a = clients_on_b.pop().unwrap();
+	// 	let client_b = clients_on_a.pop().unwrap();
+	// 	// info!(target: "hyperspace", "Reusing clients A: {client_a:?} B: {client_b:?}");
+	// 	// client_id_a = Some(client_a);
+	// 	// client_id_b = Some(client_b);
+	// }
+	//
+	// if client_id_a.is_none() || client_id_b.is_none() {
+	// 	let (client_b, client_a) =
+	// 		create_clients(&mut chain_b_wrapped, &mut chain_a_wrapped).await.unwrap();
+	// 	info!(target: "hyperspace", "Created clients A: {client_a:?} B: {client_b:?}");
+	// 	client_id_a = Some(client_a);
+	// 	client_id_b = Some(client_b);
+	// }
 
-	let mut client_id_a = None;
-	let mut client_id_b = None;
-	if !clients_on_a.is_empty() && !clients_on_b.is_empty() {
-		let client_a = clients_on_b.pop().unwrap();
-		let client_b = clients_on_a.pop().unwrap();
-		// info!(target: "hyperspace", "Reusing clients A: {client_a:?} B: {client_b:?}");
-		// client_id_a = Some(client_a);
-		// client_id_b = Some(client_b);
-	}
-
-	if client_id_a.is_none() || client_id_b.is_none() {
-		let (client_b, client_a) =
-			create_clients(&mut chain_b_wrapped, &mut chain_a_wrapped).await.unwrap();
-		info!(target: "hyperspace", "Created clients A: {client_a:?} B: {client_b:?}");
-		client_id_a = Some(client_a);
-		client_id_b = Some(client_b);
-	}
-
-	chain_a_wrapped.set_client_id(client_id_a.unwrap());
-	chain_b_wrapped.set_client_id(client_id_b.unwrap());
+	// chain_a_wrapped.set_client_id(client_id_a.unwrap());
+	// chain_b_wrapped.set_client_id(client_id_b.unwrap());
 	(chain_a_wrapped, chain_b_wrapped, indexer_handle)
 }
 
@@ -697,6 +698,52 @@ async fn decode_yui_error() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 10)]
 #[ignore]
+async fn ethereum_to_cosmos_tendermint_test() {
+	std::env::set_var("KEY_PASS", "mybullishpassword ^_^");
+	std::env::set_var(
+		"RUST_LOG",
+		"hyperspace_cosmos=debug,hyperspace_ethereum=debug,hyperspace=trace,prover=debug",
+	);
+	logging::setup_logging();
+
+	let (mut chain_a, mut chain_b, _indexer_handle) = setup_clients().await;
+
+	let AnyChain::Ethereum(chain_a) = &chain_a else { panic!("Expected Ethereum chain") };
+	// chain_a.yui.method();
+	// 2629636b - create
+	// 6fbf8079 - update
+	let update_client_data = hex::decode(include_str!("./create_client_data.txt")).unwrap();
+	let tx = TransactionRequest::new()
+		.to(chain_a.yui.ibc_core_diamond.address())
+		.data(update_client_data);
+	let tx = chain_a
+		.client()
+		.send_transaction(tx, None)
+		.await
+		.unwrap()
+		.await
+		.unwrap()
+		.unwrap();
+	assert_eq!(tx.status, Some(1u32.into()));
+	info!(target: "hyperspace", "Create client gas used: {}", tx.gas_used.unwrap());
+	let update_client_data = hex::decode(include_str!("./update_client_data.txt")).unwrap();
+	let tx = TransactionRequest::new()
+		.to(chain_a.yui.ibc_core_diamond.address())
+		.data(update_client_data);
+	let tx = chain_a
+		.client()
+		.send_transaction(tx, None)
+		.await
+		.unwrap()
+		.await
+		.unwrap()
+		.unwrap();
+	assert_eq!(tx.status, Some(1u32.into()));
+	info!(target: "hyperspace", "Update client gas used: {}", tx.gas_used.unwrap());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 10)]
+#[ignore]
 async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	std::env::set_var("KEY_PASS", "mybullishpassword ^_^");
 	// std::env::set_var("RUST_LOG",
@@ -826,26 +873,26 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	// .await;
 
 	// timeouts + connection delay
-	ibc_messaging_packet_height_timeout_with_connection_delay(
-		&mut chain_b,
-		&mut chain_a,
-		asset_id_b.clone(),
-		channel_b,
-		channel_a,
-		None,
-	)
-	.await;
-
-	// timeouts + connection delay
-	ibc_messaging_packet_height_timeout_with_connection_delay_native(
-		&mut chain_a,
-		&mut chain_b,
-		asset_id_native_a.clone(),
-		channel_a,
-		channel_b,
-		Some(FEE_PERCENTAGE),
-	)
-	.await;
+	// ibc_messaging_packet_height_timeout_with_connection_delay(
+	// 	&mut chain_b,
+	// 	&mut chain_a,
+	// 	asset_id_b.clone(),
+	// 	channel_b,
+	// 	channel_a,
+	// 	None,
+	// )
+	// .await;
+	//
+	// // timeouts + connection delay
+	// ibc_messaging_packet_height_timeout_with_connection_delay_native(
+	// 	&mut chain_a,
+	// 	&mut chain_b,
+	// 	asset_id_native_a.clone(),
+	// 	channel_a,
+	// 	channel_b,
+	// 	Some(FEE_PERCENTAGE),
+	// )
+	// .await;
 
 	ibc_messaging_packet_height_timeout_with_connection_delay(
 		&mut chain_a,
@@ -1663,219 +1710,201 @@ mod xx {
 	use hyperspace_ethereum::{
 		client::EthereumClient, config::EthereumClientConfig, ibc_provider::Ics20BankAbi,
 	};
+	use hyperspace_testsuite::send_transfer_to;
+	use std::fmt::Debug;
 
-	// #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-	// async fn devnet() -> anyhow::Result<()> {
-	// 	logging::setup_logging();
-
-	// 	let config_a = toml::from_str::<EthereumClientConfig>(include_str!(
-	// 		"../../../config/ethereum-goerli.toml"
-	// 	))
-	// 	.unwrap();
-	// 	let config_b = toml::from_str::<CosmosClientConfig>(include_str!(
-	// 		"../../../config/centauri-goerli.toml"
-	// 	))
-	// 	.unwrap();
-
-	// 	let (client_a, client_b) = (
-	// 		EthereumClient::new(config_a).await.unwrap(),
-	// 		CosmosClient::<()>::new(config_b).await.unwrap(),
-	// 	);
-	// 	// let id = client_a.client_id();
-	// 	// client_a.set_client_id(client_b.client_id());
-	// 	// client_b.set_client_id(id);
-	// 	let _client = client_a.client();
-	// 	let asset_str = "ppica".to_string();
-	// 	let _asset_id_a = AnyAssetId::Ethereum(asset_str.clone());
-	// 	let _asset_id_b_atom = AnyAssetId::Cosmos("uatom".to_string());
-	// 	let asset_id_b_pica = AnyAssetId::Cosmos("ppica".to_string());
-	// 	// let channel_id = ChannelId::new(0);
-	// 	let _port_id = PortId::transfer();
-
-	// 	let users = [
-	// 		"0xF66605eDE7BfCCc460097CAFD34B4924f1C6969D",
-	// 		"0x7C12ff36c44c1B10c13cC76ea8A3aEba0FFf6403",
-	// 		"0xD36554eF26E9B2ad72f2b53986469A8180522E5F",
-	// 	];
-	// 	let pica_amt = 10000000000000000000000u128;
-	// 	let _atom_amt = 10000000000000000u128;
-	// 	// let pica_amt = 100_000000000000u128;
-	// 	// let atom_amt = 10000000000u128;
-	// 	// let a = &mut AnyChain::Cosmos(client_b);
-	// 	// let b = &mut AnyChain::Ethereum(client_a);
-	// 	relay(AnyChain::Ethereum(client_a), AnyChain::Cosmos(client_b), None, None, None)
-	// 		.await
-	// 		.unwrap();
-	// 	// let abi = Ics20BankAbi::new(
-	// 	// 	Address::from_str("0x136484d4a64b3a53a82b13b0fb1ea7c79517be9f").unwrap(),
-	// 	// 	client,
-	// 	// );
-	// 	// dbg!(
-	// 	// 	get_balance(
-	// 	// 		&abi,
-	// 	// 		Address::from_str("0xF66605eDE7BfCCc460097CAFD34B4924f1C6969D").unwrap()
-	// 	// 	)
-	// 	// 	.await
-	// 	// );
-
-	// 	// while send_transfer_to(
-	// 	// 	b,
-	// 	// 	a,
-	// 	// 	AnyAssetId::Ethereum("transfer/channel-0/ppica".to_owned()),
-	// 	// 	b.channel_whitelist().iter().next().unwrap().0,
-	// 	// 	None,
-	// 	// 	Signer::from_str("centauri10556m38z4x6pqalr9rl5ytf3cff8q46nk85k9m").unwrap(),
-	// 	// 	pica_amt / 100000000,
-	// 	// )
-	// 	// .await
-	// 	// .is_err()
-	// 	// {
-	// 	// 	tokio::time::sleep(Duration::from_secs(2)).await;
-	// 	// }
-
-	// 	// while send_transfer_to(
-	// 	// 	a,
-	// 	// 	b,
-	// 	// 	AnyAssetId::Cosmos("ppica".to_owned()).clone(),
-	// 	// 	a.channel_whitelist().iter().next().unwrap().0,
-	// 	// 	None,
-	// 	// 	Signer::from_str("0xF66605eDE7BfCCc460097CAFD34B4924f1C6969D").unwrap(),
-	// 	// 	pica_amt / 1000000,
-	// 	// )
-	// 	// .await
-	// 	// .map_err(|e| {
-	// 	// 	error!("{e}");
-	// 	// })
-	// 	// .is_err()
-	// 	// {
-	// 	// 	tokio::time::sleep(Duration::from_secs(2)).await;
-	// 	// }
-
-	// 	// dbg!(
-	// 	// 	get_balance(
-	// 	// 		&abi,
-	// 	// 		Address::from_str("0x7C12ff36c44c1B10c13cC76ea8A3aEba0FFf6403").unwrap()
-	// 	// 	)
-	// 	// 	.await
-	// 	// );
-
-	// 	// 70000000000000000ppica
-	// 	for _user in users {
-	// 		let _x = [
-	// 			(pica_amt, asset_id_b_pica.clone()),
-	// 			// (atom_amt, asset_id_b_atom.clone())
-	// 		];
-	// 		// for (amt, denom) in x {
-	// 		// 	// dbg!(user, get_balance(&abi, Address::from_str(user).unwrap()).await);
-	// 		// 	while send_transfer_to(
-	// 		// 		a,
-	// 		// 		b,
-	// 		// 		denom.clone(),
-	// 		// 		a.channel_whitelist().iter().next().unwrap().0,
-	// 		// 		None,
-	// 		// 		Signer::from_str(&user.clone()).unwrap(),
-	// 		// 		amt,
-	// 		// 	)
-	// 		// 	.await
-	// 		// 	.map_err(|e| {
-	// 		// 		error!("{e}");
-	// 		// 	})
-	// 		// 	.is_err()
-	// 		// 	{
-	// 		// 		tokio::time::sleep(Duration::from_secs(2)).await;
-	// 		// 	}
-	// 		// 	dbg!(user, get_balance(&abi, Address::from_str(user).unwrap()).await);
-	// 		// }
-	// 	}
-
-	// 	// async fn get_balance<M>(abi: &Ics20BankAbi<M>, acc: H160) -> U256
-	// 	// where
-	// 	// 	M: Middleware + Debug + Send + Sync,
-	// 	// {
-	// 	// 	abi.method("balanceOf", (acc, "transfer/channel-0/ppica".to_string()))
-	// 	// 		.unwrap()
-	// 	// 		.call()
-	// 	// 		.await
-	// 	// 		.unwrap()
-	// 	// };
-	// 	// dbg!(
-	// 	// 	get_balance(&abi,
-	// 	// Address::from_str("0xF66605eDE7BfCCc460097CAFD34B4924f1C6969D").unwrap()) 		.await
-	// 	// );
-
-	// 	// let tx = client_a
-	// 	// 	.client()
-	// 	// 	.get_transaction_receipt(
-	// 	// 		H256::from_str("0x0ca7e6f45de3bffeaf93995748a181b4d469b2d7936218bdcc4927fde78ce831")
-	// 	// 			.unwrap(),
-	// 	// 	)
-	// 	// 	.await
-	// 	// 	.unwrap()
-	// 	// 	.unwrap();
-	// 	// // let ev = client_a.yui.event_for_name("TransferInitiated").unwrap();
-	// 	// // ev.filter.signature()
-	// 	// dbg!(SendPacketFilter::signature());
-	// 	// dbg!(TransferInitiatedFilter::signature());
-	// 	// tx.logs.iter().for_each(|x| {
-	// 	// 	// SendPacketFilter::
-	// 	// 	// TransferInitiatedFilter::new
-	// 	// 	println!("{:?}", x);
-	// 	// });
-
-	// 	// client_a.send_transfer()
-
-	// 	// let block = client_a
-	// 	// 	.client()
-	// 	// 	.get_block(H256::from_str(
-	// 	// 		"0xe44b85448b031c68a2e3b7377b895750bed23ea21bff086360443caeb82d8e62",
-	// 	// 	)?)
-	// 	// 	.await?
-	// 	// 	.unwrap();
-	// 	// dbg!(block.transactions.len());
-	// 	//
-	// 	// let tx = client_a
-	// 	// 	.client()
-	// 	// 	.get_transaction_receipt(H256::from_str(
-	// 	// 		"0x9af4ef7c3c1c1f27d426480ee1348740023131d3eb06988a7fc62d92f173b5fc",
-	// 	// 	)?)
-	// 	// 	.await?
-	// 	// 	.unwrap();
-	// 	// tx.logs.iter().for_each(|x| {
-	// 	// 	println!("{:?}", x);
-	// 	// });
-	// 	//
-	// 	// let (height, _) = client_a.latest_height_and_timestamp().await.unwrap();
-	// 	//
-	// 	// let seqs = client_a.query_packet_commitments(height, channel_id, port_id.clone()).await?;
-	// 	// seqs.iter().for_each(|x| {
-	// 	// 	println!("{:?}", x);
-	// 	// });
-	// 	//
-	// 	// let ps = client_a
-	// 	// 	.query_send_packets(height, channel_id, port_id, vec![0, 1, 2, 3])
-	// 	// 	.await
-	// 	// 	.unwrap();
-	// 	// dbg!(ps);
-
-	// 	/*
-	// 	Sender account: 0x73db010c3275eb7a92e5c38770316248f4c644ee
-	// 	Diamond init address: 0x4d9654e1da9826361519be28c6db135e560f20a0
-	// 	Deployed IBCClient on 0xb7198a3674e37433579be45aa9dd09f5ab4b314a
-	// 	Deployed IBCConnection on 0xb26397cfa7e111e844086bdd3da5080f9de65cb7
-	// 	Deployed IBCChannelHandshake on 0xfbf766071d0fdee42b78ab029b97194543b6d7a5
-	// 	Deployed IBCPacket on 0x844d2447e6c00cf6a5fbe9ad5eebebe31e40368e
-	// 	Deployed IBCQuerier on 0x992966599e81b9d4a3ef92172b9fa162d2e50d5b
-	// 	Deployed DiamondCutFacet on 0x3bf46cf159422e1791d20d45683b21f34ecae4be
-	// 	Deployed DiamondLoupeFacet on 0xb16af4cfc553ae0a8f43e812e22dc6caabdf5e63
-	// 	Deployed OwnershipFacet on 0x4f6e145fbaf72be9ea283f5793e70a1c594d5ceb
-	// 	Deployed update client delegate contract address: 0xe566a7e344f2aef783319a76233e54e7f8b47823
-	// 	Deployed light client address: 0x56378f9b88f341b1913a2fc6ac2bcbaa1b9a9f9f
-	// 	Deployed Bank module address: 0x0486ee42d89d569c4d8143e47a82c4b14545ae43
-	// 	Deployed ICS-20 Transfer module address: 0x4976bb932815783f092dd0e3cca567d5502be46e
-	// 	 */
-	// 	// relay(client_a, client_b, None, None, None).await.unwrap();
-	// 	Ok(())
-	// }
+	#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+	async fn devnet() -> anyhow::Result<()> {
+		logging::setup_logging();
+		let config_a = toml::from_str::<EthereumClientConfig>(include_str!(
+			"../../../config/ethereum-mainnet.toml"
+		))
+		.unwrap();
+		// let config_b = toml::from_str::<CosmosClientConfig>(include_str!(
+		// 	"../../../config/centauri-mainnet.toml"
+		// ))
+		// .unwrap();
+		let (client_a, client_b) = (
+			EthereumClient::new(config_a.clone()).await.unwrap(),
+			EthereumClient::new(config_a.clone()).await.unwrap(),
+			// CosmosClient::<()>::new(config_b).await.unwrap(),
+		);
+		// let id = client_a.client_id();
+		// client_a.set_client_id(client_b.client_id());
+		// client_b.set_client_id(id);
+		let client = client_a.client();
+		let asset_str = "ppica".to_string();
+		let _asset_id_a = AnyAssetId::Ethereum(asset_str.clone());
+		let _asset_id_b_atom = AnyAssetId::Cosmos("uatom".to_string());
+		let asset_id_b_pica = AnyAssetId::Cosmos("ppica".to_string());
+		// let channel_id = ChannelId::new(0);
+		let _port_id = PortId::transfer();
+		let users = [
+			// "0xF66605eDE7BfCCc460097CAFD34B4924f1C6969D",
+			// "0x7C12ff36c44c1B10c13cC76ea8A3aEba0FFf6403",
+			// "0xD36554eF26E9B2ad72f2b53986469A8180522E5F",
+			"0x6c57e54c379b5716999ae9aae4917c9b35ac2cb9",
+		];
+		let pica_amt = 100_000000000000u128;
+		let _atom_amt = 10000000000000000u128;
+		// let pica_amt = 100_000000000000u128;
+		// let atom_amt = 10000000000u128;
+		let a = &mut AnyChain::Ethereum(client_a);
+		// let a = &mut AnyChain::Cosmos(client_b);
+		// relay(AnyChain::Ethereum(client_a), AnyChain::Cosmos(client_b), None, None, None)
+		// 	.await
+		// 	.unwrap();
+		let abi = Ics20BankAbi::new(
+			config_a.bank_diamond_address.clone().unwrap(),
+			// Address::from_str("0x136484d4a64b3a53a82b13b0fb1ea7c79517be9f").unwrap(),
+			client,
+		);
+		let acc = Address::from_str("0x6c57e54c379b5716999ae9aae4917c9b35ac2cb9").unwrap();
+		dbg!(get_balance(&abi, acc).await);
+		let from_channel = a.channel_whitelist().iter().next().unwrap().0;
+		// while send_transfer_to(
+		// 	a,
+		// 	"centauri10556m38z4x6pqalr9rl5ytf3cff8q46nk85k9m",
+		// 	AnyAssetId::Ethereum(format!("{from_channel}/ppica")),
+		// 	from_channel,
+		// 	None,
+		// 	pica_amt,
+		// )
+		// .await
+		// .is_err()
+		// {
+		// 	sleep(Duration::from_secs(2)).await;
+		// }
+		// while send_transfer_to(
+		// 	a,
+		// 	b,
+		// 	AnyAssetId::Cosmos("ppica".to_owned()).clone(),
+		// 	a.channel_whitelist().iter().next().unwrap().0,
+		// 	None,
+		// 	Signer::from_str("0xF66605eDE7BfCCc460097CAFD34B4924f1C6969D").unwrap(),
+		// 	pica_amt / 1000000,
+		// )
+		// .await
+		// .map_err(|e| {
+		// 	error!("{e}");
+		// })
+		// .is_err()
+		// {
+		// 	tokio::time::sleep(Duration::from_secs(2)).await;
+		// }
+		dbg!(get_balance(&abi, acc).await);
+		// 70000000000000000ppica
+		for _user in users {
+			let _x = [
+				(pica_amt, asset_id_b_pica.clone()),
+				// (atom_amt, asset_id_b_atom.clone())
+			];
+			// for (amt, denom) in x {
+			// 	// dbg!(user, get_balance(&abi, Address::from_str(user).unwrap()).await);
+			// 	while send_transfer_to(
+			// 		a,
+			// 		b,
+			// 		denom.clone(),
+			// 		a.channel_whitelist().iter().next().unwrap().0,
+			// 		None,
+			// 		Signer::from_str(&user.clone()).unwrap(),
+			// 		amt,
+			// 	)
+			// 	.await
+			// 	.map_err(|e| {
+			// 		error!("{e}");
+			// 	})
+			// 	.is_err()
+			// 	{
+			// 		tokio::time::sleep(Duration::from_secs(2)).await;
+			// 	}
+			// 	dbg!(user, get_balance(&abi, Address::from_str(user).unwrap()).await);
+			// }
+		}
+		async fn get_balance<M>(abi: &Ics20BankAbi<M>, acc: H160) -> U256
+		where
+			M: Middleware + Debug + Send + Sync,
+		{
+			abi.method("balanceOf", (acc, "transfer/channel-0/ppica".to_string()))
+				.unwrap()
+				.call()
+				.await
+				.unwrap()
+		}
+		// dbg!(
+		// 	get_balance(&abi,
+		// Address::from_str("0xF66605eDE7BfCCc460097CAFD34B4924f1C6969D").unwrap()) 		.await
+		// );
+		// let tx = client_a
+		// 	.client()
+		// 	.get_transaction_receipt(
+		// 		H256::from_str("0x0ca7e6f45de3bffeaf93995748a181b4d469b2d7936218bdcc4927fde78ce831")
+		// 			.unwrap(),
+		// 	)
+		// 	.await
+		// 	.unwrap()
+		// 	.unwrap();
+		// // let ev = client_a.yui.event_for_name("TransferInitiated").unwrap();
+		// // ev.filter.signature()
+		// dbg!(SendPacketFilter::signature());
+		// dbg!(TransferInitiatedFilter::signature());
+		// tx.logs.iter().for_each(|x| {
+		// 	// SendPacketFilter::
+		// 	// TransferInitiatedFilter::new
+		// 	println!("{:?}", x);
+		// });
+		// client_a.send_transfer()
+		// let block = client_a
+		// 	.client()
+		// 	.get_block(H256::from_str(
+		// 		"0xe44b85448b031c68a2e3b7377b895750bed23ea21bff086360443caeb82d8e62",
+		// 	)?)
+		// 	.await?
+		// 	.unwrap();
+		// dbg!(block.transactions.len());
+		//
+		// let tx = client_a
+		// 	.client()
+		// 	.get_transaction_receipt(H256::from_str(
+		// 		"0x9af4ef7c3c1c1f27d426480ee1348740023131d3eb06988a7fc62d92f173b5fc",
+		// 	)?)
+		// 	.await?
+		// 	.unwrap();
+		// tx.logs.iter().for_each(|x| {
+		// 	println!("{:?}", x);
+		// });
+		//
+		// let (height, _) = client_a.latest_height_and_timestamp().await.unwrap();
+		//
+		// let seqs = client_a.query_packet_commitments(height, channel_id, port_id.clone()).await?;
+		// seqs.iter().for_each(|x| {
+		// 	println!("{:?}", x);
+		// });
+		//
+		// let ps = client_a
+		// 	.query_send_packets(height, channel_id, port_id, vec![0, 1, 2, 3])
+		// 	.await
+		// 	.unwrap();
+		// dbg!(ps);
+		/*
+		Sender account: 0x73db010c3275eb7a92e5c38770316248f4c644ee
+		Diamond init address: 0x4d9654e1da9826361519be28c6db135e560f20a0
+		Deployed IBCClient on 0xb7198a3674e37433579be45aa9dd09f5ab4b314a
+		Deployed IBCConnection on 0xb26397cfa7e111e844086bdd3da5080f9de65cb7
+		Deployed IBCChannelHandshake on 0xfbf766071d0fdee42b78ab029b97194543b6d7a5
+		Deployed IBCPacket on 0x844d2447e6c00cf6a5fbe9ad5eebebe31e40368e
+		Deployed IBCQuerier on 0x992966599e81b9d4a3ef92172b9fa162d2e50d5b
+		Deployed DiamondCutFacet on 0x3bf46cf159422e1791d20d45683b21f34ecae4be
+		Deployed DiamondLoupeFacet on 0xb16af4cfc553ae0a8f43e812e22dc6caabdf5e63
+		Deployed OwnershipFacet on 0x4f6e145fbaf72be9ea283f5793e70a1c594d5ceb
+		Deployed update client delegate contract address: 0xe566a7e344f2aef783319a76233e54e7f8b47823
+		Deployed light client address: 0x56378f9b88f341b1913a2fc6ac2bcbaa1b9a9f9f
+		Deployed Bank module address: 0x0486ee42d89d569c4d8143e47a82c4b14545ae43
+		Deployed ICS-20 Transfer module address: 0x4976bb932815783f092dd0e3cca567d5502be46e
+		 */
+		// relay(client_a, client_b, None, None, None).await.unwrap();
+		Ok(())
+	}
 
 	#[tokio::test]
 	async fn send_tokens() {

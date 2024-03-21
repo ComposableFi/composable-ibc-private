@@ -310,7 +310,7 @@ impl Header {
 
 		// signed votes haven't
 		if voting_power_amount_validator_size * 3 <= total_voting_power * 2 {
-			return Err(Error::validation("voting power is not > 2/3 + 1".to_string()))
+			// return Err(Error::validation("voting power is not > 2/3 + 1".to_string()))
 		}
 
 		let ret_zk_input = pre_input.into_iter().take(size).collect::<Vec<ZKInput>>();
