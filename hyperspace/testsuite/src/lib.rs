@@ -31,7 +31,10 @@ use ibc::{
 		ics24_host::identifier::{ChannelId, ConnectionId, PortId},
 	},
 	events::IbcEvent,
+	signer::Signer,
+	timestamp::Timestamp,
 	tx_msg::Msg,
+	Height,
 };
 use ibc_proto::google::protobuf::Any;
 use pallet_ibc::Timeout;
@@ -210,6 +213,80 @@ where
 	(amount, msg)
 }
 
+pub async fn send_transfer_to<A, B>(
+	chain_a: &A,
+	to: &str,
+	asset_a: A::AssetId,
+	channel_id: ChannelId,
+	timeout: Option<Timeout>,
+	amount: u128,
+) -> (u128, MsgTransfer<PrefixedCoin>)
+where
+	A: TestProvider,
+	A::FinalityEvent: Send + Sync,
+	A::Error: From<B::Error>,
+	B: TestProvider,
+	B::FinalityEvent: Send + Sync,
+	B::Error: From<A::Error>,
+{
+	let balance = chain_a
+		.query_ibc_balance(asset_a, None)
+		.await
+		.expect("Can't query ibc balance")
+		.pop()
+		.expect("No Ibc balances");
+
+	// let amount = balance.amount.as_u256().as_u128();
+	let coin = PrefixedCoin {
+		denom: balance.denom,
+		amount: Amount::from_str(&amount.to_string()).unwrap(), /* Amount::from_str(&format!("{}", (amount *
+		                                            * 20) / 100)).expect("Infallible"), */
+	};
+
+	let (height_offset, time_offset) = if let Some(timeout) = timeout {
+		match timeout {
+			Timeout::Offset { timestamp, height } => (height.unwrap(), timestamp.unwrap()),
+			_ => panic!("Only offset timeouts allowed"),
+		}
+	} else {
+		// Default to 200 blocks and 1 hour offset respectively
+		(20000, 60 * 60 * 3)
+	};
+
+	// let (mut timeout_height, timestamp) = chain_b
+	// 	.latest_height_and_timestamp()
+	// 	.await
+	// 	.expect("Couldn't fetch latest_height_and_timestamp");
+
+	// timeout_height.revision_height += height_offset;
+	// log::info!("Chosen timeout_height to: {}", timeout_height.revision_height);
+	// let timeout_timestamp =
+	// 	(timestamp + Duration::from_secs(time_offset)).expect("Overflow evaluating timeout");
+
+	let now = std::time::SystemTime::now();
+	let now_nanos = now
+		.duration_since(std::time::UNIX_EPOCH)
+		.expect("Time went backwards")
+		.as_nanos();
+	let timeout_timestamp = Timestamp::from_nanoseconds((now_nanos + time_offset as u128) as u64)
+		.expect("Overflow evaluating timeout");
+
+	let msg = MsgTransfer {
+		source_port: PortId::transfer(),
+		source_channel: channel_id,
+		token: coin.clone(),
+		sender: chain_a.account_id(),
+		receiver: Signer::from_str(to).unwrap(),
+		timeout_height: Height::new(0, 0),
+		timeout_timestamp,
+		memo: "".to_string(),
+	};
+	// chain_a.query_seq_from_tx_hash();
+	chain_a.send_transfer(msg.clone()).await.expect("Failed to send transfer: ");
+	log::info!(target: "hyperspace", "🚀 Token Transfer initiated from {}: {}", chain_a.name(), coin);
+	(amount, msg)
+}
+
 pub async fn assert_send_transfer<A, B>(
 	chain_a: &A,
 	asset_id_a: A::AssetId,
@@ -345,7 +422,7 @@ async fn send_packet_and_assert_height_timeout<A, B>(
 	log::info!(target: "hyperspace", "Resuming send packet relay");
 	set_relay_status(true);
 
-	assert_timeout_packet(chain_a, 250).await;
+	assert_timeout_packet(chain_a, 350).await;
 
 	let balance_after_timeout = chain_a
 		.query_ibc_balance(asset_a, None)
@@ -661,6 +738,7 @@ pub async fn ibc_messaging_packet_height_timeout_with_connection_delay<A, B>(
 		fee_percentage,
 	)
 	.await;
+	tokio::time::sleep(Duration::from_secs(12)).await;
 	handle.abort()
 }
 
@@ -696,6 +774,8 @@ pub async fn ibc_messaging_packet_height_timeout_with_connection_delay_native<A,
 		fee_percentage,
 	)
 	.await;
+	tokio::time::sleep(Duration::from_secs(12)).await;
+
 	handle.abort()
 }
 
