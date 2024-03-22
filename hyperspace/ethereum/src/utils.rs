@@ -1173,7 +1173,10 @@ where
 			selectors.len(),
 			selectors
 				.iter()
-				.map(|(_, selector)| format!("bytes4(hex\"{}\")", hex::encode(selector)))
+				.map(|(name, selector)| format!(
+					"bytes4({facet_name}.{name}.selector) /* 0x{} */",
+					hex::encode(selector)
+				))
 				.collect::<Vec<_>>()
 				.join(",\n"),
 		);
@@ -1417,10 +1420,10 @@ pub async fn deploy_transfer_module<M: Middleware, S: Signer>(
 }
 
 pub fn handle_gas_usage(receipt: &TransactionReceipt) {
-	if let Some(gas) = receipt.effective_gas_price {
-		info!("GAS: {gas}");
+	if let Some(gas) = receipt.gas_used {
+		debug!(target: "hyperspace", "GAS: {}", gas);
 	} else {
-		info!("GAS: {} (2)", receipt.gas_used.unwrap());
+		debug!(target: "hyperspace","GAS (cumulative): {}", receipt.cumulative_gas_used);
 	}
 }
 

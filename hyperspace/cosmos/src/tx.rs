@@ -126,6 +126,7 @@ pub async fn confirm_tx(rpc_client: &WebSocketClient, tx_hash: Hash) -> Result<H
 	if response_code.is_err() {
 		return Err(Error::from(format!("transaction {tx_hash} failed with code {response_code:?}")))
 	}
+	log::debug!(target: "hyperspace_cosmos", "Gas used: {}", response.tx_result.gas_used);
 	Ok(response.hash)
 }
 
