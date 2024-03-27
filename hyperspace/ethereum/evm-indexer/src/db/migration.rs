@@ -4,8 +4,14 @@ use sqlx::{
 };
 use std::path::PathBuf;
 
-const MIGRATION_PATHS: &[&str] = &["../../migrations/20230227201309_create_tables.sql"];
-const MIGRATIONS: &[&str] = &[include_str!("../../migrations/20230227201309_create_tables.sql")];
+const MIGRATION_PATHS: &[&str] = &[
+	"../../migrations/20230227201309_create_tables.sql",
+	"../../migrations/20240325142500_token_prices.sql",
+];
+const MIGRATIONS: &[&str] = &[
+	include_str!("../../migrations/20230227201309_create_tables.sql"),
+	include_str!("../../migrations/20240325142500_token_prices.sql"),
+];
 
 pub async fn migrate(db_conn: &Pool<Postgres>) -> Result<(), sqlx::Error> {
 	let migrations = MIGRATIONS

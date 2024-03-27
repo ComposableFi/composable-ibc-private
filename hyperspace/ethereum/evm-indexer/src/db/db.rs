@@ -489,6 +489,32 @@ impl Database {
 
 		Ok(())
 	}
+
+	pub async fn store_token_prices(&self, token_prices: &[(&str, f64, u8)]) -> Result<()> {
+		let connection = self.get_connection();
+
+		let chunks = get_chunks(token_prices.len(), 3);
+
+		for (start, end) in chunks {
+			let mut query_builder =
+				QueryBuilder::new("INSERT INTO token_prices (denom, price_usd, precision) ");
+
+			query_builder.push_values(&token_prices[start..end], |mut row, token_price| {
+				row.push_bind(token_price.0)
+					.push_bind(token_price.1)
+					.push_bind(token_price.2 as i16);
+			});
+
+			let query = query_builder.build();
+
+			query
+				.execute(connection)
+				.await
+				.expect("Unable to store token prices into database");
+		}
+
+		Ok(())
+	}
 }
 
 /// Ref: https://github.com/aptos-labs/aptos-core/blob/main/crates/indexer/src/database.rs#L32
