@@ -150,30 +150,6 @@
   },
   {
     "type": "function",
-    "name": "concatenateWithDelimiter",
-    "inputs": [
-      {
-        "name": "validators",
-        "type": "bytes[]",
-        "internalType": "bytes[]"
-      },
-      {
-        "name": "delimiter",
-        "type": "string",
-        "internalType": "string"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "string",
-        "internalType": "string"
-      }
-    ],
-    "stateMutability": "pure"
-  },
-  {
-    "type": "function",
     "name": "getClientState",
     "inputs": [
       {
@@ -407,12 +383,25 @@
   },
   {
     "type": "function",
+    "name": "setTendermintZKContract",
+    "inputs": [
+      {
+        "name": "_tendermintZK",
+        "type": "address",
+        "internalType": "contract TendermintZKContract"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
     "name": "setVerifier",
     "inputs": [
       {
         "name": "_verifier",
         "type": "address",
-        "internalType": "address"
+        "internalType": "contract AbstractVerifier"
       }
     ],
     "outputs": [],
@@ -457,7 +446,25 @@
         "internalType": "bytes"
       }
     ],
-    "outputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "tuple",
+        "internalType": "struct HeightData",
+        "components": [
+          {
+            "name": "revision_number",
+            "type": "uint64",
+            "internalType": "uint64"
+          },
+          {
+            "name": "revision_height",
+            "type": "uint64",
+            "internalType": "uint64"
+          }
+        ]
+      }
+    ],
     "stateMutability": "nonpayable"
   },
   {

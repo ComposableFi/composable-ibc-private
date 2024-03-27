@@ -308,7 +308,6 @@ impl EthereumClient {
 				let tx_hash = log
 					.transaction_hash
 					.ok_or(ClientError::Other("tx hash not found".to_string()))?;
-				let func = self.yui.function("updateClient")?;
 				let tx = self
 					.client()
 					.get_transaction(tx_hash)
@@ -332,6 +331,8 @@ impl EthereumClient {
 					let Token::Bytes(input) = input_tok else {
 						return Err(ClientError::Other("input token should be bytes".to_string()))
 					};
+					let func = self.yui.function("updateClient")?;
+					let subst_func = self.yui.function("substituteState")?;
 					if input[..4] == func.short_signature() {
 						let calldata = func
 							.decode_input(&input[4..])?
@@ -355,6 +356,11 @@ impl EthereumClient {
 						let tok_after = client_state_abi_token(&cs);
 						client_state = Some(Token::Bytes(encode(&[tok_after])).into());
 						// TODO: figure out how to distinguish between the same function calls
+						break
+					} else if input[..4] == subst_func.short_signature() {
+						let toks = subst_func.decode_input(&input[4..])?;
+						let client_state_token = toks[1].clone();
+						client_state = Some(client_state_token);
 						break
 					}
 				}
@@ -658,7 +664,6 @@ impl IbcProvider for EthereumClient {
 		match maybe_log {
 			Some((_, log)) => {
 				let tx_hash = log.transaction_hash.expect("tx hash should exist");
-				let func = self.yui.function("updateClient")?;
 				let tx =
 					self.client().get_transaction(tx_hash).await.unwrap().ok_or_else(|| {
 						ClientError::Other(format!("transaction not found: {}", tx_hash))
@@ -671,6 +676,8 @@ impl IbcProvider for EthereumClient {
 
 				for input_tok in batch_calldata.into_iter().rev() {
 					let Token::Bytes(input) = input_tok else { panic!() };
+					let func = self.yui.function("updateClient")?;
+					let subst_func = self.yui.function("substituteState")?;
 					if input[..4] == func.short_signature() {
 						let calldata = func.decode_input(&input[4..])?.pop().unwrap();
 						let Token::Tuple(toks) = calldata else { panic!() };
@@ -705,6 +712,12 @@ impl IbcProvider for EthereumClient {
 							proof,
 							proof_height,
 						})
+					} else if input[..4] == subst_func.short_signature() {
+						let toks = subst_func.decode_input(&input[4..])?;
+						let consensus_state_token = toks[2].clone();
+						consensus_state =
+							Some(consensus_state_from_abi_token(consensus_state_token)?);
+						break
 					}
 				}
 				// TODO: handle frozen height
@@ -798,7 +811,6 @@ impl IbcProvider for EthereumClient {
 				let tx_hash = log
 					.transaction_hash
 					.ok_or(ClientError::Other("tx hash not found".to_string()))?;
-				let func = self.yui.function("updateClient")?;
 				let tx = self
 					.client()
 					.get_transaction(tx_hash)
@@ -822,6 +834,8 @@ impl IbcProvider for EthereumClient {
 					let Token::Bytes(input) = input_tok else {
 						return Err(ClientError::Other("input token should be bytes".to_string()))
 					};
+					let func = self.yui.function("updateClient")?;
+					let subst_func = self.yui.function("substituteState")?;
 					if input[..4] == func.short_signature() {
 						let calldata = func
 							.decode_input(&input[4..])?
@@ -846,6 +860,13 @@ impl IbcProvider for EthereumClient {
 						}
 						client_state = Some(cs);
 						// TODO: figure out how to distinguish between the same function calls
+						break
+					} else if input[..4] == subst_func.short_signature() {
+						let toks = subst_func.decode_input(&input[4..])?;
+						let client_state_token = toks[1].clone();
+						client_state = Some(client_state_from_abi_token::<LocalClientTypes>(
+							client_state_token,
+						)?);
 						break
 					}
 				}

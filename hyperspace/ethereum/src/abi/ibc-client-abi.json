@@ -60,6 +60,29 @@
   },
   {
     "type": "function",
+    "name": "substituteState",
+    "inputs": [
+      {
+        "name": "clientId",
+        "type": "string",
+        "internalType": "string"
+      },
+      {
+        "name": "clientStateBytes",
+        "type": "bytes",
+        "internalType": "bytes"
+      },
+      {
+        "name": "consensusStateBytes",
+        "type": "bytes",
+        "internalType": "bytes"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
     "name": "updateClient",
     "inputs": [
       {
