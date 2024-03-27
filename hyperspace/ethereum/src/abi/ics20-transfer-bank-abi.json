@@ -93,7 +93,7 @@
         "internalType": "uint32"
       },
       {
-        "name": "feeConnector_",
+        "name": "feeCollector_",
         "type": "address",
         "internalType": "address"
       }
