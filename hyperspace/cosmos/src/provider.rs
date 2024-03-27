@@ -113,7 +113,7 @@ where
 			FinalityEvent::Tendermint { from: _, to } => to,
 		};
 		let client_id = self.client_id();
-		let latest_cp_height = counterparty.latest_height_and_timestamp().await?.0;
+		let (latest_cp_height, latest_cp_time) = counterparty.latest_height_and_timestamp().await?;
 		let latest_cp_client_state =
 			counterparty.query_client_state(latest_cp_height, client_id.clone()).await?;
 		let client_state_response = latest_cp_client_state
@@ -125,6 +125,10 @@ where
 		let latest_cp_client_height = client_state.latest_height().revision_height;
 		let latest_height = self.latest_height_and_timestamp().await?.0;
 		let latest_revision = latest_height.revision_number;
+
+		let (_, last_update_time) = counterparty
+			.query_client_update_time_and_height(client_id.clone(), client_state.latest_height())
+			.await?;
 
 		let max_timeout_proof_height =
 			query_maximum_height_for_timeout_proofs(self, counterparty).await;
@@ -215,6 +219,13 @@ where
 					.max()
 					.unwrap_or_else(|| Height::zero());
 
+			log::debug!(target: "hyperspace_cosmos", "Max event height: {:?}", max_event_height);
+
+			let time_passed_since_last_update = latest_cp_time.duration_since(&last_update_time).unwrap_or_else(|| {
+				log::warn!(target: "hyperspace-cosmos", "Last update time {last_update_time} > {latest_cp_time} (current time on the counterparty chain)", );
+				Duration::from_secs(0)
+			});
+
 			let mut continew = false;
 			let mut exist_at_least_one_proof = false;
 			for (i, (events, (update_header, mut update_type))) in block_events
@@ -225,10 +236,14 @@ where
 			{
 				// TODO: filter blocks so that they have at least self.zk_prover_api.zk_val_len
 				// signatures
-				if i == NUMBER_OF_BLOCKS_TO_PROCESS_PER_ITER as usize - 1 {
+				let height = update_header.height();
+				// Force update if the finality event height is reached and the client was not
+				// updated for the trusting period / 2 to avoid client expiration
+				if height.revision_height == finality_event_height.value() &&
+					time_passed_since_last_update > client_state.trusting_period / 2
+				{
 					update_type = UpdateType::Mandatory;
 				}
-				let height = update_header.height();
 
 				let mut is_request_ready = false;
 				let mut zk_proof = Vec::new();
