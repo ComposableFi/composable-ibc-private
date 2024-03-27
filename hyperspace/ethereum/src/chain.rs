@@ -553,7 +553,13 @@ fn tm_header_abi_token(
 				);
 
 				let s: Vec<u8> = signature.clone().unwrap().into();
-				let signature_bytes = EthersToken::Bytes(s.into());
+				assert_eq!(s.len(), 64);
+				// take the last 32 bytes of the signature and reverse to be compatible with the ZK
+				// verifier
+				let mut signature_bytes = s.clone();
+				let mut last_32_bytes = signature_bytes.split_off(32);
+				last_32_bytes.reverse();
+				let signature_bytes = EthersToken::Bytes(last_32_bytes.into());
 
 				let str_pub_key = hex::encode(validator_address.as_bytes());
 				info!(target: "hyperspace_ethereum", "BlockIdFlagCommit, h: {:?}, pub_key: {:?}", header.signed_header.header.height, str_pub_key);
@@ -578,7 +584,13 @@ fn tm_header_abi_token(
 				);
 
 				let s: Vec<u8> = signature.clone().unwrap().into();
-				let signature_bytes = EthersToken::Bytes(s.into());
+				assert_eq!(s.len(), 64);
+				// take the last 32 bytes of the signature and reverse to be compatible with the ZK
+				// verifier
+				let mut signature_bytes = s.clone();
+				let mut last_32_bytes = signature_bytes.split_off(32);
+				last_32_bytes.reverse();
+				let signature_bytes = EthersToken::Bytes(last_32_bytes.into());
 
 				let str_pub_key = hex::encode(validator_address.as_bytes());
 				info!(target: "hyperspace_ethereum", "BlockIdFlagNil, h: {:?}, pub_key: {:?}", header.signed_header.header.height, str_pub_key);
