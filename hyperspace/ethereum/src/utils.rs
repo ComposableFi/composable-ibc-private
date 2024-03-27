@@ -44,7 +44,7 @@ use ics23::{
 	commitment_proof::Proof, CommitmentProof, ExistenceProof, InnerOp, LeafOp, NonExistenceProof,
 };
 use icsxx_ethereum::utils::keccak256;
-use log::info;
+use log::{debug, info};
 use pallet_ibc::light_clients::HostFunctionsManager;
 use std::{
 	borrow::Borrow,
