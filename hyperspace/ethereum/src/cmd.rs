@@ -41,7 +41,7 @@ impl DeployCoreCmd {
 	) -> anyhow::Result<EthereumClientConfig> {
 		let client = config.client().await?;
 		let path = &self.yui_solidity_path;
-		let yui_ibc = deploy_ibc::<EthRpcClient>(path, client).await?;
+		let yui_ibc = deploy_ibc::<EthRpcClient>(path, client, false).await?;
 		config.ibc_core_diamond_address = Some(yui_ibc.ibc_core_diamond.address());
 		config.ibc_core_facets = yui_ibc
 			.ibc_core_facets

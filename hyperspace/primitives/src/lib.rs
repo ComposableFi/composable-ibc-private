@@ -35,7 +35,7 @@ use std::{
 	fmt::Debug,
 	pin::Pin,
 	str::FromStr,
-	sync::{Arc, Mutex},
+	sync::{atomic::AtomicUsize, Arc, Mutex},
 	time::{Duration, SystemTime},
 };
 use tokio::{sync::Mutex as AsyncMutex, task::JoinSet, time::sleep};
@@ -96,12 +96,16 @@ impl UpdateType {
 	}
 }
 
-fn default_skip_optional_client_updates() -> bool {
+const fn default_skip_optional_client_updates() -> bool {
 	true
 }
 
-fn max_packets_to_process() -> u32 {
+const fn default_max_packets_to_process() -> u32 {
 	50
+}
+
+const fn default_send_forced_update_on_packets_num() -> usize {
+	1
 }
 
 // TODO: move other fields like `client_id`, `connection_id`, etc. here
@@ -111,19 +115,33 @@ pub struct CommonClientConfig {
 	/// Skip optional client updates
 	#[serde(default = "default_skip_optional_client_updates")]
 	pub skip_optional_client_updates: bool,
-	#[serde(default = "max_packets_to_process")]
+	#[serde(default = "default_max_packets_to_process")]
 	pub max_packets_to_process: u32,
 	/// Minimal time that should pass between two client updates
 	#[serde(default)]
 	pub client_update_interval_sec: u32,
+	/// If number of pending packets reaches this number, then force update the client,
+	/// regardless of the [`client_update_interval`] value.
+	#[serde(default = "default_send_forced_update_on_packets_num")]
+	pub send_forced_update_on_packets_num: usize,
+	/// Pass or skip the packet depending on the result of [`Chain::is_acceptable_packet`].
+	/// This can be used, for example, to skip transfer packets with too low amounts.
+	#[serde(default)]
+	pub skip_unacceptable_packets: bool,
+	/// Minimal price in USD for a transfer packet to be accepted.
+	#[serde(default)]
+	pub min_transfer_price_usd: f64,
 }
 
 impl Default for CommonClientConfig {
 	fn default() -> Self {
 		Self {
 			skip_optional_client_updates: default_skip_optional_client_updates(),
-			max_packets_to_process: max_packets_to_process(),
+			max_packets_to_process: default_max_packets_to_process(),
 			client_update_interval_sec: 10,
+			send_forced_update_on_packets_num: 1,
+			skip_unacceptable_packets: false,
+			min_transfer_price_usd: 0.0,
 		}
 	}
 }
@@ -151,6 +169,14 @@ pub struct CommonClientState {
 	pub client_update_interval: Duration,
 	/// Last time when client was updated
 	pub last_client_update_time: SystemTime,
+	/// If number of pending packets reaches this number, then force update the client,
+	/// regardless of the [`client_update_interval`] value.
+	pub send_forced_update_on_packets_num: usize,
+	/// Pass or skip the packet depending on the result of [`Chain::is_acceptable_packet`].
+	/// This can be used, for example, to skip transfer packets with too low amounts.
+	pub skip_unacceptable_packets: bool,
+	/// Number of pending packets
+	pub pending_packets_num: Arc<AtomicUsize>,
 }
 
 impl Default for CommonClientState {
@@ -166,6 +192,9 @@ impl Default for CommonClientState {
 			ignored_timeouted_sequences: Arc::new(Default::default()),
 			client_update_interval: Default::default(),
 			last_client_update_time: SystemTime::now(),
+			send_forced_update_on_packets_num: 1,
+			skip_unacceptable_packets: false,
+			pending_packets_num: Default::default(),
 		}
 	}
 }
@@ -182,6 +211,9 @@ impl CommonClientState {
 			ignored_timeouted_sequences: Arc::new(Default::default()),
 			client_update_interval: Duration::from_secs(config.client_update_interval_sec.into()),
 			last_client_update_time: SystemTime::now(),
+			send_forced_update_on_packets_num: config.send_forced_update_on_packets_num,
+			skip_unacceptable_packets: config.skip_unacceptable_packets,
+			pending_packets_num: Arc::new(Default::default()),
 		}
 	}
 
@@ -210,6 +242,15 @@ impl CommonClientState {
 
 	pub fn set_rpc_call_delay(&mut self, delay: Duration) {
 		self.rpc_call_delay = delay;
+	}
+
+	fn set_num_of_pending_packets(&self, num_pending_packets: usize) {
+		self.pending_packets_num
+			.store(num_pending_packets, std::sync::atomic::Ordering::Relaxed);
+	}
+
+	fn num_of_pending_packets(&self) -> usize {
+		self.pending_packets_num.load(std::sync::atomic::Ordering::Relaxed)
 	}
 }
 
@@ -630,6 +671,18 @@ pub trait Chain:
 	fn get_counterparty_client_id_ref(&self) -> Arc<Mutex<Option<ClientId>>>;
 
 	async fn reconnect(&mut self) -> anyhow::Result<()>;
+
+	async fn is_acceptable_packet(&self, _packet: &Packet) -> bool {
+		return true;
+	}
+
+	fn set_num_of_pending_packets(&self, num_pending_packets: usize) {
+		self.common_state().set_num_of_pending_packets(num_pending_packets);
+	}
+
+	fn num_of_pending_packets(&self) -> usize {
+		self.common_state().num_of_pending_packets()
+	}
 }
 
 /// Returns undelivered packet sequences that have been sent out from

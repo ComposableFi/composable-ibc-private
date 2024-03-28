@@ -273,7 +273,7 @@ async fn process_updates<A: Chain, B: Chain>(
 	msgs: &mut Vec<Any>,
 ) -> anyhow::Result<()> {
 	// for timeouts we need both chains to be up to date
-	let sink_has_undelivered_acks =  sink.has_undelivered_sequences(UndeliveredType::Recvs) || 
+	let sink_has_undelivered_acks = sink.has_undelivered_sequences(UndeliveredType::Recvs) ||
 		sink.has_undelivered_sequences(UndeliveredType::Acks) ||
 		sink.has_undelivered_sequences(UndeliveredType::Timeouts);
 
@@ -308,8 +308,18 @@ async fn process_updates<A: Chain, B: Chain>(
 		sink.common_state().client_update_interval.as_secs()
 	);
 	if let Some(not_updated_during) = Timestamp::now().duration_since(&update_time) {
-		if not_updated_during < source.common_state().client_update_interval {
-			log::debug!(target: "hyperspace", "Sending only mandatory updates, not updated during {} seconds, need {}", not_updated_during.as_secs(), sink.common_state().client_update_interval.as_secs());
+		let num_pending_packets = source.num_of_pending_packets();
+		let packets_required_for_update = source.common_state().send_forced_update_on_packets_num;
+
+		// If the number of pending packets is less than the configured minimal
+		// number of packets required for a *forced* update, we submit the next optional update only
+		// if the last update was sent at least `client_update_interval` seconds ago. Otherwise, we
+		// send only updates each `client_update_interval` (the mandatory ones are always forced to
+		// send).
+		if num_pending_packets < packets_required_for_update &&
+			not_updated_during < source.common_state().client_update_interval
+		{
+			log::debug!(target: "hyperspace", "Sending only mandatory updates, not updated during {} seconds, need {}\npending packets: {num_pending_packets}/{packets_required_for_update}", not_updated_during.as_secs(), sink.common_state().client_update_interval.as_secs());
 			update_delay_passed = false;
 		}
 	} else {
@@ -341,11 +351,10 @@ async fn process_updates<A: Chain, B: Chain>(
 
 	log::debug!(target: "hyperspace", "Received'' {}, has_instant_events = {has_instant_events}, update_delay_passed = {update_delay_passed}, need_to_update = {need_to_update}", mandatory_updates.len(), );
 
-	
 	if !updates.is_empty() &&
 		(mandatory_updates.is_empty() && update_delay_passed && need_to_update) ||
 		has_instant_events
-	{	
+	{
 		let (forced_update, height) = updates.last().map(|(msg, h, ..)| (msg.clone(), h)).unwrap();
 		if !mandatory_updates.is_empty() {
 			let (_, last_height) =

@@ -96,6 +96,21 @@ impl EthereumClient {
 			.map(|(raw_log,)| Ok(raw_log.0))
 			.collect::<Result<Vec<_>, _>>()
 	}
+
+	/// Calculates token price in USD based on the given denom and amount.
+	/// `price = price_usd * (amount / 10^precision)`
+	pub async fn query_price(&self, denom: &str, amount: u128) -> Result<f64, ClientError> {
+		let query = sqlx::query_as::<_, (f64, i32)>(
+			"SELECT price_usd, precision FROM token_prices WHERE denom = $1",
+		)
+		.bind(denom);
+		let (price_usd, precision) =
+			self.query(query).await?.pop().ok_or_else(|| {
+				ClientError::Other(format!("No price found for denom: {}", denom))
+			})?;
+		Ok(price_usd * (amount as f64 / 10u128.pow(precision as u32) as f64))
+	}
+
 	pub async fn query<'a, T: Send + Unpin + for<'r> FromRow<'r, PgRow>>(
 		&self,
 		query: QueryAs<'a, Postgres, T, <Postgres as HasArguments<'a>>::Arguments>,

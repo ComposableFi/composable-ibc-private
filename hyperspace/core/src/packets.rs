@@ -311,7 +311,13 @@ pub async fn query_ready_and_timed_out_packets(
 					// If sink does not have a client height that is equal to or greater than the packet
 					// creation height, we can't send it yet, packet_info.height should represent the packet
 					// creation height on source chain
-					
+					if sink.common_state().skip_unacceptable_packets {
+						if !sink.is_acceptable_packet(&packet).await {
+							log::debug!(target: "hyperspace", "Skipping packet as sink is not ready to accept it: {:?}", packet);
+							return Ok(None)
+						}
+					}
+
 					if source.get_proof_height(Height::new(source_height.revision_number, packet_height)).await.revision_height > latest_source_height_on_sink.revision_height {
 						// Sink does not have client update required to prove recv packet message
 						log::debug!(target: "hyperspace", "Skipping packet as sink does not have client update required to prove recv packet message: {:?}", packet);
@@ -384,6 +390,7 @@ pub async fn query_ready_and_timed_out_packets(
 		let sends_count = send_packets_count.load(Ordering::SeqCst);
 		log::debug!(target: "hyperspace", "Found {sends_count} sent packets");
 		sink.on_undelivered_sequences(sends_count != 0, UndeliveredType::Recvs).await;
+		source.set_num_of_pending_packets(sends_count);
 
 		// Get acknowledgement messages
 		if source_channel_end.state == State::Closed {

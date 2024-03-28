@@ -158,7 +158,7 @@ pub async fn hyperspace_ethereum_client_fixture(
 		ws_rpc_url: format!("ws://127.0.0.1:{}", ETH_NODE_PORT_WS).parse().unwrap(),
 		beacon_rpc_url: format!("http://localhost:{}", BEACON_NODE_PORT).parse().unwrap(),
 		mnemonic: None,
-		max_block_weight: 1,
+		max_block_weight: 10_000_000,
 		private_key: wallet,
 		private_key_path: wallet_path,
 		name: "ethereum-client".into(),
@@ -198,6 +198,12 @@ pub async fn hyperspace_ethereum_client_fixture(
 		indexer_pg_url: db_url.parse().unwrap(),
 		indexer_redis_url: redis_url.parse().unwrap(),
 		anvil: None,
-		common: CommonClientConfig { client_update_interval_sec: 10, ..Default::default() },
+		common: CommonClientConfig {
+			client_update_interval_sec: 10,
+			send_forced_update_on_packets_num: 5,
+			skip_unacceptable_packets: true,
+			min_transfer_price_usd: 10.0,
+			..Default::default()
+		},
 	}
 }

@@ -234,8 +234,8 @@ pub async fn parse_events(
 			IbcEvent::OpenAckConnection(open_ack) => {
 				if let Some(connection_id) = open_ack.connection_id() {
 					let connection_id = connection_id.clone();
-					log::info!("CID = {connection_id:?}");
-					log::info!(
+					log::debug!(target: "hyperspace", "OpenAckConnection: connecton-id = {connection_id:?}");
+					log::debug!(target: "hyperspace",
 						"event height = {}, consensus_height = {}",
 						open_ack.height(),
 						consensus_height.unwrap()
