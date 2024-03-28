@@ -24,7 +24,7 @@ jobs:
       packages: write
 
     concurrency:
-      group: hyperspace-docker-image-${{ github.ref }}
+      group: hyperspace-docker-image-testnet-${{ github.ref }}
       cancel-in-progress: true
 
     steps:
