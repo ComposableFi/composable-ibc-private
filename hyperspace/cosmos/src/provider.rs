@@ -67,8 +67,12 @@ use primitives::{
 use prost::Message;
 use rand::Rng;
 use std::{collections::HashSet, pin::Pin, str::FromStr, time::Duration};
-use tendermint::block::Height as TmHeight;
 pub use tendermint::Hash;
+use tendermint::{
+	block::{Commit, CommitSig, Height as TmHeight},
+	vote::{CanonicalVote, ValidatorIndex},
+	Vote,
+};
 use tendermint_rpc::{
 	endpoint::tx::Response,
 	event::{Event, EventData},
@@ -89,6 +93,31 @@ pub enum FinalityEvent {
 #[derive(Clone, Debug)]
 pub struct TransactionId<Hash> {
 	pub hash: Hash,
+}
+
+pub fn non_absent_vote(
+	commit_sig: &CommitSig,
+	validator_index: ValidatorIndex,
+	commit: &Commit,
+) -> Option<Vote> {
+	let (validator_address, timestamp, signature, block_id) = match commit_sig {
+		CommitSig::BlockIdFlagAbsent { .. } => return None,
+		CommitSig::BlockIdFlagCommit { validator_address, timestamp, signature } =>
+			(*validator_address, *timestamp, signature, Some(commit.block_id)),
+		CommitSig::BlockIdFlagNil { validator_address, timestamp, signature } =>
+			(*validator_address, *timestamp, signature, None),
+	};
+
+	Some(Vote {
+		vote_type: tendermint::vote::Type::Precommit,
+		height: commit.height,
+		round: commit.round,
+		block_id,
+		timestamp: Some(timestamp),
+		validator_address,
+		validator_index,
+		signature: signature.clone(),
+	})
 }
 
 #[async_trait::async_trait]
@@ -198,7 +227,7 @@ where
 			let all_ibc_events =
 				block_events.iter().map(|ev| ev.1.clone()).flatten().collect::<Vec<_>>();
 
-			let max_event_height =
+			let mut max_event_height =
 				all_ibc_events
 					.iter()
 					.filter(|ev| {
@@ -234,6 +263,36 @@ where
 				.zip(update_headers)
 				.enumerate()
 			{
+				let height = update_header.height();
+				let commit = &update_header.signed_header.commit;
+				let Some(message) = commit
+					.signatures
+					.iter()
+					.enumerate()
+					.filter_map(|(sig_idx, signature)| {
+						non_absent_vote(
+							signature,
+							ValidatorIndex::try_from(sig_idx as i32).unwrap(),
+							&commit,
+						)
+					})
+					.next()
+					.map(|vote| vote.to_signable_vec(self.chain_id.clone().into()).unwrap())
+				else {
+					log::warn!(target: "hyperspace_cosmos", "No votes found in the commit signatures. Skipping block {height}");
+					continue;
+				};
+				if message.len() != self.signed_message_len {
+					log::warn!(target: "hyperspace_cosmos", "Invalid message length: {} != {}, skipping block {height}", message.len(), self.signed_message_len);
+					if update_type == UpdateType::Mandatory {
+						log::error!(target: "hyperspace_cosmos", "Mandatory update has invalid message length, skipping block {height}");
+					}
+					if height == max_event_height {
+						max_event_height = max_event_height.increment();
+					}
+					continue;
+				}
+
 				// TODO: filter blocks so that they have at least self.zk_prover_api.zk_val_len
 				// signatures
 				let height = update_header.height();

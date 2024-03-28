@@ -186,6 +186,7 @@ pub struct CosmosClient<H> {
 	//Did we already request proof for this height?
 	//if yes then need to ask about the actual proof
 	pub zk_proof_requests: Arc<Mutex<HashMap<Height, ZkProofRequest>>>,
+	pub signed_message_len: usize,
 }
 
 #[derive(Clone, Debug)]
@@ -309,6 +310,7 @@ pub struct CosmosClientConfig {
 	pub zk_prover_allowed_delay_secs: u64,
 	pub zk_val_len: usize,
 	pub is_mock_zk: bool,
+	pub signed_message_len: usize,
 }
 
 impl<H> CosmosClient<H>
@@ -387,6 +389,7 @@ where
 				config.zk_val_len,
 			),
 			is_mock_zk: config.is_mock_zk,
+			signed_message_len: config.signed_message_len,
 		})
 	}
 
