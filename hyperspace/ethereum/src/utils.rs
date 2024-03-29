@@ -1259,6 +1259,7 @@ pub async fn deploy_client<M: Middleware>(
 	client_type: ClientType,
 	client_name: &str,
 	verifier_contract_name: &str,
+	verifier_contract2_name: &str,
 	client: Arc<M>,
 ) -> Result<(ContractInstance<Arc<M>, M>, Vec<NamedContract<Arc<M>, M>>), ClientError> {
 	let project_output1 = compile_yui(yui_solidity_path, "contracts/clients");
@@ -1272,6 +1273,9 @@ pub async fn deploy_client<M: Middleware>(
 
 	let verifier_contract =
 		deploy_contract(verifier_contract_name, &[&project_output1], (), client.clone()).await;
+
+	let verifier_contract2 =
+		deploy_contract(verifier_contract2_name, &[&project_output1], (), client.clone()).await;
 
 	let contract_name = ContractName::from_str(client_name).map_err(|_| {
 		ClientError::Other(format!("invalid contract name: {}", client_name.to_string()))
@@ -1303,6 +1307,7 @@ pub async fn deploy_client<M: Middleware>(
 			ics23_contract.address(),
 			tendermint_zk_contract.address(),
 			verifier_contract.address(),
+			verifier_contract2.address(),
 		),
 		TendermintDiamond,
 	)?;

@@ -69,6 +69,9 @@ pub struct DeployClientCmd {
 	/// Name of the ZK proof verifier contract
 	#[clap(long)]
 	pub zk_verifier_name: String,
+	/// Name of the second ZK proof verifier contract (for a different message length)
+	#[clap(long)]
+	pub zk_verifier2_name: String,
 }
 
 #[derive(Debug, Clone, Parser)]
@@ -145,6 +148,7 @@ impl DeployClientCmd {
 			self.client_type.clone(),
 			&self.client_name,
 			&self.zk_verifier_name,
+			&self.zk_verifier2_name,
 			client,
 		)
 		.await?;
