@@ -307,10 +307,10 @@ async fn process_updates<A: Chain, B: Chain>(
 		update_time,
 		sink.common_state().client_update_interval.as_secs()
 	);
+	let num_pending_packets = source.num_of_pending_packets();
+	let packets_required_for_update = sink.common_state().send_forced_update_on_packets_num;
+	log::debug!(target: "hyperspace", "Pending packets: {num_pending_packets}/{packets_required_for_update}");
 	if let Some(not_updated_during) = Timestamp::now().duration_since(&update_time) {
-		let num_pending_packets = source.num_of_pending_packets();
-		let packets_required_for_update = source.common_state().send_forced_update_on_packets_num;
-
 		// If the number of pending packets is less than the configured minimal
 		// number of packets required for a *forced* update, we submit the next optional update only
 		// if the last update was sent at least `client_update_interval` seconds ago. Otherwise, we
@@ -319,11 +319,12 @@ async fn process_updates<A: Chain, B: Chain>(
 		if num_pending_packets < packets_required_for_update &&
 			not_updated_during < source.common_state().client_update_interval
 		{
-			log::debug!(target: "hyperspace", "Sending only mandatory updates, not updated during {} seconds, need {}\npending packets: {num_pending_packets}/{packets_required_for_update}", not_updated_during.as_secs(), sink.common_state().client_update_interval.as_secs());
+			log::debug!(target: "hyperspace", "Sending only mandatory updates, not updated during {} seconds, need {}", not_updated_during.as_secs(), sink.common_state().client_update_interval.as_secs());
 			update_delay_passed = false;
 		}
 	} else {
 		log::warn!(target: "hyperspace", "Update time is from the future: {}", update_time);
+		update_delay_passed = false;
 	}
 
 	log::debug!(target: "hyperspace", "Received' {} client updates from {}", mandatory_updates.len(), source.name(),);

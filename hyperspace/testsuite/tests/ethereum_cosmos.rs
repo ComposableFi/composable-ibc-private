@@ -134,8 +134,10 @@ pub async fn deploy_yui_ibc_and_tendermint_client_fixture() -> DeployYuiIbcTende
 	let (anvil, client) = utils::spawn_anvil().await;
 	warn!("endpoint: {}, chain id: {}", anvil.endpoint(), anvil.chain_id());
 
-	let mut yui_ibc = hyperspace_ethereum::utils::deploy_ibc(&path, client.clone()).await.unwrap();
-	let project_output = hyperspace_ethereum::utils::compile_yui(&path, "contracts/core");
+	let mut yui_ibc = hyperspace_ethereum::utils::deploy_ibc(&path, client.clone(), true)
+		.await
+		.unwrap();
+	let project_output = compile_yui(&path, "contracts/core");
 
 	let (tendermint_diamond, tendermint_facets) = hyperspace_ethereum::utils::deploy_client(
 		&path,
@@ -427,6 +429,7 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 		zk_prover_allowed_delay_secs: 160,
 		zk_val_len: 1usize,
 		is_mock_zk: true,
+		signed_message_len: 111,
 	};
 	let chain_b = CosmosClient::<()>::new(config_b.clone()).await.unwrap();
 
@@ -1645,6 +1648,8 @@ mod indexer {
 			Database::new(config.db_url.clone(), config.redis_url.clone(), config.chain.clone())
 				.await
 				.expect("Unable to start DB connection.");
+
+		db.store_token_prices(&[("pica", 0.1, 12)]).await.unwrap();
 
 		let from_block = match config.start_block {
 			Some(n) => n,
