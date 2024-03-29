@@ -186,6 +186,9 @@ abigen!(
 
 	Ics23ContractAbi,
 	"hyperspace/ethereum/src/abi/ics23-contract-abi.json";
+
+	IBCTestHelperAbi,
+	"hyperspace/ethereum/src/abi/ibc-test-helper-abi.json";
 );
 
 impl From<HeightData> for Height {

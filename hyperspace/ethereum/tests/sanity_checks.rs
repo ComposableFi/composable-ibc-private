@@ -125,10 +125,11 @@ pub async fn deploy_yui_ibc_and_mock_client_fixture() -> DeployYuiIbcMockClient 
 		hyperspace_ethereum::utils::compile_yui(&path, "contracts/diamond");
 	let (anvil, client) = utils::spawn_anvil().await;
 	log::warn!("{}", anvil.endpoint());
-	let yui_ibc = hyperspace_ethereum::utils::deploy_yui_ibc(
+	let yui_ibc = hyperspace_ethereum::utils::deploy_core(
 		&project_output,
 		&diamond_project_output,
 		client.clone(),
+		false,
 	)
 	.await;
 
@@ -248,10 +249,11 @@ async fn test_deploy_yui_ibc_and_create_eth_client() {
 
 	let (anvil, client) = utils::spawn_anvil().await;
 
-	let mut yui_ibc = hyperspace_ethereum::utils::deploy_yui_ibc(
+	let mut yui_ibc = hyperspace_ethereum::utils::deploy_core(
 		&project_output,
 		&diamond_project_output,
 		client.clone(),
+		false,
 	)
 	.await;
 

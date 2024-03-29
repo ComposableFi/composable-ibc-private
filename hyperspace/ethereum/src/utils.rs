@@ -12,7 +12,8 @@ use crate::{
 };
 use ethers::{
 	abi::{
-		AbiEncode, AbiError, Address, Detokenize, EventExt, Function, Token, Tokenizable, Tokenize,
+		AbiEncode, AbiError, Address, Contract, Detokenize, EventExt, Function, Token, Tokenizable,
+		Tokenize,
 	},
 	contract::{ContractFactory, ContractInstance, FunctionCall},
 	core::types::Bytes,
@@ -63,7 +64,7 @@ pub type ProviderImpl = ethers::prelude::SignerMiddleware<Provider<Http>, LocalW
 pub const SEQUENCES_PER_ITER: u64 = 256;
 
 #[repr(u32)]
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum FacetCutAction {
 	Add = 0,
 	Replace = 1,
@@ -271,7 +272,8 @@ where
 			IBCQuerier |
 			OwnershipFacet |
 			GovernanceFacet |
-			RelayerWhitelistFacet => self
+			RelayerWhitelistFacet |
+			IBCTestHelper => self
 				.ibc_core_facets
 				.iter()
 				.find(|x| x.abi_name == contract_name)
@@ -881,7 +883,7 @@ pub fn compile_solc(project_paths: ProjectPathsConfig) -> ProjectCompileOutput {
 			model_checker: None,
 			metadata: None,
 			output_selection: selection,
-			evm_version: Some(EvmVersion::Paris),
+			evm_version: Some(EvmVersion::Cancun),
 			via_ir: Some(true), // TODO: this flag is unstable
 			// debug: Some(DebuggingSettings {
 			// 	revert_strings: Some(RevertStrings::Debug),
@@ -940,15 +942,12 @@ pub fn compile_yui(path_to_yui: &Path, sources: &str) -> ProjectCompileOutput {
 	compile_solc(project_paths)
 }
 
-fn get_selectors<M>(contract: &ContractInstance<Arc<M>, M>) -> Vec<(String, [u8; 4])>
-where
-	M: Middleware,
-{
-	let signatures = contract.abi().functions.keys().cloned().collect::<Vec<_>>();
+fn get_selectors(contract_abi: &Contract) -> Vec<(String, [u8; 4])> {
+	let signatures = contract_abi.functions.keys().cloned().collect::<Vec<_>>();
 	signatures
 		.into_iter()
 		.filter(|val| val != "init(bytes)")
-		.map(|val| (val.clone(), contract.abi().function(&val).unwrap().short_signature()))
+		.map(|val| (val.clone(), contract_abi.function(&val).unwrap().short_signature()))
 		.collect()
 }
 
@@ -976,15 +975,16 @@ pub fn check_code_size<'a>(
 		});
 }
 
-pub async fn deploy_yui_ibc<M>(
-	project_output: &ProjectCompileOutput,
+pub async fn deploy_core<M>(
+	project_output: &[&ProjectCompileOutput],
 	diamond_project_output: &ProjectCompileOutput,
 	client: Arc<M>,
+	with_test_helpers: bool,
 ) -> DeployYuiIbc<Arc<M>, M>
 where
 	M: Middleware,
 {
-	let facet_names = vec![
+	let mut facet_names = vec![
 		DiamondCutFacet,
 		DiamondLoupeFacet,
 		OwnershipFacet,
@@ -996,6 +996,9 @@ where
 		IBCQuerier,
 		RelayerWhitelistFacet,
 	];
+	if with_test_helpers {
+		facet_names.push(IBCTestHelper);
+	}
 
 	let (deployed_facets, diamond) = deploy_diamond_with_facets(
 		client,
@@ -1006,7 +1009,7 @@ where
 	)
 	.await;
 
-	println!("Deployed IBC Core Diamond on {:?}", diamond.address());
+	log::info!("Deployed IBC Core Diamond on {:?}", diamond.address());
 
 	// let predefined_layout = serde_json::from_reader::<_, StorageLayout>(
 	// 	File::open("ethereum/src/storage_layout/
@@ -1045,7 +1048,7 @@ where
 	.unwrap()
 }
 
-pub async fn cut_diamond<M: Middleware>(
+pub async fn deploy_and_cut_diamond<M: Middleware>(
 	client: Arc<M>,
 	yui: &DeployYuiIbc<Arc<M>, M>,
 	project_output: &ProjectCompileOutput,
@@ -1062,8 +1065,8 @@ pub async fn cut_diamond<M: Middleware>(
 		let facet_name_str = facet_name.to_string();
 		let facet = deploy_contract(&facet_name_str, &[project_output], (), client.clone()).await;
 		let facet_address = facet.address();
-		println!("Deployed {facet_name} on {facet_address:?}");
-		let selectors = get_selectors(&facet);
+		log::info!("Deployed {facet_name} on {facet_address:?}");
+		let selectors = get_selectors(facet.abi());
 		deployed_facets.push(NamedContract::new(facet, facet_name));
 
 		for (name, selector) in &selectors {
@@ -1099,9 +1102,48 @@ pub async fn cut_diamond<M: Middleware>(
 	deployed_facets
 }
 
+pub async fn cut_diamond<M: Middleware>(
+	yui: &DeployYuiIbc<Arc<M>, M>,
+	facet_address: Address,
+	selectors: &[(FacetCutAction, Vec<[u8; 4]>)],
+	diamonds: Vec<ContractName>,
+) {
+	// TODO: add check for duplicates?
+	let mut facet_cuts = vec![];
+	for (action, selectors) in selectors {
+		if selectors.is_empty() {
+			continue;
+		}
+		let address =
+			if *action == FacetCutAction::Remove { Address::zero() } else { facet_address };
+		let facet_cut = FacetCut {
+			address,
+			action: *action,
+			selectors: selectors.into_iter().map(|x| ("?".to_string(), *x)).collect(),
+		};
+		facet_cuts.push(facet_cut);
+	}
+
+	let cuts = Token::Array(facet_cuts.clone().into_iter().map(|x| x.into_token()).collect());
+	for diamond in diamonds {
+		let f = yui
+			.method_diamond::<_, ()>(
+				"diamondCut",
+				Token::Tuple(vec![
+					cuts.clone(),
+					Token::Address(Address::zero()),
+					Token::Bytes(vec![].into()),
+				]),
+				diamond,
+			)
+			.unwrap();
+		send_retrying(&f).await.unwrap();
+	}
+}
+
 pub async fn deploy_diamond_with_facets<M>(
 	client: Arc<M>,
-	project_output: &ProjectCompileOutput,
+	projects_output: &[&ProjectCompileOutput],
 	diamond_project_output: &ProjectCompileOutput,
 	facet_names: Vec<ContractName>,
 	maybe_yui: Option<&DeployYuiIbc<Arc<M>, M>>,
@@ -1109,8 +1151,7 @@ pub async fn deploy_diamond_with_facets<M>(
 where
 	M: Middleware,
 {
-	check_code_size(project_output.artifacts());
-	check_code_size(diamond_project_output.artifacts());
+	projects_output.iter().for_each(|x| check_code_size(x.artifacts()));
 
 	let acc = client.default_sender().unwrap();
 
@@ -1140,18 +1181,14 @@ where
 		{
 			facet.contract().clone()
 		} else {
-			deploy_contract(
-				&facet_name_str,
-				&[&project_output, diamond_project_output],
-				(),
-				client.clone(),
-			)
-			.await
+			let mut artifacts = projects_output.to_vec();
+			artifacts.push(diamond_project_output);
+			deploy_contract(&facet_name_str, &artifacts, (), client.clone()).await
 		};
 
 		let facet_address = facet.address();
-		println!("Deployed {facet_name} on {facet_address:?}");
-		let selectors = get_selectors(&facet);
+		log::info!("Deployed {facet_name} on {facet_address:?}");
+		let selectors = get_selectors(facet.abi());
 		deployed_facets.push(NamedContract::new(facet, facet_name));
 
 		code += &format!(
@@ -1248,14 +1285,14 @@ pub async fn deploy_client<M: Middleware>(
 
 	let (deployed_facets, diamond) = deploy_diamond_with_facets(
 		client,
-		&project_output1,
+		&[&project_output1],
 		&diamond_project_output,
 		facet_names,
 		Some(&yui_ibc),
 	)
 	.await;
 
-	println!("Deployed {client_name} light-client Diamond on {:?}", diamond.address());
+	log::info!("Deployed {client_name} light-client Diamond on {:?}", diamond.address());
 
 	yui_ibc.tendermint_diamond = Some(diamond.clone());
 	yui_ibc.tendermint_facets = deployed_facets.clone();
@@ -1299,7 +1336,7 @@ pub async fn deploy_governance<M: Middleware>(
 
 	yui_ibc.gov_proxy = Some(gov_proxy.clone());
 	let diamonds = [IbcTransferDiamond, IbcCoreDiamond, BankDiamond, TendermintDiamond];
-	let facets = cut_diamond(
+	let facets = deploy_and_cut_diamond(
 		client.clone(),
 		&yui_ibc,
 		&facets_output,
@@ -1331,10 +1368,18 @@ pub async fn deploy_governance<M: Middleware>(
 pub async fn deploy_ibc<M: Middleware>(
 	yui_solidity_path: &PathBuf,
 	client: Arc<M>,
+	with_test_helpers: bool,
 ) -> Result<DeployYuiIbc<Arc<M>, M>, ClientError> {
-	let project_output = compile_yui(&yui_solidity_path, "contracts/core");
+	let core_output = compile_yui(&yui_solidity_path, "contracts/core");
+	let mut project_output = vec![&core_output];
+	let test_helpers_output = compile_yui(&yui_solidity_path, "tests/foundry/src/helpers");
+	if with_test_helpers {
+		project_output.push(&test_helpers_output);
+	}
 	let diamond_project_output = compile_yui(&yui_solidity_path, "contracts/diamond");
-	let yui_ibc = deploy_yui_ibc(&project_output, &diamond_project_output, client.clone()).await;
+	let yui_ibc =
+		deploy_core(&project_output, &diamond_project_output, client.clone(), with_test_helpers)
+			.await;
 
 	Ok(yui_ibc)
 }
@@ -1362,7 +1407,7 @@ pub async fn deploy_transfer_module<M: Middleware, S: Signer>(
 	let facet_names = vec![ICS20Bank, DiamondCutFacet, DiamondLoupeFacet, OwnershipFacet];
 	let (bank_facets, bank_diamond) = deploy_diamond_with_facets(
 		client.clone(),
-		&project_output,
+		&[&project_output],
 		&diamond_project_output,
 		facet_names,
 		Some(&yui_ibc),
@@ -1374,7 +1419,7 @@ pub async fn deploy_transfer_module<M: Middleware, S: Signer>(
 	let facet_names = vec![ICS20TransferBank, DiamondCutFacet, DiamondLoupeFacet, OwnershipFacet];
 	let (ibc_transfer_facets, ibc_transfer_diamond) = deploy_diamond_with_facets(
 		client.clone(),
-		&project_output,
+		&[&project_output],
 		&diamond_project_output,
 		facet_names,
 		Some(&yui_ibc),
@@ -1785,6 +1830,7 @@ where
 			Ok(v) => {
 				let receipt = v.await.unwrap().unwrap();
 				handle_gas_usage(&receipt);
+				debug!(target: "hyperspace_ethereum", "Sent tx: {:?}", receipt.transaction_hash);
 				assert_eq!(receipt.status, Some(1.into()));
 				return Ok(receipt);
 			},
