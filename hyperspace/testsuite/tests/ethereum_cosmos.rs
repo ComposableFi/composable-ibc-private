@@ -402,8 +402,8 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 	let mut config_b = CosmosClientConfig {
 		name: "centauri".to_string(),
 		rpc_url: args.chain_b.clone().parse().unwrap(),
-		grpc_url: args.cosmos_grpc.clone().parse().unwrap(),
-		websocket_url: args.cosmos_ws.clone().parse().unwrap(),
+		grpc_url: Some(args.cosmos_grpc.clone().parse().unwrap()),
+		websocket_url: Some(args.cosmos_ws.clone().parse().unwrap()),
 		chain_id: "centauri-1".to_string(),
 		client_id: None,
 		connection_id: None,

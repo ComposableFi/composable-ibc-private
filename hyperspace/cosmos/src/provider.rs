@@ -70,7 +70,7 @@ use std::{collections::HashSet, pin::Pin, str::FromStr, time::Duration};
 pub use tendermint::Hash;
 use tendermint::{
 	block::{Commit, CommitSig, Height as TmHeight},
-	vote::{CanonicalVote, ValidatorIndex},
+	vote::ValidatorIndex,
 	Vote,
 };
 use tendermint_rpc::{
@@ -257,7 +257,7 @@ where
 
 			let mut continew = false;
 			let mut exist_at_least_one_proof = false;
-			for (i, (events, (update_header, mut update_type))) in block_events
+			for (_i, (events, (update_header, mut update_type))) in block_events
 				.into_iter()
 				.map(|(_, events)| events)
 				.zip(update_headers)
@@ -295,6 +295,7 @@ where
 
 				// TODO: filter blocks so that they have at least self.zk_prover_api.zk_val_len
 				// signatures
+
 				// Force update if the finality event height is reached and the client was not
 				// updated for the trusting period / 2 to avoid client expiration
 				if height.revision_height == finality_event_height.value() &&
