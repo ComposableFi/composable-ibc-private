@@ -380,7 +380,10 @@ where
 										.map(|(_, _, msg)| msg.clone())
 										.collect::<Vec<_>>();
 
-									let msg_len = msg.first().unwrap_or(&Vec::<u8>::default()).len();
+									let msg_len = msg
+										.first()
+										.map(|v| v.len())
+										.unwrap_or_default();
 
 									let req_height =
 										if mock_zk_prover { 1 } else { height.revision_height };
