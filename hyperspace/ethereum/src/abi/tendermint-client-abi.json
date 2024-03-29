@@ -335,6 +335,11 @@
         "name": "abstractverifier_",
         "type": "address",
         "internalType": "address"
+      },
+      {
+        "name": "abstractverifier2_",
+        "type": "address",
+        "internalType": "address"
       }
     ],
     "outputs": [],
@@ -397,6 +402,19 @@
   {
     "type": "function",
     "name": "setVerifier",
+    "inputs": [
+      {
+        "name": "_verifier",
+        "type": "address",
+        "internalType": "contract AbstractVerifier"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "setVerifier2",
     "inputs": [
       {
         "name": "_verifier",
