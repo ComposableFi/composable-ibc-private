@@ -64,8 +64,8 @@ sp-std = { git = "https://github.com/paritytech/substrate", branch = "polkadot-v
 sp-runtime-interface = { git = "https://github.com/paritytech/substrate", branch = "polkadot-v0.9.39", default-features = false, features = ["disable_target_static_assertions"] }
 sp-io = { git = "https://github.com/paritytech/substrate", branch = "polkadot-v0.9.39", default-features = false, features = ["disable_panic_handler", "disable_oom", "disable_allocator"] }
 
-sync-committee-verifier = { git = "https://github.com/polytope-labs/hyperbridge", rev = "963cdb379480b3e8d6eed7e56aac8c110da38c84", default-features = false }
-sync-committee-primitives = { git = "https://github.com/polytope-labs/hyperbridge", rev = "963cdb379480b3e8d6eed7e56aac8c110da38c84", default-features = false }
+sync-committee-verifier = { git = "https://github.com/polytope-labs/hyperbridge", rev = "792bea5319e2a96f30cb0b60ad5eaf6aa8a16348", default-features = false }
+sync-committee-primitives = { git = "https://github.com/polytope-labs/hyperbridge", rev = "792bea5319e2a96f30cb0b60ad5eaf6aa8a16348", default-features = false }
 ssz-rs = { git = "https://github.com/polytope-labs/ssz-rs", branch = "main", default-features = false }
 
 [dev-dependencies]

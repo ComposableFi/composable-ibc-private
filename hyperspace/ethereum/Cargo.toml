@@ -20,9 +20,9 @@ icsxx-ethereum = { path = "../../light-clients/icsxx-ethereum" }
 pallet-ibc = { path = "../../contracts/pallet-ibc" }
 hyperspace-cosmos = { path = "../cosmos" }
 
-sync-committee-primitives = { git = "https://github.com/polytope-labs/hyperbridge", rev = "963cdb379480b3e8d6eed7e56aac8c110da38c84" }
-sync-committee-verifier = { git = "https://github.com/polytope-labs/hyperbridge", rev = "963cdb379480b3e8d6eed7e56aac8c110da38c84" }
-sync-committee-prover = { git = "https://github.com/polytope-labs/hyperbridge", rev = "963cdb379480b3e8d6eed7e56aac8c110da38c84" }
+sync-committee-primitives = { git = "https://github.com/polytope-labs/hyperbridge", rev = "792bea5319e2a96f30cb0b60ad5eaf6aa8a16348" }
+sync-committee-verifier = { git = "https://github.com/polytope-labs/hyperbridge", rev = "792bea5319e2a96f30cb0b60ad5eaf6aa8a16348" }
+sync-committee-prover = { git = "https://github.com/polytope-labs/hyperbridge", rev = "792bea5319e2a96f30cb0b60ad5eaf6aa8a16348" }
 #light-client-common = { path = "../common"  }
 ssz-rs = { git = "https://github.com/polytope-labs/ssz-rs", branch = "main" }
 
@@ -53,7 +53,7 @@ ecdsa = "0.16.7"
 log = "0.4.20"
 reqwest = "0.11.18"
 clap = { version = "4.4.2", features = ["derive"] }
-strum = "0.25.0"
+strum = { version = "0.25.0", features = ["derive", "strum_macros"] }
 alloy-sol-types = { version = "0.4.2" }
 itertools = "0.11.0"
 hex-literal = "0.4.1"
@@ -72,10 +72,8 @@ tendermint = { git = "https://github.com/informalsystems/tendermint-rs", rev = "
 
 [features]
 default = [
-    "sync-committee-primitives/sepolia-deneb",
 ]
 testnet = [
-    "sync-committee-primitives/sepolia-deneb",
     "icsxx-ethereum/testnet"
 ]
 mainnet = [

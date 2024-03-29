@@ -34,24 +34,22 @@ members = [
     # "light-clients/ics13-near",
     "light-clients/icsxx-ethereum",
     "light-clients/icsxx-ethereum-cw",
-
     # hyperspace
     "hyperspace",
     "hyperspace/core",
     "hyperspace/primitives",
     # "hyperspace/parachain",
     # "hyperspace/cosmos",
-     "hyperspace/testsuite",
+    "hyperspace/testsuite",
     # "hyperspace/metrics",
     "hyperspace/ethereum",
-
     # utilities
     "utils/subxt/codegen",
     "utils/subxt/generated",
     "utils/parachain-node",
     "utils/parachain-node/runtime",
     "utils/compress",
-#     "utils/simnode"
+    #     "utils/simnode"
 
     "hyperspace/ethereum/evm-indexer"
 ]
@@ -152,6 +150,11 @@ sp-rpc = { git = "https://github.com/paritytech//substrate.git", branch = "polka
 sp-session = { git = "https://github.com/paritytech//substrate.git", branch = "polkadot-v0.9.39" }
 sp-staking = { git = "https://github.com/paritytech//substrate.git", branch = "polkadot-v0.9.39" }
 substrate-prometheus-endpoint = { git = "https://github.com/paritytech//substrate.git", branch = "polkadot-v0.9.39" }
+
+[patch.crates-io]
+ethers-solc = { git = "https://github.com/rimrakhimov/ethers-rs", rev = "588329e579723db6dee57ac5ba362cb29c205ba2" }
+ethers-providers = { git = "https://github.com/rimrakhimov/ethers-rs", rev = "588329e579723db6dee57ac5ba362cb29c205ba2" }
+ethers = { git = "https://github.com/rimrakhimov/ethers-rs", rev = "588329e579723db6dee57ac5ba362cb29c205ba2" }
 
 [profile.release]
 overflow-checks = true

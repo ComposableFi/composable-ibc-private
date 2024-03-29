@@ -27,5 +27,7 @@ forge inspect --via-ir ../contracts/apps/20-transfer/ERC20Token.sol:ERC20Token a
 
 forge inspect --via-ir ../contracts/clients/Ics23Contract.sol:Ics23Contract abi > ../../src/abi/ics23-contract-abi.json
 
+forge inspect --via-ir ../tests/foundry/src/helpers/IBCTestHelper.sol:IBCTestHelper abi > ../../src/abi/ibc-test-helper-abi.json
+
 # remove all "."s inside the abi files to make them compatible with the derive macro
 sed -i 's/\.//g' ../../src/abi/*.json
