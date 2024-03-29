@@ -4,8 +4,11 @@ use ureq;
 #[derive(Debug, Clone)]
 pub struct ZKProver {
 	pub prover_url: String,
+	pub prover_url_2: String,
 	pub delay_secs: u64,
 	pub zk_val_len: usize,
+	pub signed_message_len: usize,
+	pub signed_message_len_2: usize,
 }
 
 #[derive(Debug, serde::Deserialize, Clone)]
@@ -39,8 +42,8 @@ impl CreateProofInput {
 }
 
 impl ZKProver {
-	pub fn new(prover_url: String, delay_secs: u64, zk_val_len: usize) -> Self {
-		Self { prover_url, delay_secs, zk_val_len }
+	pub fn new(prover_url: String, prover_url_2: String, delay_secs: u64, zk_val_len: usize, signed_message_len: usize, signed_message_len_2: usize) -> Self {
+		Self { prover_url, prover_url_2, delay_secs, zk_val_len, signed_message_len, signed_message_len_2 }	
 	}
 
 	pub fn status(&self) -> Result<String, Error> {
@@ -50,7 +53,20 @@ impl ZKProver {
 	}
 
 	pub fn create_proof(&self, proof_input: CreateProofInput) -> Result<Response, Error> {
-		let url = format!("{}{}", self.prover_url, "/create_proof");
+
+		let msg_len = proof_input.msgs.first();
+		if msg_len.is_none() {
+			return Err(anyhow!("No message in the input"));
+		}
+		let msg_len = msg_len.unwrap().len();
+		let prover = if msg_len == self.signed_message_len {
+			&self.prover_url
+		} else if msg_len == self.signed_message_len_2 {
+			&self.prover_url_2
+		} else {
+			return Err(anyhow!("Invalid message length : {}", msg_len));
+		};
+		let url = format!("{}{}", prover, "/create_proof");
 		let result = ureq::post(url.as_str()).send_json(ureq::json!(proof_input))?.into_string();
 		match result {
 			Ok(r) => {
@@ -61,8 +77,16 @@ impl ZKProver {
 		}
 	}
 
-	pub fn poll_proof(&self, proof_id: &str, height: u64) -> Result<Option<String>, Error> {
-		let url = self.prover_url.clone() + "/get_proof";
+	pub fn poll_proof(&self, proof_id: &str, height: u64, msg_len: usize) -> Result<Option<String>, Error> {
+		let prover = if msg_len == self.signed_message_len {
+			&self.prover_url
+		} else if msg_len == self.signed_message_len_2 {
+			&self.prover_url_2
+		} else {
+			return Err(anyhow!("Invalid message length : {}", msg_len));
+		};
+
+		let url = format!("{}{}", prover, "/get_proof");
 		let resp = ureq::post(url.as_str())
 			.send_json(ureq::json!({
 				"proof_id": proof_id,

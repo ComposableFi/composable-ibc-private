@@ -421,9 +421,12 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 			client_update_interval_sec: 10,
 		},
 		zk_prover_remote_uri: "http://127.0.0.1:8000".to_string(),
+		zk_prover_remote_uri_2: "http://127.0.0.1:8000".to_string(),
 		zk_prover_allowed_delay_secs: 160,
 		zk_val_len: 1usize,
 		is_mock_zk: true,
+		signed_message_len : 112, //expected len of msg to call first prover
+		signed_message_len_2: 121 //expected len of msg to call second prover
 	};
 	let chain_b = CosmosClient::<()>::new(config_b.clone()).await.unwrap();
 
@@ -532,7 +535,7 @@ async fn zk_prover_integration_test() {
 	let h = 0;
 
 	let zk_prover =
-		ZKProver::new("http://127.0.0.1:8000".to_string(), Duration::from_secs(60).as_secs(), 1);
+		ZKProver::new("http://127.0.0.1:8000".to_string(), "http://127.0.0.1:8000".to_string(), Duration::from_secs(60).as_secs(), 1, 112, 121);
 	let proof_input = CreateProofInput {
 		signatures: vec![vec![
 			101, 168, 183, 134, 143, 54, 1, 63, 148, 125, 195, 152, 170, 120, 195, 218, 68, 126,
@@ -560,17 +563,17 @@ async fn zk_prover_integration_test() {
 	let resp = zk_prover.create_proof(proof_input.clone()).unwrap();
 	println!("resp should be immidiatly: {:?}", resp.clone());
 
-	let mut new_reqeust = proof_input;
+	let mut new_reqeust = proof_input.clone();
 	new_reqeust.height = h + 1;
 	let resp_when_server_was_busy_with_oter_proof =
 		zk_prover.create_proof(new_reqeust.clone()).unwrap();
 	assert!(resp_when_server_was_busy_with_oter_proof.proof_id.is_none()); //none because server was busy with previous request
 
-	let proof = zk_prover.poll_proof(&resp.proof_id.clone().unwrap(), h).unwrap();
+	let proof = zk_prover.poll_proof(&resp.proof_id.clone().unwrap(), h, proof_input.msgs[0].len()).unwrap();
 	assert!(proof.is_none());
 	std::thread::sleep(Duration::from_secs(170));
 	// println!("&resp.proof_id: {:?}", &resp.proof_id);
-	let proof = zk_prover.poll_proof(&resp.proof_id.clone().unwrap(), h).unwrap();
+	let proof = zk_prover.poll_proof(&resp.proof_id.clone().unwrap(), h, proof_input.msgs[0].len()).unwrap();
 	println!("proof: {:?}", proof);
 	assert!(proof.is_some());
 	println!("proof: {:?}", proof.clone().unwrap());
@@ -605,7 +608,7 @@ async fn zk_prover_integration_test() {
 		.collect::<Vec<_>>();
 
 	let proof = zk_prover
-		.poll_proof(&new_reqeust.height.to_string(), new_reqeust.height)
+		.poll_proof(&new_reqeust.height.to_string(), new_reqeust.height, proof_input.msgs[0].len())
 		.unwrap();
 	assert!(proof.is_none());
 	return;

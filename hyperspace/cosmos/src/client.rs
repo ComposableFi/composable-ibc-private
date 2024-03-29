@@ -186,7 +186,7 @@ pub struct CosmosClient<H> {
 	//Did we already request proof for this height?
 	//if yes then need to ask about the actual proof
 	pub zk_proof_requests: Arc<Mutex<HashMap<Height, ZkProofRequest>>>,
-	pub signed_message_len: usize,
+	pub supported_signed_message_len: Vec::<usize>,
 }
 
 #[derive(Clone, Debug)]
@@ -194,11 +194,12 @@ pub struct ZkProofRequest {
 	pub proof_id: String,
 	pub request_time: std::time::SystemTime,
 	pub bitmask: u64,
+	pub msg_size: usize,
 }
 
 impl ZkProofRequest {
-	pub fn new(proof_id: String, bitmask: u64) -> Self {
-		Self { proof_id, request_time: std::time::SystemTime::now(), bitmask }
+	pub fn new(proof_id: String, bitmask: u64, msg_size: usize) -> Self {
+		Self { proof_id, request_time: std::time::SystemTime::now(), bitmask, msg_size}
 	}
 	pub fn is_waiting_for_proof_too_long(&self, possible_delay_secs: u64) -> bool {
 		let t = std::time::SystemTime::now();
@@ -307,10 +308,12 @@ pub struct CosmosClientConfig {
 	pub common: CommonClientConfig,
 
 	pub zk_prover_remote_uri: String,
+	pub zk_prover_remote_uri_2: String,
 	pub zk_prover_allowed_delay_secs: u64,
 	pub zk_val_len: usize,
 	pub is_mock_zk: bool,
 	pub signed_message_len: usize,
+	pub signed_message_len_2: usize,
 }
 
 impl<H> CosmosClient<H>
@@ -385,11 +388,14 @@ where
 			zk_proof_requests: Arc::new(Mutex::new(HashMap::new())),
 			zk_prover_api: ZKProver::new(
 				config.zk_prover_remote_uri,
+				config.zk_prover_remote_uri_2,
 				Duration::from_secs(config.zk_prover_allowed_delay_secs).as_secs(),
 				config.zk_val_len,
+				config.signed_message_len,
+				config.signed_message_len_2,
 			),
 			is_mock_zk: config.is_mock_zk,
-			signed_message_len: config.signed_message_len,
+			supported_signed_message_len: vec![config.signed_message_len, config.signed_message_len_2],
 		})
 	}
 
