@@ -318,9 +318,12 @@ pub async fn query_ready_and_timed_out_packets(
 						}
 					}
 
-					if source.get_proof_height(Height::new(source_height.revision_number, packet_height)).await.revision_height > latest_source_height_on_sink.revision_height {
+
+					let required_proof_height = source.get_proof_height(Height::new(source_height.revision_number, packet_height)).await.revision_height;
+					let client_height = latest_source_height_on_sink.revision_height;
+					if required_proof_height > client_height {
 						// Sink does not have client update required to prove recv packet message
-						log::debug!(target: "hyperspace", "Skipping packet as sink does not have client update required to prove recv packet message: {:?}", packet);
+						log::debug!(target: "hyperspace", "Skipping packet as sink does not have client update required to prove recv packet message: {required_proof_height} > {client_height}. Packet: {:?}", packet);
 						recv_packets_count.fetch_add(1, Ordering::SeqCst);
 						return Ok(None)
 					}
