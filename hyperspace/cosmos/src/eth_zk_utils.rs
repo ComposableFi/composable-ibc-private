@@ -55,10 +55,7 @@ impl ZKProver {
 	pub fn create_proof(&self, proof_input: CreateProofInput) -> Result<Response, Error> {
 
 		let msg_len = proof_input.msgs.first();
-		if msg_len.is_none() {
-			return Err(anyhow!("No message in the input"));
-		}
-		let msg_len = msg_len.unwrap().len();
+		let msg_len = msg_len.ok_or_else(|| anyhow!("No message in the input"))?.len();
 		let prover = if msg_len == self.signed_message_len {
 			&self.prover_url
 		} else if msg_len == self.signed_message_len_2 {

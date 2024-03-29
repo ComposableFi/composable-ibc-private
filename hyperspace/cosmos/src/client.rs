@@ -186,7 +186,7 @@ pub struct CosmosClient<H> {
 	//Did we already request proof for this height?
 	//if yes then need to ask about the actual proof
 	pub zk_proof_requests: Arc<Mutex<HashMap<Height, ZkProofRequest>>>,
-	pub supported_signed_message_len: Vec::<usize>,
+	pub supported_signed_message_lengths: Vec::<usize>,
 }
 
 #[derive(Clone, Debug)]
@@ -395,7 +395,7 @@ where
 				config.signed_message_len_2,
 			),
 			is_mock_zk: config.is_mock_zk,
-			supported_signed_message_len: vec![config.signed_message_len, config.signed_message_len_2],
+			supported_signed_message_lengths: vec![config.signed_message_len, config.signed_message_len_2],
 		})
 	}
 
