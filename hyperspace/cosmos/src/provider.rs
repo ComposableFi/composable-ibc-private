@@ -282,8 +282,8 @@ where
 					log::warn!(target: "hyperspace_cosmos", "No votes found in the commit signatures. Skipping block {height}");
 					continue;
 				};
-				if message.len() != self.signed_message_len {
-					log::warn!(target: "hyperspace_cosmos", "Invalid message length: {} != {}, skipping block {height}", message.len(), self.signed_message_len);
+				if !self.supported_signed_message_lengths.contains(&message.len()) {
+					log::warn!(target: "hyperspace_cosmos", "Invalid message length: {} != {:?}, skipping block {height}", message.len(), self.supported_signed_message_lengths);
 					if update_type == UpdateType::Mandatory {
 						log::error!(target: "hyperspace_cosmos", "Mandatory update has invalid message length, skipping block {height}");
 					}
@@ -336,10 +336,10 @@ where
 							let proof_request = proof_request.clone();
 							drop(zk_height_proof_id_map);
 							let proof = if mock_zk_prover {
-								zk_prover.poll_proof("1", 1)
+								zk_prover.poll_proof("1", 1, proof_request.msg_size)
 							} else {
 								zk_prover
-									.poll_proof(&proof_request.proof_id, height.revision_height)
+									.poll_proof(&proof_request.proof_id, height.revision_height, proof_request.msg_size)
 							};
 							match proof {
 								Ok(proof) =>
@@ -380,6 +380,11 @@ where
 										.map(|(_, _, msg)| msg.clone())
 										.collect::<Vec<_>>();
 
+									let msg_len = msg
+										.first()
+										.map(|v| v.len())
+										.unwrap_or_default();
+
 									let req_height =
 										if mock_zk_prover { 1 } else { height.revision_height };
 									let result = zk_prover.create_proof(CreateProofInput::new(
@@ -392,7 +397,7 @@ where
 										Ok(resp) =>
 											if let Some(proof_id) = resp.proof_id {
 												let proof_id =
-													ZkProofRequest::new(proof_id, bitmask);
+													ZkProofRequest::new(proof_id, bitmask, msg_len);
 												zk_height_proof_id_map.insert(height, proof_id);
 											} else {
 												log::info!(target: "hyperspace", "proof_id is none. Probably ZK server busy generating another proof. Height: {:?}", height);

@@ -134,17 +134,14 @@ pub async fn deploy_yui_ibc_and_tendermint_client_fixture() -> DeployYuiIbcTende
 	let (anvil, client) = utils::spawn_anvil().await;
 	warn!("endpoint: {}, chain id: {}", anvil.endpoint(), anvil.chain_id());
 
-	let mut yui_ibc = hyperspace_ethereum::utils::deploy_ibc(&path, client.clone(), true)
-		.await
-		.unwrap();
-	let project_output = compile_yui(&path, "contracts/core");
+	let mut yui_ibc = hyperspace_ethereum::utils::deploy_ibc(&path, client.clone()).await.unwrap();
+	let project_output = hyperspace_ethereum::utils::compile_yui(&path, "contracts/core");
 
 	let (tendermint_diamond, tendermint_facets) = hyperspace_ethereum::utils::deploy_client(
 		&path,
 		yui_ibc.clone(),
 		"07-tendermint".to_string(),
 		"TendermintLightClientZK",
-		"Groth16VerifierAlwaysTrue",
 		"Groth16VerifierAlwaysTrue",
 		client.clone(),
 	)
@@ -402,8 +399,8 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 	let mut config_b = CosmosClientConfig {
 		name: "centauri".to_string(),
 		rpc_url: args.chain_b.clone().parse().unwrap(),
-		grpc_url: Some(args.cosmos_grpc.clone().parse().unwrap()),
-		websocket_url: Some(args.cosmos_ws.clone().parse().unwrap()),
+		grpc_url: args.cosmos_grpc.clone().parse().unwrap(),
+		websocket_url: args.cosmos_ws.clone().parse().unwrap(),
 		chain_id: "centauri-1".to_string(),
 		client_id: None,
 		connection_id: None,
@@ -422,15 +419,14 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 			skip_optional_client_updates: true,
 			max_packets_to_process: 200,
 			client_update_interval_sec: 10,
-			send_forced_update_on_packets_num: 1,
-			skip_unacceptable_packets: false,
-			min_transfer_price_usd: 0.0,
 		},
 		zk_prover_remote_uri: "http://127.0.0.1:8000".to_string(),
+		zk_prover_remote_uri_2: "http://127.0.0.1:8000".to_string(),
 		zk_prover_allowed_delay_secs: 160,
 		zk_val_len: 1usize,
 		is_mock_zk: true,
-		signed_message_len: 111,
+		signed_message_len : 112, //expected len of msg to call first prover
+		signed_message_len_2: 121 //expected len of msg to call second prover
 	};
 	let chain_b = CosmosClient::<()>::new(config_b.clone()).await.unwrap();
 
@@ -539,7 +535,7 @@ async fn zk_prover_integration_test() {
 	let h = 0;
 
 	let zk_prover =
-		ZKProver::new("http://127.0.0.1:8000".to_string(), Duration::from_secs(60).as_secs(), 1);
+		ZKProver::new("http://127.0.0.1:8000".to_string(), "http://127.0.0.1:8000".to_string(), Duration::from_secs(60).as_secs(), 1, 112, 121);
 	let proof_input = CreateProofInput {
 		signatures: vec![vec![
 			101, 168, 183, 134, 143, 54, 1, 63, 148, 125, 195, 152, 170, 120, 195, 218, 68, 126,
@@ -567,17 +563,17 @@ async fn zk_prover_integration_test() {
 	let resp = zk_prover.create_proof(proof_input.clone()).unwrap();
 	println!("resp should be immidiatly: {:?}", resp.clone());
 
-	let mut new_reqeust = proof_input;
+	let mut new_reqeust = proof_input.clone();
 	new_reqeust.height = h + 1;
 	let resp_when_server_was_busy_with_oter_proof =
 		zk_prover.create_proof(new_reqeust.clone()).unwrap();
 	assert!(resp_when_server_was_busy_with_oter_proof.proof_id.is_none()); //none because server was busy with previous request
 
-	let proof = zk_prover.poll_proof(&resp.proof_id.clone().unwrap(), h).unwrap();
+	let proof = zk_prover.poll_proof(&resp.proof_id.clone().unwrap(), h, proof_input.msgs[0].len()).unwrap();
 	assert!(proof.is_none());
 	std::thread::sleep(Duration::from_secs(170));
 	// println!("&resp.proof_id: {:?}", &resp.proof_id);
-	let proof = zk_prover.poll_proof(&resp.proof_id.clone().unwrap(), h).unwrap();
+	let proof = zk_prover.poll_proof(&resp.proof_id.clone().unwrap(), h, proof_input.msgs[0].len()).unwrap();
 	println!("proof: {:?}", proof);
 	assert!(proof.is_some());
 	println!("proof: {:?}", proof.clone().unwrap());
@@ -612,7 +608,7 @@ async fn zk_prover_integration_test() {
 		.collect::<Vec<_>>();
 
 	let proof = zk_prover
-		.poll_proof(&new_reqeust.height.to_string(), new_reqeust.height)
+		.poll_proof(&new_reqeust.height.to_string(), new_reqeust.height, proof_input.msgs[0].len())
 		.unwrap();
 	assert!(proof.is_none());
 	return;
@@ -1649,8 +1645,6 @@ mod indexer {
 			Database::new(config.db_url.clone(), config.redis_url.clone(), config.chain.clone())
 				.await
 				.expect("Unable to start DB connection.");
-
-		db.store_token_prices(&[("pica", 0.1, 12)]).await.unwrap();
 
 		let from_block = match config.start_block {
 			Some(n) => n,
