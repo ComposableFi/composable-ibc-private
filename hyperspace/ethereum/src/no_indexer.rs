@@ -379,10 +379,10 @@ impl IbcProvider for EthereumClient {
 		let events = parse_ethereum_events(&self, logs).await?;
 
 		let update_client_header = {
-			log::trace!(target: "hyperspace_ethereum", "update client header height: {}, finalized slot: {}",
-				update.execution_payload.block_number,
-				update.finalized_header.slot
-			);
+			// log::trace!(target: "hyperspace_ethereum", "update client header height: {},
+			// finalized slot: {}", 	update.execution_payload.block_number,
+			// 	update.finalized_header.slot
+			// );
 			let msg = MsgUpdateAnyClient::<LocalClientTypes> {
 				client_id: client_id.clone(),
 				client_message: AnyClientMessage::Ethereum(ClientMessage::Header(header)),

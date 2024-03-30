@@ -239,7 +239,8 @@ pub fn run_updates_fetcher(
 
 			match maybe_header {
 				Some(header) => {
-					info!(target: "hyperspace_ethereum", "Got update at slot {}", header.inner.finalized_header.slot);
+					// info!(target: "hyperspace_ethereum", "Got update at slot {}",
+					// header.inner.finalized_header.slot);
 					client_state.inner.latest_finalized_epoch = header.inner.finality_proof.epoch;
 					client_state.inner.finalized_header = header.inner.finalized_header.clone();
 					if header.inner.sync_committee_update.is_some() {

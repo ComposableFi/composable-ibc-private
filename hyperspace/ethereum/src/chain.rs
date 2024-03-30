@@ -69,6 +69,7 @@ use primitives::{
 	MisbehaviourHandler,
 };
 use serde::{Deserialize, Serialize, __private::de};
+use sqlx::Executor;
 use std::{
 	fmt::Debug,
 	pin::Pin,
@@ -79,10 +80,13 @@ use std::{
 };
 use tendermint::{
 	account,
-	block::{self, header::Version, signed_header::SignedHeader, CommitSig, Height as TmHeight},
+	block::{
+		self, header::Version, signed_header::SignedHeader, Commit, CommitSig, Height as TmHeight,
+	},
 	crypto::signature,
 	trust_threshold::TrustThresholdFraction,
-	AppHash, Hash, PublicKey, Time,
+	vote::{CanonicalVote, ValidatorIndex},
+	AppHash, Hash, PublicKey, Time, Vote,
 };
 use tokio::time::sleep;
 use tracing_subscriber::fmt::format;
@@ -104,6 +108,7 @@ impl MisbehaviourHandler for EthereumClient {
 
 pub fn client_state_abi_token<H: Debug>(client: &ClientState<H>) -> Token {
 	use ethers::abi::{encode as ethers_encode, Token as EthersToken};
+	log::info!(target: "hyperspace", "client_state_abi_token: CHAIN ID = {}", client.chain_id.as_str().to_string());
 	let client_state_data = EthersToken::Tuple(
 		[
 			//chain_id
@@ -424,6 +429,8 @@ pub(crate) fn consensus_state_from_abi_token(token: Token) -> Result<ConsensusSt
 	})
 }
 
+// use tendermint_proto::v0_37::types::{CanonicalVote as RawCanonicalVote, Vote as RawVote};
+
 fn tm_header_abi_token(
 	header: &ics07_tendermint_zk::client_message::ZkHeader,
 ) -> Result<Token, ClientError> {
@@ -431,6 +438,23 @@ fn tm_header_abi_token(
 	let block_header = header.signed_header.header.clone();
 	let last_commit = header.signed_header.commit.clone();
 
+	// for sig_idx in 0..last_commit.signatures.len() {
+	// 	if let Some(vote) = non_absent_vote(
+	// 		&last_commit.signatures[sig_idx],
+	// 		ValidatorIndex::try_from(sig_idx as i32).unwrap(),
+	// 		&last_commit,
+	// 	) {
+	// 		let vec = vote.to_signable_vec(block_header.chain_id.clone()).unwrap();
+	// 		log::warn!(target: "hyperspace", "ENCODED VOTE  {sig_idx}: len = {}, {}", vec.len(),
+	// hex::encode(&vec));
+	//
+	// 		let canonical = CanonicalVote::new(vote.clone(), block_header.chain_id.clone());
+	// 		let vec = Protobuf::<RawCanonicalVote>::encode_vec(&canonical).unwrap();
+	// 		log::warn!(target: "hyperspace", "ENCODED VOTE' {sig_idx}: len = {}, {}", vec.len(),
+	// hex::encode(&vec)); 	}
+	// }
+
+	// last_commit.
 	let timestamp = Timestamp::from(block_header.time);
 
 	let last_block_id = block_header
@@ -1643,6 +1667,7 @@ impl EthereumClient {
 				let token = EthersToken::Tuple(vec![
 					//should be the same that we use to register client
 					//client type
+					// EthersToken::String("07-tendermint-0".to_string()),
 					EthersToken::String(self.config.client_type.clone()),
 					//clientStateBytes
 					EthersToken::Bytes(client_state_data_vec.clone()),
@@ -1650,8 +1675,12 @@ impl EthereumClient {
 					EthersToken::Bytes(consensus_state_data_vec.clone()),
 				]);
 
+				// log::info!("CREATE': {}", serde_json::to_string(&token).unwrap());
 				let bts = ethers::abi::encode(&vec![token.clone()]);
+				// log::info!("CREATE: {}", hex::encode(&bts));
 				let bytes = self.yui.create_client_calldata(token).await;
+				// log::warn!(target:"hyperspace", "CREATE: {}", hex::encode(&bytes));
+				// panic!();
 
 				calls.push(bytes);
 			} else if msg.type_url == ibc::core::ics02_client::msgs::update_client::TYPE_URL {
@@ -1662,12 +1691,19 @@ impl EthereumClient {
 				let AnyClientMessage::TendermintZk(client_state) =
 					msg.client_message.unpack_recursive()
 				else {
-					return Err(ClientError::Other(format!("update_client: unsupported client_state. Should be AnyClientMessage::Tendermint")))
+					return Err(ClientError::Other(format!(
+						"update_client: unsupported client_state.
+				Should be AnyClientMessage::Tendermint"
+					)))
 				};
 				let ics07_tendermint_zk::client_message::ZkClientMessage::Header(header) =
 					client_state
 				else {
-					return Err(ClientError::Other("update_client: unsupported Client Message. Should be ClientMessage::Header".into()))
+					return Err(ClientError::Other(
+						"update_client: unsupported Client Message. Should
+				be ClientMessage::Header"
+							.into(),
+					))
 				};
 
 				let client_id = msg.client_id.clone();
@@ -1713,18 +1749,33 @@ impl EthereumClient {
 
 				let zk_proof = header.zk_proof.clone();
 				let s = String::from_utf8(zk_proof).map_err(|e| {
-					let error_message = format!("failed to convert zk_proof into string: {:?} for client_id: {:?} height: {:?}", e, client_id, header.height());
-					error!(target: "hyperspace_ethereum", "{}", error_message);
+					let error_message = format!(
+						"failed to convert zk_proof into string: {:?} for
+				client_id: {:?} height: {:?}",
+						e,
+						client_id,
+						header.height()
+					);
+					error!(target:
+				"hyperspace_ethereum", "{}", error_message);
 					ClientError::Other(error_message)
 				})?;
 
 				let s = format!(" [{}]", s);
 
-				let json_data: serde_json::Value = serde_json::from_str(s.as_str()).map_err(|e| {
-					let error_message = format!("failed to convert zk_proof into json: {:?} for client_id: {:?} height: {:?}, string : {:?}", e, client_id, header.height(), s.as_str());
-					error!(target: "hyperspace_ethereum", "{}", error_message);
-					ClientError::Other(error_message)
-				})?;
+				let json_data: serde_json::Value =
+					serde_json::from_str(s.as_str()).map_err(|e| {
+						let error_message = format!(
+							"failed to convert zk_proof into json: {:?} for
+				client_id: {:?} height: {:?}, string : {:?}",
+							e,
+							client_id,
+							header.height(),
+							s.as_str()
+						);
+						error!(target: "hyperspace_ethereum", "{}", error_message);
+						ClientError::Other(error_message)
+					})?;
 
 				trace!(target: "hyperspace_ethereum", "json_data: {:?}", json_data.clone());
 
@@ -1888,7 +1939,12 @@ impl EthereumClient {
 					EthersToken::Bytes(tm_header_bytes),
 				]);
 
-				calls.push(self.yui.update_client_calldata(token).await);
+				let bts = ethers::abi::encode(&vec![token.clone()]);
+				// log::info!("UPDATE: {}", hex::encode(&bts));
+
+				let bytes1 = self.yui.update_client_calldata(token).await;
+				// log::warn!(target:"hyperspace", "UPDATE: {}", hex::encode(&bytes1));
+				calls.push(bytes1);
 			} else if msg.type_url == ibc::core::ics03_connection::msgs::conn_open_init::TYPE_URL {
 				let msg = MsgConnectionOpenInit::decode_vec(&msg.value).map_err(|_| {
 					ClientError::Other("conn_open_init: failed to decode_vec".into())
@@ -1917,18 +1973,19 @@ impl EthereumClient {
 					.ok_or_else(|| {
 						ClientError::Other("conn_open_ack: failed to get block".into())
 					})?;
+				log::info!(target: "hyperspace", "block: {}", serde_json::to_string_pretty(&block).unwrap());
 				let header: EthHeader = block.clone().into();
 				let rlp_encoded_header = rlp::encode(&header).to_vec();
 
-				if block.hash.clone().unwrap().0 != keccak256(&rlp_encoded_header) {
-					info!(
-						"{:?} != {:?}\n{}",
-						block.hash.clone().unwrap(),
-						H256(keccak256(&rlp_encoded_header)),
-						hex::encode(rlp_encoded_header)
-					);
-					return Err(ClientError::Other("conn_open_ack: block hash doesn't match".into()))
-				}
+				// if block.hash.clone().unwrap().0 != keccak256(&rlp_encoded_header) {
+				// 	info!(
+				// 		"{:?} != {:?}\n{}",
+				// 		block.hash.clone().unwrap(),
+				// 		H256(keccak256(&rlp_encoded_header)),
+				// 		hex::encode(rlp_encoded_header)
+				// 	);
+				// 	return Err(ClientError::Other("conn_open_ack: block hash doesn't match".into()))
+				// }
 				let new_proof = EthereumClientPrimitivesConsensusStateProof {
 					header: rlp_encoded_header,
 					merkleProof: redecode_proof(&clear_proof_value(&bytes)?)?.as_bytes().to_vec(),

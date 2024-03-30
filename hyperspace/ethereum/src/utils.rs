@@ -866,7 +866,7 @@ pub fn compile_solc(project_paths: ProjectPathsConfig) -> ProjectCompileOutput {
 			stop_after: None,
 			remappings: vec![],
 			optimizer: Optimizer {
-				enabled: Some(cfg!(feature = "mainnet")),
+				enabled: Some(true), // Some(cfg!(feature = "mainnet")),
 				runs: Some(256),
 				details: Some(OptimizerDetails {
 					peephole: Some(true),
@@ -1316,6 +1316,7 @@ pub async fn deploy_client<M: Middleware>(
 	let _ = yui_ibc.register_client(&client_type, diamond.address()).await;
 
 	Ok((diamond, deployed_facets))
+	// panic!("OK");
 }
 
 pub async fn deploy_governance<M: Middleware>(
@@ -1577,6 +1578,7 @@ impl rlp::Encodable for Header {
 		s.append(nonce);
 
 		if let Some(last_idx) = last_some_idx {
+			log::info!("{last_idx}");
 			for i in 0..=last_idx {
 				if let Some(field) = additional_fields[i] {
 					s.append_raw(&field.rlp_bytes(), 1);

@@ -112,11 +112,11 @@ where
 		prefix: &[u8],
 	) -> Result<(), ContractError> {
 		let client_states = ReadonlyClientStates::new(self.storage());
-		let data = client_states
-			.get_prefixed(prefix)
-			.ok_or_else(|| ContractError::Client("no client state found for prefix".to_string()))?;
+		let data = client_states.get_prefixed(prefix).ok_or_else(|| {
+			ContractError::Client("no client state found for prefix!".to_string())
+		})?;
 		let encoded = Context::<H>::encode_client_state(client_state, data)
-			.map_err(|e| ContractError::Client(format!("error encoding client state: {e:?}")))?;
+			.map_err(|e| ContractError::Client(format!("Error encoding client state: {e:?}")))?;
 		let mut client_states = ClientStates::new(self.storage_mut());
 		client_states.insert_prefixed(encoded, prefix);
 		Ok(())

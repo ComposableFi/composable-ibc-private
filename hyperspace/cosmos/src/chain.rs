@@ -140,9 +140,13 @@ where
 	}
 
 	async fn submit(&self, messages: Vec<Any>) -> Result<Self::TransactionId, Error> {
-		let hash = self.submit_call(messages).await?;
-		log::debug!(target: "hyperspace_cosmos", "Submitted. Tx hash: {}", hash);
-		Ok(Self::TransactionId { hash })
+		let mut hash_ = None;
+		for m in messages {
+			let hash = self.submit_call(vec![m]).await?;
+			log::info!(target: "hyperspace_cosmos", "Submitted. Tx hash: {}", hash);
+			hash_ = Some(hash);
+		}
+		Ok(Self::TransactionId { hash: hash_.unwrap() })
 	}
 
 	async fn query_client_message(

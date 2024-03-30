@@ -149,6 +149,10 @@ abigen!(
 	"hyperspace/ethereum/src/abi/tendermint-client-abi.json",
 	event_derives (serde::Deserialize, serde::Serialize);
 
+	TendermintClientAbiOld,
+	"hyperspace/ethereum/src/abi/tendermint-client-abi-old.json",
+	event_derives (serde::Deserialize, serde::Serialize);
+
 	DiamondAbi,
 	"hyperspace/ethereum/src/abi/diamond-abi.json",
 	event_derives (serde::Deserialize, serde::Serialize);
@@ -450,10 +454,10 @@ impl EthereumClient {
 		let mut events = vec![];
 
 		let update_client_header = {
-			info!(target: "hyperspace_ethereum", "update client header height: {}, finalized slot: {}",
-				update.execution_payload.block_number,
-				update.finalized_header.slot
-			);
+			// info!(target: "hyperspace_ethereum", "update client header height: {}, finalized
+			// slot: {}", 	update.execution_payload.block_number,
+			// 	update.finalized_header.slot
+			// );
 			let msg = MsgUpdateAnyClient::<LocalClientTypes> {
 				client_id: client_id.clone(),
 				client_message: AnyClientMessage::Ethereum(ClientMessage::Header(header.clone())),
@@ -524,11 +528,12 @@ impl EthereumClient {
 				.await?;
 			match maybe_update {
 				Some((header, update)) => {
-					info!(target: "hyperspace_ethereum", "Got update at slot {}", header.inner.finalized_header.slot);
+					// info!(target: "hyperspace_ethereum", "Got update at slot {}",
+					// header.inner.finalized_header.slot);
 					updates_with_events.push(update);
 				},
 				None => {
-					log::debug!(target: "hyperspace_ethereum", "No more updates");
+					// log::debug!(target: "hyperspace_ethereum", "No more updates");
 					break
 				},
 			}

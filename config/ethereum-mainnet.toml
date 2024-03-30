@@ -1,0 +1,36 @@
+type = "ethereum"
+name = "ethereum_mainnet"
+
+http_rpc_url = "https://geth-execution-0.ethereum-mainnet.sre-scratchpad-349209.composablenodes.tech/"
+ws_rpc_url = "wss://geth-execution-0.ethereum-mainnet.sre-scratchpad-349209.composablenodes.tech/"
+beacon_rpc_url = "https://prysm-beacon-0.ethereum-mainnet.sre-scratchpad-349209.composablenodes.tech/"
+#beacon_rpc_url = "https://beacon.9v6h6qe4d1a0cr1d4552wpom5.blockchainnodeengine.com/"
+
+#http_rpc_url = "http://localhost:8545/"
+#ws_rpc_url = "ws://localhost:8545/"
+#beacon_rpc_url = "http://localhost:3500/"
+
+#beacon_rpc_url = "https://eth-mainnet-0.composablenodes.tech/beaconapi/"
+private_key_path = "/Users/vmark/work/centauri-private/hyperspace/ethereum/keys/0x6c57e54c379b5716999ae9aae4917c9b35ac2cb9"
+#private_key_path = "/Users/vmark/work/centauri-private/hyperspace/ethereum/keys/0x73db010c3275eb7a92e5c38770316248f4c644ee"
+max_block_weight = 30000000
+client_id = "08-wasm-151"
+connection_id = "connection-6"
+channel_whitelist = []
+commitment_prefix = "696263"
+ibc_core_diamond_address = "0xd856f0f9efa054896fe3596e05978bbe686de131"
+ibc_core_facets = [["DiamondCutFacet", "0x015e29f1a7dc97ea069d8fcd4e7a5753dd5a80c5"], ["DiamondLoupeFacet", "0x7721bcb1c2e5307cbcea6eb2a359b7f0781a8725"], ["OwnershipFacet", "0xa341c5da8db25924edcbf00698784b5d801d88a2"], ["CallBatchFacet", "0xa5111b33e465db832ad8ee040c2a8d01cf26f833"], ["IBCClient", "0x4f79936f0c473ff34b2090bbf8d3d90e7b83b419"], ["IBCConnection", "0x111e4d16ec87720fc2deed47d15a8cd2eb887c74"], ["IBCChannelHandshake", "0x8fecc286c6f4e6b623a4bcbe23ee95cde8052b20"], ["IBCPacket", "0xebc4ddeca969572e4891dc2e0e0c7a9c5f2d06fa"], ["IBCQuerier", "0xee6ac6c28b6ebe85c360dc50f78ee0a6b4810b6c"], ["RelayerWhitelistFacet", "0x29b614ea102f312d045bf2152e48ed8f61823246"]]
+tendermint_diamond_address = "0xa3837753d4599eb6b089ded840cfff63da0f3314"
+tendermint_facets = [["DiamondCutFacet", "0x015e29f1a7dc97ea069d8fcd4e7a5753dd5a80c5"], ["DiamondLoupeFacet", "0x7721bcb1c2e5307cbcea6eb2a359b7f0781a8725"], ["OwnershipFacet", "0xa341c5da8db25924edcbf00698784b5d801d88a2"], ["TendermintLightClientZK", "0xe80028c4b463ce213362f8075844848806598844"]]
+ibc_transfer_diamond_address = "0x148acd3cd4d6a17cd2abbecd0745b09b62c64f84"
+ibc_transfer_facets = [["ICS20TransferBank", "0x3f9c71089a7e70c58417116f7c29559d7561cfeb"], ["DiamondCutFacet", "0x015e29f1a7dc97ea069d8fcd4e7a5753dd5a80c5"], ["DiamondLoupeFacet", "0x7721bcb1c2e5307cbcea6eb2a359b7f0781a8725"], ["OwnershipFacet", "0xa341c5da8db25924edcbf00698784b5d801d88a2"]]
+bank_diamond_address = "0x5933fde9fa60d4f1c0124aa7a7a988f46ba42d78"
+bank_facets = [["ICS20Bank", "0x53f616846cdb3719c372caf6995f39bac7436e4b"], ["DiamondCutFacet", "0x015e29f1a7dc97ea069d8fcd4e7a5753dd5a80c5"], ["DiamondLoupeFacet", "0x7721bcb1c2e5307cbcea6eb2a359b7f0781a8725"], ["OwnershipFacet", "0xa341c5da8db25924edcbf00698784b5d801d88a2"]]
+gov_proxy_address = "0xd82c3e06ba4a201680f27d0f0530fe00718a109f"
+client_type = "07-tendermint"
+jwt_secret_path = "/Users/vmark/work/jwtsecret"
+indexer_pg_url = "pg://postgres:password@localhost/postgres"
+indexer_redis_url = "redis://localhost:6379"
+skip_optional_client_updates = true
+max_packets_to_process = 50
+client_update_interval_sec = 1

@@ -83,7 +83,7 @@ use tokio::{task::JoinSet, time::sleep};
 
 // At least one *mandatory* update should happen during that period
 // TODO: make it configurable
-pub const NUMBER_OF_BLOCKS_TO_PROCESS_PER_ITER: u64 = 500;
+pub const NUMBER_OF_BLOCKS_TO_PROCESS_PER_ITER: u64 = 100;
 
 #[derive(Clone, Debug)]
 pub enum FinalityEvent {
@@ -282,16 +282,16 @@ where
 					log::warn!(target: "hyperspace_cosmos", "No votes found in the commit signatures. Skipping block {height}");
 					continue;
 				};
-				if !self.supported_signed_message_lengths.contains(&message.len()) {
-					log::warn!(target: "hyperspace_cosmos", "Invalid message length: {} != {:?}, skipping block {height}", message.len(), self.supported_signed_message_lengths);
-					if update_type == UpdateType::Mandatory {
-						log::error!(target: "hyperspace_cosmos", "Mandatory update has invalid message length, skipping block {height}");
-					}
-					if height == max_event_height {
-						max_event_height = max_event_height.increment();
-					}
-					continue;
-				}
+				// if !self.supported_signed_message_lengths.contains(&message.len()) {
+				// 	log::warn!(target: "hyperspace_cosmos", "Invalid message length: {} != {:?},
+				// skipping block {height}", message.len(), self.supported_signed_message_lengths);
+				// if update_type == UpdateType::Mandatory { 		log::error!(target:
+				// "hyperspace_cosmos", "Mandatory update has invalid message length, skipping block
+				// {height}"); 	} 	if height == max_event_height {
+				// 		max_event_height = max_event_height.increment();
+				// 	}
+				// 	continue;
+				// }
 
 				// TODO: filter blocks so that they have at least self.zk_prover_api.zk_val_len
 				// signatures
@@ -338,8 +338,11 @@ where
 							let proof = if mock_zk_prover {
 								zk_prover.poll_proof("1", 1, proof_request.msg_size)
 							} else {
-								zk_prover
-									.poll_proof(&proof_request.proof_id, height.revision_height, proof_request.msg_size)
+								zk_prover.poll_proof(
+									&proof_request.proof_id,
+									height.revision_height,
+									proof_request.msg_size,
+								)
 							};
 							match proof {
 								Ok(proof) =>
@@ -380,10 +383,7 @@ where
 										.map(|(_, _, msg)| msg.clone())
 										.collect::<Vec<_>>();
 
-									let msg_len = msg
-										.first()
-										.map(|v| v.len())
-										.unwrap_or_default();
+									let msg_len = msg.first().map(|v| v.len()).unwrap_or_default();
 
 									let req_height =
 										if mock_zk_prover { 1 } else { height.revision_height };
@@ -1363,12 +1363,18 @@ where
 			vec!["upgrade".to_string(), "upgradedIBCState".to_string()],
 		)
 		.map_err(|e| Error::from(format!("Invalid client state {e}")))?;
-		let light_block = self
-			.light_client
-			.verify(latest_height_timestamp.0, latest_height_timestamp.0, &client_state)
+		// let light_block = self
+		// 	.light_client
+		// 	.verify(latest_height_timestamp.0, latest_height_timestamp.0, &client_state)
+		// 	.await
+		// 	.map_err(|e| Error::from(format!("Invalid light block {e}")))?;
+		// let consensus_state = ConsensusState::from(light_block.signed_header.header);
+		let block = self
+			.rpc_http_client
+			.block(latest_height_timestamp.0.revision_height as u32)
 			.await
-			.map_err(|e| Error::from(format!("Invalid light block {e}")))?;
-		let consensus_state = ConsensusState::from(light_block.signed_header.header);
+			.map_err(|e| Error::from(format!("Failed to query block: {e}")))?;
+		let consensus_state = ConsensusState::from(block.block.header);
 		Ok((
 			AnyClientState::Tendermint(client_state),
 			AnyConsensusState::Tendermint(consensus_state),

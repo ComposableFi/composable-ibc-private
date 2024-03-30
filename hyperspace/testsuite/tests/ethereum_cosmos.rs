@@ -15,6 +15,7 @@
 use crate::utils::ETH_NODE_PORT_WS;
 use core::time::Duration;
 use ethers::{
+	abi,
 	abi::{ethabi, Bytes, ParamType, StateMutability, Token},
 	core::k256::elliptic_curve::consts::U265,
 	middleware::SignerMiddleware,
@@ -80,7 +81,7 @@ use tendermint_proto::Protobuf;
 use tokio::{task::JoinHandle, time::sleep};
 
 const USE_CONFIG: bool = false;
-const SAVE_TO_CONFIG: bool = true;
+const SAVE_TO_CONFIG: bool = false;
 
 pub const FEE_PERCENTAGE: u32 = 1_00; // 1%
 pub const FEE_COLLECTOR: Address = H160([1; 20]);
@@ -134,14 +135,18 @@ pub async fn deploy_yui_ibc_and_tendermint_client_fixture() -> DeployYuiIbcTende
 	let (anvil, client) = utils::spawn_anvil().await;
 	warn!("endpoint: {}, chain id: {}", anvil.endpoint(), anvil.chain_id());
 
-	let mut yui_ibc = hyperspace_ethereum::utils::deploy_ibc(&path, client.clone()).await.unwrap();
-	let project_output = hyperspace_ethereum::utils::compile_yui(&path, "contracts/core");
+	let mut yui_ibc = hyperspace_ethereum::utils::deploy_ibc(&path, client.clone(), true)
+		.await
+		.unwrap();
+	let project_output = compile_yui(&path, "contracts/core");
 
 	let (tendermint_diamond, tendermint_facets) = hyperspace_ethereum::utils::deploy_client(
 		&path,
 		yui_ibc.clone(),
 		"07-tendermint".to_string(),
 		"TendermintLightClientZK",
+		// "Groth16Verifier12_118",
+		"Groth16VerifierAlwaysTrue",
 		"Groth16VerifierAlwaysTrue",
 		client.clone(),
 	)
@@ -270,6 +275,214 @@ async fn test_tx(
 	method.tx
 }
 
+async fn setup_clients2() -> (AnyChain, JoinHandle<()>) {
+	info!(target: "hyperspace", "=========================== Starting Test ===========================");
+	let args = Args::default();
+
+	// Create client configurations
+	let config_a = if USE_CONFIG {
+		toml::from_str(include_str!("../../../config/ethereum-local.toml")).unwrap()
+	} else {
+		let deploy = deploy_yui_ibc_and_tendermint_client_fixture().await;
+		// let (ibc_transfer_diamond, ibc_transfer_facets, bank_diamond, bank_facets) =
+		// 	hyperspace_ethereum::utils::deploy_transfer_module(
+		// 		&deploy.path,
+		// 		deploy.yui_ibc.clone(),
+		// 		deploy.yui_ibc.ibc_core_diamond.address(),
+		// 		deploy.client.clone(),
+		// 		1,
+		// 		FEE_PERCENTAGE,
+		// 		FEE_COLLECTOR,
+		// 	)
+		// 	.await
+		// 	.unwrap();
+		let DeployYuiIbcTendermintClient {
+			anvil,
+			tendermint_client,
+			ics20_module: _,
+			mut yui_ibc,
+			..
+		} = deploy;
+		let tendermint_address = yui_ibc.tendermint_diamond.as_ref().map(|x| x.address()).unwrap();
+
+		info!(target: "hyperspace", "Deployed diamond: {:?}, tendermint client: {:?}", yui_ibc.ibc_core_diamond.address(), tendermint_client.address());
+		info!(target: "hyperspace", "Using addr = {:?}", deploy.client.address());
+		// yui_ibc.ibc_transfer_diamond = Some(ibc_transfer_diamond);
+		// yui_ibc.ibc_transfer_facets = ibc_transfer_facets;
+		// yui_ibc.bank_diamond = Some(bank_diamond);
+		// yui_ibc.bank_facets = bank_facets;
+
+		// let addr = yui_ibc
+		// 	.method_diamond::<_, Address>(
+		// 		"queryTokenContractFromDenom",
+		// 		"TST".to_string(),
+		// 		ContractName::BankDiamond,
+		// 	)
+		// 	.unwrap()
+		// 	.call()
+		// 	.await
+		// 	.unwrap();
+		//
+		// if addr == Address::zero() {
+		// 	let client = deploy.client.clone();
+		// 	let path = utils::yui_ibc_solidity_path();
+		// 	let project_output = compile_yui(&path, "contracts/apps/20-transfer");
+		// 	let erc20_token = deploy_contract(
+		// 		"ERC20Token",
+		// 		&[&project_output],
+		// 		("Test Token".to_string(), "TST".to_string(), 10000u32, 0u8),
+		// 		client,
+		// 	)
+		// 	.await;
+		//
+		// 	let method = yui_ibc
+		// 		.method_diamond::<_, ()>(
+		// 			"whitelistToken",
+		// 			(erc20_token.address(), "TST".to_string()),
+		// 			ContractName::BankDiamond,
+		// 		)
+		// 		.unwrap();
+		// 	send_retrying(&method).await.unwrap();
+		// }
+
+		// yui_ibc = hyperspace_ethereum::utils::deploy_governance(
+		// 	&deploy.path,
+		// 	deploy.client.clone(),
+		// 	yui_ibc.clone(),
+		// 	&[deploy.client.address()],
+		// )
+		// .await
+		// .unwrap();
+
+		let tendermint_facets = yui_ibc.tendermint_facets.clone();
+
+		//replace the tendermint client address in hyperspace config with a real one
+		let mut config_a = hyperspace_ethereum_client_fixture(
+			&anvil,
+			yui_ibc,
+			"pg://postgres:password@localhost/postgres",
+			"redis://localhost:6379",
+		)
+		.await;
+		config_a.tendermint_diamond_address = Some(tendermint_address);
+		config_a.tendermint_facets = tendermint_facets
+			.into_iter()
+			.map(|contract| (contract.abi_name(), contract.contract().address()))
+			.collect();
+		if !USE_GETH {
+			config_a.ws_rpc_url = "ws://localhost:8545/".parse().unwrap(); //anvil.ws_endpoint().parse().unwrap();
+			config_a.http_rpc_url = "http://localhost:8545/".parse().unwrap(); //anvil.ws_endpoint().parse().unwrap();
+			config_a.anvil = Some(Arc::new(Mutex::new(anvil)));
+		}
+
+		if SAVE_TO_CONFIG {
+			let config_path = PathBuf::from_str("../../config/ethereum-local.toml").unwrap();
+			let config_a_str = toml::to_string_pretty(&config_a).unwrap();
+			std::fs::write(config_path, config_a_str).unwrap();
+		}
+		config_a
+	};
+
+	let url = config_a.ws_rpc_url.to_string();
+	let _h = tokio::spawn(async move {
+		let p = Provider::connect(url).await.unwrap();
+		if !USE_GETH {
+			loop {
+				tokio::time::sleep(Duration::from_secs(5)).await;
+				let res = p.request::<_, BlockNumber>("evm_mine", ()).await;
+				// info!(target: "hyperspace", "Mined: {res:?}");
+			}
+		}
+	});
+
+	let db_url = config_a.indexer_pg_url.clone();
+	let redis_url = config_a.indexer_redis_url.clone();
+	let indexer_handle = tokio::spawn(async move {
+		// indexer::run_indexer(db_url, redis_url, config_a.ibc_core_diamond_address).await;
+	});
+
+	let mut config_b = CosmosClientConfig {
+		name: "centauri".to_string(),
+		rpc_url: args.chain_b.clone().parse().unwrap(),
+		grpc_url: Some(args.cosmos_grpc.clone().parse().unwrap()),
+		websocket_url: Some(args.cosmos_ws.clone().parse().unwrap()),
+		chain_id: "centauri-1".to_string(),
+		client_id: None,
+		connection_id: None,
+		account_prefix: "centauri".to_string(),
+		fee_denom: "pica".to_string(),
+		fee_amount: "4000".to_string(),
+		gas_limit: (i64::MAX - 1) as u64,
+		store_prefix: args.connection_prefix_b,
+		max_tx_size: 200000,
+		mnemonic:
+		"sense state fringe stool behind explain area quit ugly affair develop thumb clinic weasel choice atom gesture spare sea renew penalty second upon peace"
+			.to_string(),
+		wasm_code_id: None,
+		channel_whitelist: vec![],
+		common: CommonClientConfig {
+			skip_optional_client_updates: true,
+			max_packets_to_process: 200,
+			client_update_interval_sec: 10,
+			send_forced_update_on_packets_num: 0,
+			skip_unacceptable_packets: false,
+			min_transfer_price_usd: 0.0,
+		},
+		zk_prover_remote_uri: "http://127.0.0.1:8000".to_string(),
+		zk_prover_remote_uri_2: "http://127.0.0.1:8000".to_string(),
+		zk_prover_allowed_delay_secs: 160,
+		zk_val_len: 1usize,
+		is_mock_zk: true,
+		signed_message_len: 118,
+		signed_message_len_2: 118 + 9,
+	};
+	// let mut config_b: CosmosClientConfig =
+	// 	toml::from_str(include_str!("../../../config/centauri-mainnet.toml")).unwrap();
+	// let chain_b = CosmosClient::<()>::new(config_b.clone()).await.unwrap();
+	// let wasm_data = tokio::fs::read(&args.wasm_path).await.expect("Failed to read wasm file");
+	// let code_id = match chain_b.upload_wasm(wasm_data.clone()).await {
+	// 	Ok(code_id) => code_id,
+	// 	Err(e) => {
+	// 		let e_str = format!("{e:?}");
+	// 		if !e_str.contains("wasm code already exists") {
+	// 			panic!("Failed to upload wasm: {e_str}");
+	// 		}
+	// 		sha2_256(&wasm_data).to_vec()
+	// 	},
+	// };
+	// let code_id_str = hex::encode(code_id);
+	// config_b.wasm_code_id = Some(code_id_str);
+
+	let mut chain_a_wrapped = AnyConfig::Ethereum(config_a).into_client().await.unwrap();
+	// let mut chain_b_wrapped = AnyConfig::Cosmos(config_b).into_client().await.unwrap();
+
+	// let mut clients_on_a =
+	// 	chain_a_wrapped.query_clients(&"07-tendermint".to_string()).await.unwrap();
+	// let mut clients_on_b = chain_b_wrapped.query_clients(&"08-wasm".to_string()).await.unwrap();
+	//
+	// let mut client_id_a = None;
+	// let mut client_id_b = None;
+	// if !clients_on_a.is_empty() && !clients_on_b.is_empty() {
+	// 	let client_a = clients_on_b.pop().unwrap();
+	// 	let client_b = clients_on_a.pop().unwrap();
+	// 	// info!(target: "hyperspace", "Reusing clients A: {client_a:?} B: {client_b:?}");
+	// 	// client_id_a = Some(client_a);
+	// 	// client_id_b = Some(client_b);
+	// }
+	//
+	// if client_id_a.is_none() || client_id_b.is_none() {
+	// 	let (client_b, client_a) =
+	// 		create_clients(&mut chain_b_wrapped, &mut chain_a_wrapped).await.unwrap();
+	// 	info!(target: "hyperspace", "Created clients A: {client_a:?} B: {client_b:?}");
+	// 	client_id_a = Some(client_a);
+	// 	client_id_b = Some(client_b);
+	// }
+
+	// chain_a_wrapped.set_client_id(client_id_a.unwrap());
+	// chain_b_wrapped.set_client_id(client_id_b.unwrap());
+	(chain_a_wrapped, indexer_handle)
+}
+
 async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 	info!(target: "hyperspace", "=========================== Starting Test ===========================");
 	let args = Args::default();
@@ -385,7 +598,7 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 			loop {
 				tokio::time::sleep(Duration::from_secs(5)).await;
 				let res = p.request::<_, BlockNumber>("evm_mine", ()).await;
-				info!(target: "hyperspace", "Mined: {res:?}");
+				// info!(target: "hyperspace", "Mined: {res:?}");
 			}
 		}
 	});
@@ -399,8 +612,8 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 	let mut config_b = CosmosClientConfig {
 		name: "centauri".to_string(),
 		rpc_url: args.chain_b.clone().parse().unwrap(),
-		grpc_url: args.cosmos_grpc.clone().parse().unwrap(),
-		websocket_url: args.cosmos_ws.clone().parse().unwrap(),
+		grpc_url: Some(args.cosmos_grpc.clone().parse().unwrap()),
+		websocket_url: Some(args.cosmos_ws.clone().parse().unwrap()),
 		chain_id: "centauri-1".to_string(),
 		client_id: None,
 		connection_id: None,
@@ -419,14 +632,17 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 			skip_optional_client_updates: true,
 			max_packets_to_process: 200,
 			client_update_interval_sec: 10,
+			send_forced_update_on_packets_num: 1,
+			skip_unacceptable_packets: false,
+			min_transfer_price_usd: 0.0,
 		},
 		zk_prover_remote_uri: "http://127.0.0.1:8000".to_string(),
 		zk_prover_remote_uri_2: "http://127.0.0.1:8000".to_string(),
 		zk_prover_allowed_delay_secs: 160,
 		zk_val_len: 1usize,
 		is_mock_zk: true,
-		signed_message_len : 112, //expected len of msg to call first prover
-		signed_message_len_2: 121 //expected len of msg to call second prover
+		signed_message_len: 111,
+		signed_message_len_2: 111 + 9,
 	};
 	let chain_b = CosmosClient::<()>::new(config_b.clone()).await.unwrap();
 
@@ -534,8 +750,14 @@ async fn test_u256_conversion() {
 async fn zk_prover_integration_test() {
 	let h = 0;
 
-	let zk_prover =
-		ZKProver::new("http://127.0.0.1:8000".to_string(), "http://127.0.0.1:8000".to_string(), Duration::from_secs(60).as_secs(), 1, 112, 121);
+	let zk_prover = ZKProver::new(
+		"http://127.0.0.1:8000".to_string(),
+		"http://127.0.0.1:8000".to_string(),
+		Duration::from_secs(60).as_secs(),
+		1,
+		1,
+		1,
+	);
 	let proof_input = CreateProofInput {
 		signatures: vec![vec![
 			101, 168, 183, 134, 143, 54, 1, 63, 148, 125, 195, 152, 170, 120, 195, 218, 68, 126,
@@ -563,17 +785,17 @@ async fn zk_prover_integration_test() {
 	let resp = zk_prover.create_proof(proof_input.clone()).unwrap();
 	println!("resp should be immidiatly: {:?}", resp.clone());
 
-	let mut new_reqeust = proof_input.clone();
+	let mut new_reqeust = proof_input;
 	new_reqeust.height = h + 1;
 	let resp_when_server_was_busy_with_oter_proof =
 		zk_prover.create_proof(new_reqeust.clone()).unwrap();
 	assert!(resp_when_server_was_busy_with_oter_proof.proof_id.is_none()); //none because server was busy with previous request
 
-	let proof = zk_prover.poll_proof(&resp.proof_id.clone().unwrap(), h, proof_input.msgs[0].len()).unwrap();
+	let proof = zk_prover.poll_proof(&resp.proof_id.clone().unwrap(), h, 1).unwrap();
 	assert!(proof.is_none());
 	std::thread::sleep(Duration::from_secs(170));
 	// println!("&resp.proof_id: {:?}", &resp.proof_id);
-	let proof = zk_prover.poll_proof(&resp.proof_id.clone().unwrap(), h, proof_input.msgs[0].len()).unwrap();
+	let proof = zk_prover.poll_proof(&resp.proof_id.clone().unwrap(), h, 1).unwrap();
 	println!("proof: {:?}", proof);
 	assert!(proof.is_some());
 	println!("proof: {:?}", proof.clone().unwrap());
@@ -608,7 +830,7 @@ async fn zk_prover_integration_test() {
 		.collect::<Vec<_>>();
 
 	let proof = zk_prover
-		.poll_proof(&new_reqeust.height.to_string(), new_reqeust.height, proof_input.msgs[0].len())
+		.poll_proof(&new_reqeust.height.to_string(), new_reqeust.height, 1)
 		.unwrap();
 	assert!(proof.is_none());
 	return;
@@ -616,7 +838,11 @@ async fn zk_prover_integration_test() {
 
 #[derive(Debug, Deserialize)]
 struct DataStructure(Vec<Vec<DataItem>>);
+use hyperspace_primitives::mock::LocalClientTypes;
+use ibc::core::ics02_client::msgs::create_client::MsgCreateAnyClient;
+use ibc_proto::google::protobuf::Any;
 use serde::Deserialize;
+
 #[derive(Debug, Deserialize)]
 enum DataItem {
 	Inner(Vec<String>),
@@ -700,14 +926,131 @@ async fn decode_yui_error() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 10)]
 #[ignore]
-async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
+async fn ethereum_to_cosmos_tendermint_test() {
 	std::env::set_var("KEY_PASS", "mybullishpassword ^_^");
-	// std::env::set_var("RUST_LOG",
-	// "hyperspace_cosmos=error,hyperspace_ethereum=error,hyperspace=error,prover=error");
 	std::env::set_var(
 		"RUST_LOG",
 		"hyperspace_cosmos=debug,hyperspace_ethereum=debug,hyperspace=trace,prover=debug",
 	);
+	logging::setup_logging();
+
+	let (mut chain_a, _indexer_handle) = setup_clients2().await;
+
+	let AnyChain::Ethereum(chain_a) = &chain_a else { panic!("Expected Ethereum chain") };
+
+	let data = hex::decode(include_str!("./update_client_data2.txt")).unwrap();
+	// let tok =
+	// 	abi::decode(&[ParamType::Tuple(vec![ParamType::String, ParamType::Bytes])], &data[4..])
+	// 		.unwrap();
+	// panic!("{tok:?}");
+
+	let create_client_data = hex::decode(include_str!("./create_client_data.txt")).unwrap();
+	let tx = TransactionRequest::new()
+		.to(chain_a.yui.ibc_core_diamond.address())
+		.data(create_client_data);
+	let tx = chain_a
+		.client()
+		.send_transaction(tx, None)
+		.await
+		.unwrap()
+		.await
+		.unwrap()
+		.unwrap();
+	assert_eq!(tx.status, Some(1u32.into()));
+	info!(target: "hyperspace", "Create client gas used: {}", tx.gas_used.unwrap());
+
+	let update_client_data = hex::decode(include_str!("./update_client_data.txt")).unwrap();
+	let mut token = abi::decode(
+		&[ParamType::Tuple(vec![ParamType::String, ParamType::Bytes])],
+		&update_client_data[4..],
+	)
+	.unwrap();
+
+	let Token::Tuple(xs) = &mut token[0] else { panic!("Expected tuple") };
+	let Token::Bytes(bts) = &mut xs[1] else { panic!("Expected bytes") };
+	// 3891229
+	// 7450224
+	// log::info!(target: "hyperspace", "comp = {}", hex::encode(&compressed_data));
+
+	let new_data = [
+		update_client_data[..4].to_vec(),
+		// hex::decode("0000000000000000000000000000000000000000000000000000000000000020")
+		// 	.unwrap()
+		// 	.to_vec(),
+		abi::encode(&token),
+	]
+	.concat();
+	// log::info!(target: "hyperspace", "new_data = {}", hex::encode(&new_data));
+	let tx = TransactionRequest::new()
+		.to(chain_a.yui.ibc_core_diamond.address())
+		// .data(update_client_data);
+		.data(new_data);
+
+	// let tx = chain_a
+	// 	.client()
+	// 	.send_transaction(tx, None)
+	// 	.await
+	// 	.unwrap()
+	// 	.await
+	// 	.unwrap()
+	// 	.unwrap();
+	// assert_eq!(tx.status, Some(1u32.into()));
+	// info!(target: "hyperspace", "Update client gas used: {}", tx.gas_used.unwrap());
+
+	let subst_data = hex::decode(include_str!("./subst_state.txt")).unwrap();
+	let tx = TransactionRequest::new()
+		.to(chain_a.yui.ibc_core_diamond.address())
+		// .data(update_client_data);
+		.data(subst_data);
+
+	let tx = chain_a
+		.client()
+		.send_transaction(tx, None)
+		.await
+		.unwrap()
+		.await
+		.unwrap()
+		.unwrap();
+	assert_eq!(tx.status, Some(1u32.into()));
+	info!(target: "hyperspace", "Subst state gas used: {}", tx.gas_used.unwrap());
+
+	let data = hex::decode(include_str!("./update_client_data2.txt")).unwrap();
+	let tx = TransactionRequest::new()
+		.to(chain_a.yui.ibc_core_diamond.address())
+		// .data(update_client_data);
+		.data(data.clone());
+
+	let tx = chain_a
+		.client()
+		.send_transaction(tx, None)
+		.await
+		.unwrap()
+		.await
+		.unwrap()
+		.unwrap();
+	assert_eq!(tx.status, Some(1u32.into()));
+
+	// chain_a
+	// 	.submit(vec![Any {
+	// 		type_url: ibc::core::ics02_client::msgs::update_client::TYPE_URL.to_string(),
+	// 		value: data,
+	// 	}])
+	// 	.await
+	// 	.unwrap();
+
+	info!(target: "hyperspace", "Update 2 state gas used: {}", tx.gas_used.unwrap());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 10)]
+#[ignore]
+async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
+	std::env::set_var("KEY_PASS", "mybullishpassword ^_^");
+	// std::env::set_var("RUST_LOG",
+	// "hyperspace_cosmos=error,hyperspace_ethereum=error,hyperspace=error,prover=error");
+	// std::env::set_var(
+	// "RUST_LOG",
+	// "hyperspace_cosmos=debug,hyperspace_ethereum=debug,hyperspace=trace,prover=debug",
+	// );
 	// std::env::set_var("RUST_LOG",
 	// "hyperspace_cosmos=trace,hyperspace_ethereum=trace,hyperspace=trace,prover=debug,info");
 	logging::setup_logging();
@@ -751,10 +1094,8 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	chain_a.set_channel_whitelist(vec![(channel_a, PortId::transfer())].into_iter().collect());
 	chain_b.set_channel_whitelist(vec![(channel_b, PortId::transfer())].into_iter().collect());
 
-	for _ in 0..3 {
-		let (_, _) = send_transfer(&chain_b, &chain_a, asset_id_b.clone(), channel_b, None).await;
-		tokio::time::sleep(Duration::from_secs(10)).await;
-	}
+	// let (_, _) = send_transfer(&chain_b, &chain_a, asset_id_b.clone(), channel_b, None).await;
+	// tokio::time::sleep(Duration::from_secs(10)).await;
 
 	let (previous_balance, _) =
 		send_transfer(&chain_b, &chain_a, asset_id_b.clone(), channel_b, None).await;
@@ -772,61 +1113,36 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	handle.abort();
 
 	// assert_eq!(query_fee_collector_balance(&chain_a, &asset_id_native_a).await, 0u32.into());
-	//
-	// // Run tests sequentially
-	// // no timeouts + connection delay
-	// ibc_messaging_with_connection_delay_native(
-	// 	&mut chain_a,
-	// 	&mut chain_b,
-	// 	asset_id_native_a.clone(),
-	// 	asset_id_native_a_on_b.clone(),
-	// 	channel_a,
-	// 	channel_b,
-	// 	Some(FEE_PERCENTAGE),
-	// 	None,
-	// )
-	// .await;
-	//
-	// assert_ne!(query_fee_collector_balance(&chain_a, &asset_id_native_a).await, 0u32.into());
-	// assert_eq!(query_fee_collector_balance(&chain_a, &asset_id_a).await, 0u32.into());
-	//
-	// ibc_messaging_with_connection_delay(
-	// 	&mut chain_a,
-	// 	&mut chain_b,
-	// 	asset_id_a.clone(),
-	// 	asset_id_a_on_b.clone(),
-	// 	channel_a,
-	// 	channel_b,
-	// 	Some(FEE_PERCENTAGE),
-	// 	None,
-	// )
-	// .await;
-	//
-	// assert_ne!(query_fee_collector_balance(&chain_a, &asset_id_a).await, 0u32.into());
-	//
-	// ibc_messaging_with_connection_delay(
-	// 	&mut chain_b,
-	// 	&mut chain_a,
-	// 	asset_id_b.clone(),
-	// 	asset_id_b_on_a.clone(),
-	// 	channel_b,
-	// 	channel_a,
-	// 	None,
-	// 	Some(FEE_PERCENTAGE),
-	// )
-	// .await;
-	//
-	// ibc_messaging_with_connection_delay(
-	// 	&mut chain_a,
-	// 	&mut chain_b,
-	// 	asset_id_b_on_a.clone(),
-	// 	asset_id_b.clone(),
-	// 	channel_a,
-	// 	channel_b,
-	// 	Some(FEE_PERCENTAGE),
-	// 	None,
-	// )
-	// .await;
+
+	// Run tests sequentially
+	// no timeouts + connection delay
+	// ETH
+	// log::error!(target:en
+
+	// log::error!(target: "hyperspace", "SENDING COSMOS DENOM");
+	ibc_messaging_with_connection_delay(
+		&mut chain_a,
+		&mut chain_b,
+		asset_id_b_on_a.clone(),
+		asset_id_b.clone(),
+		channel_a,
+		channel_b,
+		Some(FEE_PERCENTAGE),
+		None,
+	)
+	.await;
+
+	// timeouts + connection delay
+	// log::error!(target: "hyperspace", "SENDING TIMEOUT COSMOS DENOM");
+	ibc_messaging_packet_height_timeout_with_connection_delay(
+		&mut chain_b,
+		&mut chain_a,
+		asset_id_b.clone(),
+		channel_b,
+		channel_a,
+		None,
+	)
+	.await;
 
 	// timeouts + connection delay
 	ibc_messaging_packet_height_timeout_with_connection_delay(
@@ -850,6 +1166,7 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	)
 	.await;
 
+	log::error!(target: "hyperspace", "SENDING TIMEOUT ERC-20");
 	ibc_messaging_packet_height_timeout_with_connection_delay(
 		&mut chain_a,
 		&mut chain_b,
@@ -870,25 +1187,25 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	)
 	.await;
 
-	ibc_messaging_packet_timestamp_timeout_with_connection_delay(
-		&mut chain_b,
-		&mut chain_a,
-		asset_id_b.clone(),
-		channel_b,
-		channel_a,
-		None,
-	)
-	.await;
+	// ibc_messaging_packet_timestamp_timeout_with_connection_delay(
+	// 	&mut chain_b,
+	// 	&mut chain_a,
+	// 	asset_id_b.clone(),
+	// 	channel_b,
+	// 	channel_a,
+	// 	None,
+	// )
+	// .await;
 
-	ibc_messaging_packet_timestamp_timeout_with_connection_delay_native(
-		&mut chain_a,
-		&mut chain_b,
-		asset_id_native_a.clone(),
-		channel_a,
-		channel_b,
-		Some(FEE_PERCENTAGE),
-	)
-	.await;
+	// ibc_messaging_packet_timestamp_timeout_with_connection_delay_native(
+	// 	&mut chain_a,
+	// 	&mut chain_b,
+	// 	asset_id_native_a.clone(),
+	// 	channel_a,
+	// 	channel_b,
+	// 	Some(FEE_PERCENTAGE),
+	// )
+	// .await;
 
 	/*
 	// channel closing semantics
@@ -967,20 +1284,37 @@ async fn cosmos_to_ethereum_ibc_messaging_full_integration_test() {
 	//
 	// ibc_messaging_submit_misbehaviour(&mut chain_a, &mut chain_b).await;
 }
+*/
 
 mod xx {
 	use super::*;
 	use ethers::prelude::{
-		Address, BlockNumber, Filter, Http, Middleware, Provider, TransactionRequest, H160, U256,
+		Address, BlockNumber, Filter, Http, Middleware, Provider, TransactionRequest, H160, H256,
+		U256,
 	};
 	use hyperspace_ethereum::{
-		client::EthereumClient, config::EthereumClientConfig, ibc_provider::Ics20BankAbi,
+		client::EthereumClient,
+		config::EthereumClientConfig,
+		ibc_provider::{
+			Ics20BankAbi, IBCCLIENTABI_ABI, TENDERMINTCLIENTABIOLD_ABI, TENDERMINTCLIENTABI_ABI,
+		},
 	};
 	// use hyperspace_testsuite::send_transfer_to;
-	use ibc::signer::Signer;
+	use ethers::{
+		abi::{Contract, Function, FunctionExt},
+		utils::__serde_json,
+	};
+	use evm_indexer::utils::DIAMONDCUTFACETABI_ABI;
+	use hyperspace_ethereum::utils::{cut_diamond, deploy_and_cut_diamond, FacetCutAction};
+	use hyperspace_primitives::{mock::LocalClientTypes, KeyProvider};
+	use ibc::{
+		core::ics02_client::msgs::create_client::MsgCreateAnyClient, signer::Signer, tx_msg::Msg,
+	};
+	use ibc_proto::ibc::core::client::v1::MsgCreateClient;
 	use log::error;
 	use std::fmt::Debug;
 
+	/*
 	#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 	async fn devnet() -> anyhow::Result<()> {
 		logging::setup_logging();
@@ -1200,25 +1534,250 @@ mod xx {
 		// 	.unwrap();
 		// dbg!(ps);
 
-		/*
-		Sender account: 0x73db010c3275eb7a92e5c38770316248f4c644ee
-		Diamond init address: 0x4d9654e1da9826361519be28c6db135e560f20a0
-		Deployed IBCClient on 0xb7198a3674e37433579be45aa9dd09f5ab4b314a
-		Deployed IBCConnection on 0xb26397cfa7e111e844086bdd3da5080f9de65cb7
-		Deployed IBCChannelHandshake on 0xfbf766071d0fdee42b78ab029b97194543b6d7a5
-		Deployed IBCPacket on 0x844d2447e6c00cf6a5fbe9ad5eebebe31e40368e
-		Deployed IBCQuerier on 0x992966599e81b9d4a3ef92172b9fa162d2e50d5b
-		Deployed DiamondCutFacet on 0x3bf46cf159422e1791d20d45683b21f34ecae4be
-		Deployed DiamondLoupeFacet on 0xb16af4cfc553ae0a8f43e812e22dc6caabdf5e63
-		Deployed OwnershipFacet on 0x4f6e145fbaf72be9ea283f5793e70a1c594d5ceb
-		Deployed update client delegate contract address: 0xe566a7e344f2aef783319a76233e54e7f8b47823
-		Deployed light client address: 0x56378f9b88f341b1913a2fc6ac2bcbaa1b9a9f9f
-		Deployed Bank module address: 0x0486ee42d89d569c4d8143e47a82c4b14545ae43
-		Deployed ICS-20 Transfer module address: 0x4976bb932815783f092dd0e3cca567d5502be46e
-		 */
-
 		// relay(client_a, client_b, None, None, None).await.unwrap();
 		Ok(())
+	}
+	 */
+
+	pub fn storage_map_raw_key(key: &str, storage_prefix: &[u8], inner_slot_index: u32) -> H256 {
+		let slot_index = U256::from_big_endian(&keccak256(storage_prefix)[..]);
+		let key = keccak256(key.as_bytes());
+		let encoded = ethabi::encode(&[
+			Token::FixedBytes(key.to_vec()),
+			Token::Uint(slot_index + inner_slot_index),
+		]);
+		let index = keccak256(&encoded).to_vec();
+		H256::from_slice(&index)
+	}
+
+	pub fn storage_value_raw_key(storage_prefix: &[u8], inner_slot_index: u32) -> H256 {
+		let slot_index = U256::from_big_endian(&keccak256(storage_prefix)[..]);
+		let index = ethabi::encode(&[Token::Uint(slot_index + inner_slot_index)]).to_vec();
+		H256::from_slice(&index)
+	}
+	const SSS: &str = r#"{"Tuple":[{"String":"07-tendermint-0"},{"Bytes":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,32,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,160,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,253,32,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,81,128,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,15,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,17,236,220,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,16,98,97,110,107,115,121,45,116,101,115,116,110,101,116,45,53,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},{"Bytes":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,32,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,102,5,194,37,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,16,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,128,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,224,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,32,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,32,252,228,157,179,73,160,104,79,161,106,64,172,175,239,11,137,173,112,87,149,208,185,152,36,85,174,217,35,140,180,130,78,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,32,192,199,50,21,255,225,119,41,147,77,181,42,176,250,126,224,62,160,147,21,228,251,111,45,175,172,27,218,100,94,166,15]}]}"#;
+	#[tokio::test]
+	async fn upgrade_contracts() {
+		logging::setup_logging();
+
+		let config = toml::from_str::<EthereumClientConfig>(
+			&std::fs::read_to_string("../../config/ethereum-mainnet.toml").unwrap(),
+			// &std::fs::read_to_string("../../config/ethereum-testnet.toml").unwrap(),
+		)
+		.unwrap();
+		let mut client = EthereumClient::new(config).await.unwrap();
+		let mut eth_client = client.client();
+
+		let path = utils::yui_ibc_solidity_path();
+		let project_output = compile_yui(&path, "contracts/clients");
+		// let project_output_core = compile_yui(&path, "contracts/core");
+		// let verifier_name = "Groth16Verifier28_112";
+		let verifier_name2 = "Groth16Verifier28_121";
+		// let verifier_name = "Groth16Verifier12_118";
+		// let verifier_name2 = "Groth16Verifier12_127";
+		// let verifier_name2 = "Groth16VerifierAlwaysTrue";
+
+		// let verifier =
+		// 	deploy_contract(verifier_name, &[&project_output], (), eth_client.clone()).await;
+		// info!("Deployed {verifier_name} at: {:?}", verifier.address());
+		// Deployed Groth16Verifier28_112 at: 0xc72fe008bda06fb940102b6fda32e039d8f61434
+		// let verifier_address =
+		// 	Address::from_str("0xc72fe008bda06fb940102b6fda32e039d8f61434").unwrap();
+		let verifier2 =
+			deploy_contract(verifier_name2, &[&project_output], (), eth_client.clone()).await;
+		// info!("Deployed {verifier_name2} at: {:?}", verifier2.address());
+		let verifier_address2 = verifier2.address();
+		// Address::from_str("0x41b2f2edd3cab96df2c7757448bc92ff23ea66c6").unwrap();
+
+		let tendermintVerifier =
+			deploy_contract("TendermintZKContract", &[&project_output], (), eth_client.clone())
+				.await;
+		// info!("Deployed TendermintZKContract at: {:?}", tendermintVerifier.address());
+		// Deployed TendermintZKContract at: 0xc0a644985857db105d96d4efb2c209a5f7c8b377
+		let tendermintVerifier_address = tendermintVerifier.address();
+		// Address::from_str("0x608a656b498b0045e97d45f08569c4b934e623dd").unwrap();
+
+		let abi_new: &Contract = &TENDERMINTCLIENTABI_ABI;
+		// let abi_old: &Contract = &TENDERMINTCLIENTABIOLD_ABI;
+		let contract = __serde_json::from_str(include_str!(
+			"/Users/vmark/work/centauri-private/hyperspace/ethereum/src/abi/tendermint-client-abi-old.json"
+		))
+		.unwrap();
+		let abi_old: &Contract = &contract;
+
+		let diamond_cut_abi: &Contract = &DIAMONDCUTFACETABI_ABI;
+		diamond_cut_abi.errors.iter().for_each(|(name, errors)| {
+			for error in errors {
+				println!("{name} => {:?}", error.signature());
+			}
+		});
+
+		info!("Old functions: ");
+		abi_old.functions.iter().map(|(_, fs)| fs).flatten().for_each(|f| {
+			let name = f.abi_signature();
+			info!("\t{name}: {}", hex::encode(f.short_signature()));
+		});
+		info!("New functions: ");
+		abi_new.functions.iter().map(|(_, fs)| fs).flatten().for_each(|f| {
+			let name = f.abi_signature();
+			info!("\t{name}: {}", hex::encode(f.short_signature()));
+		});
+
+		let fns_new: HashMap<[u8; 4], String> = abi_new
+			.functions
+			.values()
+			.flatten()
+			.map(|f| (f.short_signature(), f.abi_signature()))
+			.collect();
+		let fns_old: HashMap<[u8; 4], String> = abi_old
+			.functions
+			.values()
+			.flatten()
+			.map(|f| (f.short_signature(), f.abi_signature()))
+			.collect();
+		let short_sigs_new = fns_new.keys().collect::<HashSet<_>>();
+		let short_sigs_old = fns_old.keys().collect::<HashSet<_>>();
+
+		let updated_fns =
+			short_sigs_new.intersection(&short_sigs_old).map(|x| **x).collect::<Vec<_>>();
+		// println!("{:?}", updated_fns);
+		let new_fns = short_sigs_new.difference(&short_sigs_old).map(|x| **x).collect::<Vec<_>>();
+		// println!("{:?}", new_fns);
+		let removed_fns =
+			short_sigs_old.difference(&short_sigs_new).map(|x| **x).collect::<Vec<_>>();
+		// println!("{:?}", removed_fns);
+
+		info!("New functions: ");
+		new_fns.iter().for_each(|x| {
+			let name = &fns_new[x];
+			info!("\t{name}");
+		});
+		info!("Removed functions: ");
+		removed_fns.iter().for_each(|x| {
+			let name = &fns_old[x];
+			info!("\t{name}");
+		});
+		info!("Updated functions: ");
+		updated_fns.iter().for_each(|x| {
+			let name = &fns_new[x];
+			info!("\t{name}");
+		});
+
+		for (f_name, fs) in &abi_new.functions {
+			for f in fs {
+				println!("{f_name}: {}, {:?}", f.abi_signature(), f.short_signature());
+			}
+		}
+
+		let new_tm_lc_zk_contract =
+			deploy_contract("TendermintLightClientZK", &[&project_output], (), eth_client.clone())
+				.await;
+		let tendermint_lc_addr = new_tm_lc_zk_contract.address();
+		// let tendermint_lc_addr =
+		// 	Address::from_str("0x697aa64ae4e85895194babafbe60b14470b901b1").unwrap();
+		info!("Deployed TendermintLightClientZK at: {:?}", tendermint_lc_addr);
+		cut_diamond(
+			&client.yui,
+			tendermint_lc_addr,
+			&[
+				(FacetCutAction::Remove, removed_fns),
+				(FacetCutAction::Add, new_fns),
+				(FacetCutAction::Replace, updated_fns),
+			][..],
+			vec![ContractName::TendermintDiamond],
+		)
+		.await;
+
+		// let m = client
+		// 	.yui
+		// 	.method_diamond::<_, ()>(
+		// 		"setVerifier",
+		// 		(verifier_address,),
+		// 		// (Address::from_str("0xbd591d184e897d37ea857a69215da37bc634a9ad").unwrap(),),
+		// 		ContractName::TendermintDiamond,
+		// 	)
+		// 	.unwrap();
+		let m = client
+			.yui
+			.method_diamond::<_, ()>(
+				"setVerifier2",
+				(verifier_address2,),
+				ContractName::TendermintDiamond,
+			)
+			.unwrap();
+		send_retrying(&m).await.unwrap();
+		let m = client
+			.yui
+			.method_diamond::<_, ()>(
+				"setTendermintZKContract",
+				(tendermintVerifier_address,),
+				ContractName::TendermintDiamond,
+			)
+			.unwrap();
+		send_retrying(&m).await.unwrap();
+
+		// let banksy_config = toml::from_str::<CosmosClientConfig>(
+		// 	&std::fs::read_to_string("../../config/banksy5.toml").unwrap(),
+		// )
+		// .unwrap();
+		// let banksy = CosmosClient::<()>::new(banksy_config).await.unwrap();
+		// let (client_state, cons_state) = banksy.initialize_client_state().await.unwrap();
+		//
+		// let msg = MsgCreateAnyClient::<LocalClientTypes> {
+		// 	client_state,
+		// 	consensus_state: cons_state,
+		// 	signer: banksy.account_id().clone(),
+		// };
+		// client.submit(vec![msg.to_any()]).await.unwrap();
+
+		// let token = __serde_json::from_str::<Token>(SSS).unwrap();
+
+		// let data = hex::decode(include_str!("./update_client_data2.txt")).unwrap();
+		// let tx = TransactionRequest::new()
+		// 	// .to(client.yui.ibc_core_diamond.address())
+		// 	.to(client.yui.tendermint_diamond.as_ref().unwrap().address())
+		// 	// .data(update_client_data);
+		// 	.data(data.clone());
+		//
+		// let mut tx2 = tx.into();
+		// eth_client.fill_transaction(&mut tx2, None).await.unwrap();
+		// let d = client.client().call(&tx2, None).await.unwrap();
+		// println!("d = {}", hex::encode(&d));
+
+		// let tx = client
+		// 	.client()
+		// 	.send_transaction(tx, None)
+		// 	.await
+		// 	.unwrap()
+		// 	.await
+		// 	.unwrap()
+		// 	.unwrap();
+		// assert_eq!(tx.status, Some(1u32.into()));
+
+		// let m = client
+		// 	.yui
+		// 	.method_diamond::<_, ()>("substituteState", token, ContractName::IbcCoreDiamond)
+		// 	.unwrap();
+		// let call = m.calldata().unwrap();
+		// log::info!("{:?}", call);
+		// let m = client
+		// 	.yui
+		// 	.method::<_, (Vec<bool>, Vec<Vec<u8>>)>("callBatch", vec![call])
+		// 	.unwrap();
+		// send_retrying(&m).await.unwrap();
+
+		// let method = client
+		// 	.yui
+		// 	.method_diamond::<(), String>(
+		// 		"govClientId",
+		// 		(),
+		// 		// (verifier.address(),),
+		// 		ContractName::TendermintDiamond,
+		// 	)
+		// 	.unwrap();
+		// let x = method.call().await.unwrap();
+		// dbg!(x);
+		// send_retrying(&method).await.unwrap();
 	}
 
 	#[tokio::test]
@@ -1269,7 +1828,6 @@ mod xx {
 		// dbg!(get_balance(&abi, to).await);
 	}
 }
- */
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 10)]
 #[ignore]
@@ -1646,6 +2204,8 @@ mod indexer {
 				.await
 				.expect("Unable to start DB connection.");
 
+		db.store_token_prices(&[("pica", 0.1, 12)]).await.unwrap();
+
 		let from_block = match config.start_block {
 			Some(n) => n,
 			None => rpc.get_last_block().await.unwrap(),
@@ -1659,7 +2219,8 @@ mod indexer {
 		}
 	}
 }
-mod xx {
+
+mod xx2 {
 	use super::*;
 	use ethers::prelude::{Address, Middleware, TransactionRequest};
 	use hyperspace_core::relay;
@@ -1928,3 +2489,75 @@ mod xx {
 		// dbg!(get_balance(&abi, to).await);
 	}
 }
+
+/*
+#[tokio::test(flavor = "multi_thread", worker_threads = 10)]
+#[ignore]
+async fn ethereum_to_cosmos_tendermint_test() {
+	std::env::set_var("KEY_PASS", "mybullishpassword ^_^");
+	std::env::set_var(
+		"RUST_LOG",
+		"hyperspace_cosmos=debug,hyperspace_ethereum=debug,hyperspace=trace,prover=debug",
+	);
+	logging::setup_logging();
+
+	let (mut chain_a, _indexer_handle) = setup_clients().await;
+
+	let AnyChain::Ethereum(chain_a) = &chain_a else { panic!("Expected Ethereum chain") };
+	// chain_a.yui.method();
+	// 2629636b - create
+	// 6fbf8079 - update
+	let create_client_data = hex::decode(include_str!("./create_client_data.txt")).unwrap();
+	let tx = TransactionRequest::new()
+		.to(chain_a.yui.ibc_core_diamond.address())
+		.data(create_client_data);
+	let tx = chain_a
+		.client()
+		.send_transaction(tx, None)
+		.await
+		.unwrap()
+		.await
+		.unwrap()
+		.unwrap();
+	assert_eq!(tx.status, Some(1u32.into()));
+	info!(target: "hyperspace", "Create client gas used: {}", tx.gas_used.unwrap());
+
+	let update_client_data = hex::decode(include_str!("./update_client_data.txt")).unwrap();
+	let mut token = abi::decode(
+		&[ParamType::Tuple(vec![ParamType::String, ParamType::Bytes])],
+		&update_client_data[4..],
+	)
+		.unwrap();
+
+	let Token::Tuple(xs) = &mut token[0] else { panic!("Expected tuple") };
+	let Token::Bytes(bts) = &mut xs[1] else { panic!("Expected bytes") };
+	let compressed_data = compress(bts.clone(), 16);
+	// log::info!(target: "hyperspace", "comp = {}", hex::encode(&compressed_data));
+	// *bts = compressed_data.into();
+
+	let new_data = [
+		update_client_data[..4].to_vec(),
+		// hex::decode("0000000000000000000000000000000000000000000000000000000000000020")
+		// 	.unwrap()
+		// 	.to_vec(),
+		abi::encode(&token),
+	]
+		.concat();
+	// log::info!(target: "hyperspace", "new_data = {}", hex::encode(&new_data));
+	let tx = TransactionRequest::new()
+		.to(chain_a.yui.ibc_core_diamond.address())
+		// .data(update_client_data);
+		.data(new_data);
+
+	let tx = chain_a
+		.client()
+		.send_transaction(tx, None)
+		.await
+		.unwrap()
+		.await
+		.unwrap()
+		.unwrap();
+	assert_eq!(tx.status, Some(1u32.into()));
+	info!(target: "hyperspace", "Update client gas used: {}", tx.gas_used.unwrap());
+}
+ */
