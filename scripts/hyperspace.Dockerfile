@@ -16,7 +16,7 @@ RUN apt update && \
 
 RUN git config --global url."https://github.com/foundry-rs/forge-std.git".insteadOf "git@github.com:foundry-rs/forge-std"
 
-RUN cargo build --release -p hyperspace
+RUN cargo build --release -p hyperspace --features ethereum-mainnet
 
 # =============
 
