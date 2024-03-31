@@ -421,6 +421,8 @@ where
 									}
 								},
 								Err(e) => {
+									// Remove the block from cache in case not enough signatures for
+									// the verifier to try querying it again
 									self.light_block_cache.remove(
 										&TmHeight::try_from(height.revision_height).unwrap(),
 									);

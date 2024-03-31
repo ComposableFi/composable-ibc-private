@@ -1665,6 +1665,10 @@ impl EthereumClient {
 
 				if let Some(cs) = &mut temp_client_state {
 					cs.latest_height.revision_height = header.signed_header.header.height.value();
+					// Update validators if changed
+					// if let Some(v) = &header.signed_header.header.validators_hash {
+					// 	cs.validators_hash = v.clone();
+					// }
 				}
 
 				if header.zk_proof.len() <= 0 {
