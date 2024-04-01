@@ -170,6 +170,30 @@ where
 		let proof_time = Duration::from_secs(10 * 60); // proof generation should not take longer that this time
 		let proof_time_in_blocks = proof_time.as_secs() / self.expected_block_time().as_secs();
 
+		let time_passed_since_last_update = latest_cp_time.duration_since(&last_update_time).unwrap_or_else(|| {
+			log::warn!(target: "hyperspace-cosmos", "Last update time {last_update_time} > {latest_cp_time} (current time on the counterparty chain)", );
+			Duration::from_secs(0)
+		});
+
+		let mut force_update_at = None;
+		// Force update if the finality event height is reached and the client was not
+		// updated for the trusting period / 2 to avoid client expiration
+		if time_passed_since_last_update > client_state.trusting_period / 2 {
+			// This fixation on the block is needed to wait for the proof for the same block
+			// in the next iterations, instead of requesting a new proof for another block
+			// and never using it
+			let fixed_update_height =
+				finality_event_height.value() / proof_time_in_blocks * proof_time_in_blocks;
+
+			log::debug!(target: "hyperspace_cosmos", "Time passed since last update: {}, trusting period: {}", time_passed_since_last_update.as_secs(), client_state.trusting_period.as_secs());
+
+			force_update_at = Some(Height::new(latest_height.revision_number, fixed_update_height));
+		}
+
+		if let Some(height) = force_update_at {
+			log::info!(target: "hyperspace_cosmos", "Forcing update at height: {height}");
+		}
+
 		let mut find_update_tries = 0;
 		let mut updates = Vec::new();
 		let mut from = TmHeight::try_from(latest_cp_client_height).unwrap();
@@ -247,21 +271,17 @@ where
 						)
 					})
 					.map(|ev| ev.height())
-					.chain(max_timeout_proof_height.into_iter())
+					.chain(max_timeout_proof_height)
 					.map(|h| h.increment())
+					.chain(force_update_at)
 					.max()
 					.unwrap_or_else(|| Height::zero());
 
-			log::debug!(target: "hyperspace_cosmos", "Max event height: {:?}", max_event_height);
-
-			let time_passed_since_last_update = latest_cp_time.duration_since(&last_update_time).unwrap_or_else(|| {
-				log::warn!(target: "hyperspace-cosmos", "Last update time {last_update_time} > {latest_cp_time} (current time on the counterparty chain)", );
-				Duration::from_secs(0)
-			});
+			log::debug!(target: "hyperspace_cosmos", "Max event height: {max_event_height}");
 
 			let mut continew = false;
 			let mut exist_at_least_one_proof = false;
-			for (_i, (events, (update_header, mut update_type))) in block_events
+			for (_i, (events, (update_header, update_type))) in block_events
 				.into_iter()
 				.map(|(_, events)| events)
 				.zip(update_headers)
@@ -299,23 +319,6 @@ where
 
 				// TODO: filter blocks so that they have at least self.zk_prover_api.zk_val_len
 				// signatures
-
-				// Force update if the finality event height is reached and the client was not
-				// updated for the trusting period / 2 to avoid client expiration
-				if time_passed_since_last_update > client_state.trusting_period / 2 {
-					let trigger_update_at =
-						finality_event_height.value() / proof_time_in_blocks * proof_time_in_blocks;
-
-					log::debug!(target: "hyperspace_cosmos", "Time passed since last update: {}, trusting period: {}", time_passed_since_last_update.as_secs(), client_state.trusting_period.as_secs());
-					log::debug!(target: "hyperspace_cosmos", "Should force an update at {trigger_update_at}, current: {}", height.revision_height);
-
-					// This fixation on the block is needed to wait for the proof for the same block
-					// in the next iterations, instead of requesting a new proof for another block
-					// and never using it
-					if height.revision_height == trigger_update_at {
-						update_type = UpdateType::Mandatory;
-					}
-				}
 
 				let mut is_request_ready = false;
 				let mut zk_proof = Vec::new();
