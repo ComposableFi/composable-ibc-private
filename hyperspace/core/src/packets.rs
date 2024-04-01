@@ -317,6 +317,7 @@ pub async fn query_ready_and_timed_out_packets(
 					// Sink does not have client update required to prove recv packet message
 					if required_proof_height > client_height {
 						log::debug!(target: "hyperspace", "Skipping packet as sink does not have client update required to prove recv packet message: {required_proof_height} > {client_height}. Packet: {:?}", packet);
+						recv_packets_count.fetch_add(1, Ordering::SeqCst);
 						return Ok(None)
 					}
 
