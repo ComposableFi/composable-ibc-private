@@ -8,7 +8,7 @@ use ethers::{
 };
 use ethers_providers::Middleware;
 use icsxx_ethereum::{client_message::Header, client_state::ClientState, Network};
-use log::{debug, error, info};
+use log::{debug, error, info, trace};
 use pallet_ibc::light_clients::HostFunctionsManager;
 use primitives::mock::LocalClientTypes;
 use ssz_rs::{
@@ -342,17 +342,15 @@ pub async fn prove(
 	_block_number: u64,
 	_up_to: u64,
 ) -> Result<Option<Header>, ClientError> {
-	info!("waiting for the checkpoint");
-	info!("state_period = {}", eth_client_state.inner.state_period);
-	info!("state = {}", eth_client_state.inner.finalized_header.slot);
+	debug!(target: "hyperspace_ethereum", "Waiting for the checkpoint");
 
 	let mut upd = None;
 
 	let Ok(checkpoint) = sync_committee_prover.fetch_finalized_checkpoint(None).await else {
-		info!("no checkpoint");
+		debug!(target: "hyperspace_ethereum", "no checkpoint");
 		return Err(ClientError::Other("No checkpoint".to_string()))
 	};
-	info!("checkpoint: {checkpoint:?}");
+	trace!(target: "hyperspace_ethereum", "Got checkpoint: {checkpoint:?}");
 	if let Some(update) = fetch_light_client_update2(
 		&sync_committee_prover,
 		eth_client_state.inner.clone(),
@@ -362,26 +360,23 @@ pub async fn prove(
 	)
 	.await?
 	{
-		info!("got update");
+		debug!(target: "hyperspace_ethereum", "Got an update");
 		if update.execution_payload.block_number > eth_client_state.latest_height as u64 {
 			upd = Some(update);
 		} else {
-			info!(
+			debug!(target: "hyperspace_ethereum",
 				"exec payload block number {} <= {}",
 				update.execution_payload.block_number, eth_client_state.latest_height as u64
 			);
-			// return Err(ClientError::Other("No update 2".to_string()))
 			return Ok(None)
 		}
 	} else {
-		info!("no update 3");
-		// return Err(ClientError::Other("No update 3".to_string()))
+		trace!(target: "hyperspace_ethereum", "No new update found");
 		return Ok(None)
 	}
 	if upd.is_none() {
-		info!("no update 4");
+		trace!(target: "hyperspace_ethereum", "The received update was already processed");
 		return Ok(None)
-		// return Err(ClientError::Other("No update 4".to_string()))
 	}
 
 	let light_client_update = upd.unwrap();
@@ -397,7 +392,7 @@ pub async fn prove(
 
 	let update = &light_client_update;
 
-	info!(target: "hyperspace_ethereum",
+	trace!(target: "hyperspace_ethereum",
 		"proven: state root = {}, body root = {}, slot = {}, block number = {}",
 		update.finalized_header.state_root,
 		update.finalized_header.body_root,
@@ -409,7 +404,7 @@ pub async fn prove(
 		update.attested_header.slot <= eth_client_state.inner.finalized_header.slot ||
 		update.finality_proof.epoch <= eth_client_state.inner.latest_finalized_epoch
 	{
-		info!(target: "hyperspace_ethereum", "no new events");
+		debug!(target: "hyperspace_ethereum", "No new events");
 		return Ok(None)
 	}
 
