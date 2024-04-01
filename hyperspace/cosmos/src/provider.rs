@@ -1709,7 +1709,7 @@ where
 						"fungible_token_packet",
 					];
 					if !ignored_events.contains(&event.kind.as_str()) {
-						log::debug!(target: "hyperspace_cosmos", "Skipped event: {:?}", event.kind);
+						log::trace!(target: "hyperspace_cosmos", "Skipped event: {:?}", event.kind);
 					}
 					continue
 				},
