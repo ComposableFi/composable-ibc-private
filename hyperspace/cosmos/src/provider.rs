@@ -166,6 +166,10 @@ where
 			log::info!(target: "hyperspace_cosmos", "Max timeout proof height: {:?}", h);
 		}
 
+		// TODO: make a config parameter
+		let proof_time = Duration::from_secs(10 * 60); // proof generation should not take longer that this time
+		let proof_time_in_blocks = proof_time.as_secs() / self.expected_block_time().as_secs();
+
 		let mut find_update_tries = 0;
 		let mut updates = Vec::new();
 		let mut from = TmHeight::try_from(latest_cp_client_height).unwrap();
@@ -298,10 +302,19 @@ where
 
 				// Force update if the finality event height is reached and the client was not
 				// updated for the trusting period / 2 to avoid client expiration
-				if height.revision_height == finality_event_height.value() &&
-					time_passed_since_last_update > client_state.trusting_period / 2
-				{
-					update_type = UpdateType::Mandatory;
+				if time_passed_since_last_update > client_state.trusting_period / 2 {
+					let trigger_update_at =
+						finality_event_height.value() / proof_time_in_blocks * proof_time_in_blocks;
+
+					log::debug!(target: "hyperspace_cosmos", "Time passed since last update: {}, trusting period: {}", time_passed_since_last_update.as_secs(), client_state.trusting_period.as_secs());
+					log::debug!(target: "hyperspace_cosmos", "Should force an update at {trigger_update_at}, current: {}", height.revision_height);
+
+					// This fixation on the block is needed to wait for the proof for the same block
+					// in the next iterations, instead of requesting a new proof for another block
+					// and never using it
+					if height.revision_height == trigger_update_at {
+						update_type = UpdateType::Mandatory;
+					}
 				}
 
 				let mut is_request_ready = false;
@@ -338,8 +351,11 @@ where
 							let proof = if mock_zk_prover {
 								zk_prover.poll_proof("1", 1, proof_request.msg_size)
 							} else {
-								zk_prover
-									.poll_proof(&proof_request.proof_id, height.revision_height, proof_request.msg_size)
+								zk_prover.poll_proof(
+									&proof_request.proof_id,
+									height.revision_height,
+									proof_request.msg_size,
+								)
 							};
 							match proof {
 								Ok(proof) =>
@@ -380,10 +396,7 @@ where
 										.map(|(_, _, msg)| msg.clone())
 										.collect::<Vec<_>>();
 
-									let msg_len = msg
-										.first()
-										.map(|v| v.len())
-										.unwrap_or_default();
+									let msg_len = msg.first().map(|v| v.len()).unwrap_or_default();
 
 									let req_height =
 										if mock_zk_prover { 1 } else { height.revision_height };
@@ -408,6 +421,11 @@ where
 									}
 								},
 								Err(e) => {
+									// Remove the block from cache in case not enough signatures for
+									// the verifier to try querying it again
+									self.light_block_cache.remove(
+										&TmHeight::try_from(height.revision_height).unwrap(),
+									);
 									log::error!(target: "hyperspace", "Failed to get ZK input for height : {:?}, size: {}, error: {:?}", update_header.height(), size, e);
 								},
 							}
@@ -1691,7 +1709,7 @@ where
 						"fungible_token_packet",
 					];
 					if !ignored_events.contains(&event.kind.as_str()) {
-						log::debug!(target: "hyperspace_cosmos", "Skipped event: {:?}", event.kind);
+						log::trace!(target: "hyperspace_cosmos", "Skipped event: {:?}", event.kind);
 					}
 					continue
 				},
