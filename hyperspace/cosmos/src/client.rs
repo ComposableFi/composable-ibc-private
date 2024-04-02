@@ -177,15 +177,15 @@ pub struct CosmosClient<H> {
 	/// Join handles for spawned tasks
 	pub join_handles: Arc<TokioMutex<Vec<JoinHandle<Result<(), tendermint_rpc::Error>>>>>,
 	// heigth -> proof (HashMap)
-	pub mock_zk_prover: Arc<Mutex<MockZkProover>>,
+	pub mock_zk_prover: Arc<TokioMutex<MockZkProover>>,
 
 	pub is_mock_zk: bool,
 	pub zk_prover_api: ZKProver,
 	//hashmap of height -> proof_id
 	//Did we already request proof for this height?
 	//if yes then need to ask about the actual proof
-	pub zk_proof_requests: Arc<Mutex<HashMap<Height, ZkProofRequest>>>,
-	pub supported_signed_message_lengths: Vec::<usize>,
+	pub zk_proof_requests: Arc<TokioMutex<HashMap<Height, ZkProofRequest>>>,
+	pub supported_signed_message_lengths: Vec<usize>,
 }
 
 #[derive(Clone, Debug)]
@@ -198,7 +198,7 @@ pub struct ZkProofRequest {
 
 impl ZkProofRequest {
 	pub fn new(proof_id: String, bitmask: u64, msg_size: usize) -> Self {
-		Self { proof_id, request_time: std::time::SystemTime::now(), bitmask, msg_size}
+		Self { proof_id, request_time: std::time::SystemTime::now(), bitmask, msg_size }
 	}
 	pub fn is_waiting_for_proof_too_long(&self, possible_delay_secs: u64) -> bool {
 		let t = std::time::SystemTime::now();
@@ -397,8 +397,8 @@ where
 				..common_state
 			},
 			join_handles: Arc::new(TokioMutex::new(join_handles)),
-			mock_zk_prover: Arc::new(Mutex::new(MockZkProover::new())),
-			zk_proof_requests: Arc::new(Mutex::new(HashMap::new())),
+			mock_zk_prover: Arc::new(TokioMutex::new(MockZkProover::new())),
+			zk_proof_requests: Arc::new(TokioMutex::new(HashMap::new())),
 			zk_prover_api: ZKProver::new(
 				config.zk_prover_remote_uri,
 				config.zk_prover_remote_uri_2,
@@ -408,7 +408,10 @@ where
 				config.signed_message_len_2,
 			),
 			is_mock_zk: config.is_mock_zk,
-			supported_signed_message_lengths: vec![config.signed_message_len, config.signed_message_len_2],
+			supported_signed_message_lengths: vec![
+				config.signed_message_len,
+				config.signed_message_len_2,
+			],
 		})
 	}
 

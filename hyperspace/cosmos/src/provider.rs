@@ -329,7 +329,7 @@ where
 					// TODO: implement mock ZK prover mode
 					// if mock_zk_prover {
 					if false {
-						let mut zk_proover = self.mock_zk_prover.lock().unwrap();
+						let mut zk_proover = self.mock_zk_prover.lock().await;
 						zk_proover.request(height);
 						is_request_ready = zk_proover.poll(height);
 						log::debug!(target: "hyperspace_cosmos", "Requested ZK proof: {:?}, {:?}, {}", update_type, height, is_request_ready);
@@ -344,21 +344,21 @@ where
 							continew = true;
 						}
 					} else {
-						let mut zk_height_proof_id_map = self.zk_proof_requests.lock().unwrap();
 						let zk_prover = self.zk_prover_api.clone();
 						let delay_secs = self.zk_prover_api.delay_secs;
-						let proof_id = zk_height_proof_id_map.get(&height);
+						let proof_id = self.zk_proof_requests.lock().await.get(&height).cloned();
 						if let Some(proof_request) = proof_id {
 							let proof_request = proof_request.clone();
-							drop(zk_height_proof_id_map);
 							let proof = if mock_zk_prover {
-								zk_prover.poll_proof("1", 1, proof_request.msg_size)
+								zk_prover.poll_proof("1", 1, proof_request.msg_size).await
 							} else {
-								zk_prover.poll_proof(
-									&proof_request.proof_id,
-									height.revision_height,
-									proof_request.msg_size,
-								)
+								zk_prover
+									.poll_proof(
+										&proof_request.proof_id,
+										height.revision_height,
+										proof_request.msg_size,
+									)
+									.await
 							};
 							match proof {
 								Ok(proof) =>
@@ -371,9 +371,7 @@ where
 										log::info!(target: "hyperspace", "Proof is not ready yet. proof_id: {:?}, height: {:?}", proof_request, height);
 										if proof_request.is_waiting_for_proof_too_long(delay_secs) {
 											log::error!(target: "hyperspace", "Proof generation takes too long. proof_id: {:?}, height: {:?}, requested proof at: {:?}", proof_request, height, proof_request.request_time);
-											let mut zk_height_proof_id_map =
-												self.zk_proof_requests.lock().unwrap();
-											zk_height_proof_id_map.remove(&height);
+											self.zk_proof_requests.lock().await.remove(&height);
 										}
 									},
 								Err(e) => {
@@ -403,18 +401,23 @@ where
 
 									let req_height =
 										if mock_zk_prover { 1 } else { height.revision_height };
-									let result = zk_prover.create_proof(CreateProofInput::new(
-										signatures_list,
-										msg,
-										pub_keys_list,
-										req_height,
-									));
+									let result = zk_prover
+										.create_proof(CreateProofInput::new(
+											signatures_list,
+											msg,
+											pub_keys_list,
+											req_height,
+										))
+										.await;
 									match result {
 										Ok(resp) =>
 											if let Some(proof_id) = resp.proof_id {
 												let proof_id =
 													ZkProofRequest::new(proof_id, bitmask, msg_len);
-												zk_height_proof_id_map.insert(height, proof_id);
+												self.zk_proof_requests
+													.lock()
+													.await
+													.insert(height, proof_id);
 											} else {
 												log::info!(target: "hyperspace", "proof_id is none. Probably ZK server busy generating another proof. Height: {:?}", height);
 											},

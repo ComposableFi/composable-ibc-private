@@ -570,26 +570,28 @@ async fn zk_prover_integration_test() {
 		]],
 		height: h,
 	};
-	let status = zk_prover.status().unwrap();
+	let status = zk_prover.status().await.unwrap();
 	println!("status: {:?}", status);
 
-	let resp = zk_prover.create_proof(proof_input.clone()).unwrap();
+	let resp = zk_prover.create_proof(proof_input.clone()).await.unwrap();
 	println!("resp should be immidiatly: {:?}", resp.clone());
 
 	let mut new_reqeust = proof_input.clone();
 	new_reqeust.height = h + 1;
 	let resp_when_server_was_busy_with_oter_proof =
-		zk_prover.create_proof(new_reqeust.clone()).unwrap();
+		zk_prover.create_proof(new_reqeust.clone()).await.unwrap();
 	assert!(resp_when_server_was_busy_with_oter_proof.proof_id.is_none()); //none because server was busy with previous request
 
 	let proof = zk_prover
 		.poll_proof(&resp.proof_id.clone().unwrap(), h, proof_input.msgs[0].len())
+		.await
 		.unwrap();
 	assert!(proof.is_none());
 	std::thread::sleep(Duration::from_secs(170));
 	// println!("&resp.proof_id: {:?}", &resp.proof_id);
 	let proof = zk_prover
 		.poll_proof(&resp.proof_id.clone().unwrap(), h, proof_input.msgs[0].len())
+		.await
 		.unwrap();
 	println!("proof: {:?}", proof);
 	assert!(proof.is_some());
@@ -626,6 +628,7 @@ async fn zk_prover_integration_test() {
 
 	let proof = zk_prover
 		.poll_proof(&new_reqeust.height.to_string(), new_reqeust.height, proof_input.msgs[0].len())
+		.await
 		.unwrap();
 	assert!(proof.is_none());
 	return;
