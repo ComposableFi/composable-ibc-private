@@ -496,6 +496,12 @@ pub async fn query_ready_and_timed_out_packets(
 						return Ok(None)
 					}
 
+					let packet_data = String::from_utf8_lossy(&packet.data);
+					if packet_data.contains(r#""memo""#) {
+						log::info!(target: "hyperspace", "Ignoring acknowledgement for packet {:?} that has memo: {}", packet, packet_data);
+						return Ok(None)
+					}
+
 					let msg = construct_ack_message(&**source, &**sink, packet, ack, proof_height).await?;
 					Ok(Some(msg))
 				});
