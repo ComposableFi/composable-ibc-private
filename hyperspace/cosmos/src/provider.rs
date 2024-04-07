@@ -171,7 +171,7 @@ where
 		let proof_time_in_blocks = proof_time.as_secs() / self.expected_block_time().as_secs();
 
 		let time_passed_since_last_update = latest_cp_time.duration_since(&last_update_time).unwrap_or_else(|| {
-			log::warn!(target: "hyperspace-cosmos", "Last update time {last_update_time} > {latest_cp_time} (current time on the counterparty chain)", );
+			log::warn!(target: "hyperspace_cosmos", "Last update time {last_update_time} > {latest_cp_time} (current time on the counterparty chain)", );
 			Duration::from_secs(0)
 		});
 
