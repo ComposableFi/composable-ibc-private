@@ -103,10 +103,12 @@ pub async fn parse_events(
 						Height::new(proof_height.revision_number, proof_height.revision_height);
 					let client_state_proof =
 						CommitmentProofBytes::try_from(client_state_response.proof).ok();
-					let client_state = client_state_response
-						.client_state
-						.map(AnyClientState::try_from)
-						.ok_or_else(|| Error::Custom("Client state is empty".to_string()))??;
+					let Some(Ok(client_state)) =
+						client_state_response.client_state.map(AnyClientState::try_from)
+					else {
+						log::debug!(target: "hyperspace", "failed to decode client state at height {}", open_init.height());
+						continue;
+					};
 					log::info!(target: "hyperspace_ethereum", "ph={proof_height}, client_state.latest_height()={}", client_state.latest_height());
 					let consensus_proof = source
 						.query_client_consensus(
@@ -177,10 +179,12 @@ pub async fn parse_events(
 						Height::new(proof_height.revision_number, proof_height.revision_height);
 					let client_state_proof =
 						CommitmentProofBytes::try_from(client_state_response.proof).ok();
-					let client_state = client_state_response
-						.client_state
-						.map(AnyClientState::try_from)
-						.ok_or_else(|| Error::Custom("Client state is empty".to_string()))??;
+					let Some(Ok(client_state)) =
+						client_state_response.client_state.map(AnyClientState::try_from)
+					else {
+						log::debug!(target: "hyperspace", "failed to decode client state at height {}", open_try.height());
+						continue;
+					};
 					let consensus_proof = source
 						.query_client_consensus(
 							height,
