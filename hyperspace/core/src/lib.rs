@@ -297,7 +297,7 @@ async fn process_updates<A: Chain, B: Chain>(
 		.map(|(upd, height, ..)| (upd.clone(), *height))
 		.collect::<Vec<_>>();
 
-	let mut update_delay_passed = true;
+	let mut update_delay_passed = false;
 	let (update_time, _update_height) = query_latest_update_time_and_height(source, sink)
 		.await
 		.map_err(|e| anyhow!("Failed to fetch latest update time and height {e}"))?;
@@ -316,15 +316,16 @@ async fn process_updates<A: Chain, B: Chain>(
 		// if the last update was sent at least `client_update_interval` seconds ago. Otherwise, we
 		// send only updates each `client_update_interval` (the mandatory ones are always forced to
 		// send).
-		if num_pending_packets < packets_required_for_update &&
-			not_updated_during < source.common_state().client_update_interval
+		log::debug!(target: "hyperspace", "Not updated during: {}", not_updated_during.as_secs());
+		if num_pending_packets >= packets_required_for_update ||
+			not_updated_during >= source.common_state().client_update_interval
 		{
+			update_delay_passed = true;
+		} else {
 			log::debug!(target: "hyperspace", "Sending only mandatory updates, not updated during {} seconds, need {}", not_updated_during.as_secs(), sink.common_state().client_update_interval.as_secs());
-			update_delay_passed = false;
 		}
 	} else {
 		log::warn!(target: "hyperspace", "Update time is from the future: {}", update_time);
-		update_delay_passed = false;
 	}
 
 	log::debug!(target: "hyperspace", "Received' {} client updates from {}", mandatory_updates.len(), source.name(),);
