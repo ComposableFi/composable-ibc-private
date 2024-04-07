@@ -321,7 +321,7 @@ where
 
 		let mut continew = false;
 		let mut exist_at_least_one_proof = false;
-		for (_i, (events, (update_header, update_type))) in block_events
+		for (_i, (events, (update_header, mut update_type))) in block_events
 			.into_iter()
 			.map(|(_, events)| events)
 			.zip(update_headers)
@@ -475,6 +475,10 @@ where
 					}
 
 					log::debug!(target: "hyperspace", "Requested ZK proof: {:?}, {:?}, {}", update_type, height, is_request_ready);
+					if height == max_event_height && update_type.is_optional() {
+						update_type = UpdateType::Mandatory;
+						log::info!(target: "hyperspace_cosmos", "Forcing update to mandatory at height: {:?}", height);
+					}
 					if !is_request_ready {
 						continew = true;
 					}
