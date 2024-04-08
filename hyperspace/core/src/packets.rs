@@ -369,6 +369,12 @@ pub async fn query_ready_and_timed_out_packets(
 						return Ok(None)
 					}
 
+					let packet_data = String::from_utf8_lossy(&packet.data);
+					if let Err(e) = serde_json::from_slice::<serde_json::Value>(&packet.data) {
+						log::info!(target: "hyperspace", "Ignoring packet {:?}, {packet_data} that has invalid JSON data: {:?}", packet, e);
+						return Ok(None)
+					}
+
 					let msg = construct_recv_message(&**source, &**sink, packet, proof_height).await?;
 					Ok(Some(Right(msg)))
 					// return Ok(None)
@@ -497,8 +503,8 @@ pub async fn query_ready_and_timed_out_packets(
 					}
 
 					let packet_data = String::from_utf8_lossy(&packet.data);
-					if packet_data.contains(r#""memo""#) {
-						log::info!(target: "hyperspace", "Ignoring acknowledgement for packet {:?} that has memo: {}", packet, packet_data);
+					if let Err(e) = serde_json::from_slice::<serde_json::Value>(&packet.data) {
+						log::info!(target: "hyperspace", "Ignoring acknowledgement for packet {:?}, {packet_data} that has invalid JSON data: {:?}", packet, e);
 						return Ok(None)
 					}
 
