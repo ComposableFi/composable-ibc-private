@@ -475,7 +475,7 @@ where
 					}
 
 					log::debug!(target: "hyperspace", "Requested ZK proof: {:?}, {:?}, {}", update_type, height, is_request_ready);
-					if height == max_event_height && update_type.is_optional() {
+					if Some(height) == force_update_at && update_type.is_optional() {
 						update_type = UpdateType::Mandatory;
 						log::info!(target: "hyperspace_cosmos", "Forcing update to mandatory at height: {:?}", height);
 					}
