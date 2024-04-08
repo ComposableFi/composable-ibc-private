@@ -55,7 +55,7 @@ pub async fn get_timeout_proof_height(
 	log::trace!(target: "hyperspace", "get_timeout_proof_height: {}->{}, timeout_variant={:?}, source_height={}, sink_height={}, sink_timestamp={}, latest_client_height_on_source={}, packet_creation_height={}, packet={:?}",
 		source.name(), sink.name(), timeout_variant, source_height, sink_height, sink_timestamp, latest_client_height_on_source, packet_creation_height, packet);
 
-	let mut packet = packet.clone();
+	let packet = packet.clone();
 
 	match timeout_variant {
 		TimeoutVariant::Height => {

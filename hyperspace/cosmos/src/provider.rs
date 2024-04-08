@@ -201,7 +201,7 @@ where
 		let mut from = TmHeight::try_from(latest_cp_client_height).unwrap();
 
 		let mut max_event_height = Height::zero();
-		let mut prev_max_event_height = Height::zero();
+		let mut prev_max_event_height;
 		// in the loop we query updates by chunks until we reach the finality event height
 		loop {
 			let to = finality_event_height.min(
