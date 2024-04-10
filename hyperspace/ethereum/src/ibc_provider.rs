@@ -345,13 +345,9 @@ impl EthereumClient {
 						let client_state_token = prev_client_state_from_abi_token(toks[1].clone())?;
 						let mut cs =
 							client_state_from_abi_token::<LocalClientTypes>(client_state_token)?;
-						if header.signed_header.header.height.value() >
-							cs.latest_height.revision_height
-						{
-							cs.latest_height = Height::new(
-								cs.latest_height.revision_number,
-								header.signed_header.header.height.into(),
-							);
+						if header.height.value() > cs.latest_height.revision_height {
+							cs.latest_height =
+								Height::new(cs.latest_height.revision_number, header.height.into());
 						}
 						let tok_after = client_state_abi_token(&cs);
 						client_state = Some(Token::Bytes(encode(&[tok_after])).into());
@@ -683,11 +679,9 @@ impl IbcProvider for EthereumClient {
 						let Token::Tuple(toks) = calldata else { panic!() };
 						let header = tm_header_from_abi_token(toks[1].clone())?;
 						consensus_state = Some(TmConsensusState {
-							timestamp: header.signed_header.header.time,
-							root: CommitmentRoot {
-								bytes: header.signed_header.header.app_hash.as_bytes().to_owned(),
-							},
-							next_validators_hash: header.signed_header.header.next_validators_hash,
+							timestamp: header.time,
+							root: CommitmentRoot { bytes: header.app_hash.as_bytes().to_owned() },
+							next_validators_hash: header.next_validators_hash,
 						});
 						// TODO: figure out how to distinguish between the same function calls
 
@@ -850,13 +844,9 @@ impl IbcProvider for EthereumClient {
 
 						let mut cs =
 							client_state_from_abi_token::<LocalClientTypes>(client_state_token)?;
-						if header.signed_header.header.height.value() >
-							cs.latest_height.revision_height
-						{
-							cs.latest_height = Height::new(
-								cs.latest_height.revision_number,
-								header.signed_header.header.height.into(),
-							);
+						if header.height.value() > cs.latest_height.revision_height {
+							cs.latest_height =
+								Height::new(cs.latest_height.revision_number, header.height.into());
 						}
 						client_state = Some(cs);
 						// TODO: figure out how to distinguish between the same function calls
