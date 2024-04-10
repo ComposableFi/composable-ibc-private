@@ -225,6 +225,13 @@ pub async fn query_ready_and_timed_out_packets(
 					let source = &source;
 					let sink = &sink;
 					let packet = packet_info_to_packet(&send_packet);
+
+					let packet_data = String::from_utf8_lossy(&packet.data);
+					if let Err(e) = serde_json::from_slice::<serde_json::Value>(&packet.data) {
+						log::info!(target: "hyperspace", "Ignoring packet {:?}, {packet_data} that has invalid JSON data: {:?}", packet, e);
+						return Ok(None)
+					}
+
 					// Check if packet has timed out
 					let packet_height = send_packet.height.ok_or_else(|| {
 						Error::Custom(format!("Packet height not found for packet {packet:?}"))
@@ -275,12 +282,6 @@ pub async fn query_ready_and_timed_out_packets(
 							.await?
 						{
 							log::trace!(target: "hyperspace", "Skipping packet as connection delay has not passed {:?}", packet);
-							return Ok(None)
-						}
-
-						let packet_data = String::from_utf8_lossy(&packet.data);
-						if let Err(e) = serde_json::from_slice::<serde_json::Value>(&packet.data) {
-							log::info!(target: "hyperspace", "Ignoring timeout for packet {:?}, {packet_data} that has invalid JSON data: {:?}", packet, e);
 							return Ok(None)
 						}
 
@@ -375,12 +376,6 @@ pub async fn query_ready_and_timed_out_packets(
 						return Ok(None)
 					}
 
-					let packet_data = String::from_utf8_lossy(&packet.data);
-					if let Err(e) = serde_json::from_slice::<serde_json::Value>(&packet.data) {
-						log::info!(target: "hyperspace", "Ignoring packet {:?}, {packet_data} that has invalid JSON data: {:?}", packet, e);
-						return Ok(None)
-					}
-
 					let msg = construct_recv_message(&**source, &**sink, packet, proof_height).await?;
 					Ok(Some(Right(msg)))
 					// return Ok(None)
@@ -455,6 +450,12 @@ pub async fn query_ready_and_timed_out_packets(
 						return Ok(None)
 					};
 
+					let packet_data = String::from_utf8_lossy(&packet.data);
+					if let Err(e) = serde_json::from_slice::<serde_json::Value>(&packet.data) {
+						log::info!(target: "hyperspace", "Ignoring acknowledgement for packet {:?}, {packet_data} that has invalid JSON data: {:?}", packet, e);
+						return Ok(None)
+					}
+
 					// Check if ack is ready to be sent to sink
 					// If sink does not have a client height that is equal to or greater than the packet
 					// creation height, we can't send it yet packet_info.height should represent the
@@ -505,12 +506,6 @@ pub async fn query_ready_and_timed_out_packets(
 						.await?
 					{
 						log::trace!(target: "hyperspace", "Skipping acknowledgement for packet as connection delay has not passed {:?}", packet);
-						return Ok(None)
-					}
-
-					let packet_data = String::from_utf8_lossy(&packet.data);
-					if let Err(e) = serde_json::from_slice::<serde_json::Value>(&packet.data) {
-						log::info!(target: "hyperspace", "Ignoring acknowledgement for packet {:?}, {packet_data} that has invalid JSON data: {:?}", packet, e);
 						return Ok(None)
 					}
 
