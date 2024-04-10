@@ -301,7 +301,7 @@ async fn process_updates<A: Chain, B: Chain>(
 	let (update_time, _update_height) = query_latest_update_time_and_height(source, sink)
 		.await
 		.map_err(|e| anyhow!("Failed to fetch latest update time and height {e}"))?;
-	let interval = sink.common_state().client_update_interval
+	let interval = sink.common_state().client_update_interval;
 	log::debug!(
 		target: "hyperspace",
 		"update_time: {}, interval: {}",
@@ -318,9 +318,7 @@ async fn process_updates<A: Chain, B: Chain>(
 		// send only updates each `client_update_interval` (the mandatory ones are always forced to
 		// send).
 		log::debug!(target: "hyperspace", "Not updated during: {}", not_updated_during.as_secs());
-		if num_pending_packets >= packets_required_for_update ||
-			not_updated_during >= interval
-		{
+		if num_pending_packets >= packets_required_for_update || not_updated_during >= interval {
 			update_delay_passed = true;
 		} else {
 			log::debug!(target: "hyperspace", "Sending only mandatory updates, not updated during {} seconds, need {}", not_updated_during.as_secs(), interval.as_secs());
