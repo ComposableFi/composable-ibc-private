@@ -328,8 +328,11 @@ where
 			.enumerate()
 		{
 			let height = update_header.height();
-			let trasted_target_height_string = format!("{}{}", update_header.trusted_height.revision_number, height.revision_height);
-				let commit = &update_header.signed_header.commit;
+			let trasted_target_height_string = format!(
+				"{}{}",
+				update_header.trusted_height.revision_number, height.revision_height
+			);
+			let commit = &update_header.signed_header.commit;
 			let Some(message) = commit
 				.signatures
 				.iter()
@@ -366,6 +369,11 @@ where
 			let mut zk_bitmask = 0;
 			let mock_zk_prover = self.is_mock_zk;
 
+			if Some(height) == force_update_at {
+				update_type = UpdateType::Mandatory;
+				log::info!(target: "hyperspace_cosmos", "Forcing update to mandatory at height: {:?}", height);
+			}
+
 			if update_type == UpdateType::Mandatory || height == max_event_height {
 				// TODO: implement mock ZK prover mode
 				// if mock_zk_prover {
@@ -387,11 +395,23 @@ where
 				} else {
 					let zk_prover = self.zk_prover_api.clone();
 					let delay_secs = self.zk_prover_api.delay_secs;
-					let proof_id = self.zk_proof_requests.lock().await.get(&trasted_target_height_string).cloned();
+					let proof_id = self
+						.zk_proof_requests
+						.lock()
+						.await
+						.get(&trasted_target_height_string)
+						.cloned();
 					if let Some(proof_request) = proof_id {
 						let proof_request = proof_request.clone();
 						let proof = if mock_zk_prover {
-							zk_prover.poll_proof("1", 1, update_header.trusted_height.revision_height, proof_request.msg_size).await
+							zk_prover
+								.poll_proof(
+									"1",
+									1,
+									update_header.trusted_height.revision_height,
+									proof_request.msg_size,
+								)
+								.await
 						} else {
 							zk_prover
 								.poll_proof(
@@ -413,7 +433,10 @@ where
 									log::info!(target: "hyperspace", "Proof is not ready yet. proof_id: {:?}, height: {:?}", proof_request, height);
 									if proof_request.is_waiting_for_proof_too_long(delay_secs) {
 										log::error!(target: "hyperspace", "Proof generation takes too long. proof_id: {:?}, height: {:?}, requested proof at: {:?}", proof_request, height, proof_request.request_time);
-										self.zk_proof_requests.lock().await.remove(&trasted_target_height_string);
+										self.zk_proof_requests
+											.lock()
+											.await
+											.remove(&trasted_target_height_string);
 									}
 								},
 							Err(e) => {
@@ -478,10 +501,6 @@ where
 					}
 
 					log::debug!(target: "hyperspace", "Requested ZK proof: {:?}, {:?}, {}", update_type, height, is_request_ready);
-					if Some(height) == force_update_at && update_type.is_optional() {
-						update_type = UpdateType::Mandatory;
-						log::info!(target: "hyperspace_cosmos", "Forcing update to mandatory at height: {:?}", height);
-					}
 					if !is_request_ready {
 						continew = true;
 					}
