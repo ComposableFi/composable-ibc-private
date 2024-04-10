@@ -268,6 +268,7 @@ where
 				.enumerate()
 			{
 				let height = update_header.height();
+				let trasted_target_height_string = format!("{}{}", update_header.trusted_height.revision_number, height.revision_height);
 				let commit = &update_header.signed_header.commit;
 				let Some(message) = commit
 					.signatures
@@ -344,16 +345,17 @@ where
 						let mut zk_height_proof_id_map = self.zk_proof_requests.lock().unwrap();
 						let zk_prover = self.zk_prover_api.clone();
 						let delay_secs = self.zk_prover_api.delay_secs;
-						let proof_id = zk_height_proof_id_map.get(&height);
+						let proof_id = zk_height_proof_id_map.get(&trasted_target_height_string);
 						if let Some(proof_request) = proof_id {
 							let proof_request = proof_request.clone();
 							drop(zk_height_proof_id_map);
 							let proof = if mock_zk_prover {
-								zk_prover.poll_proof("1", 1, proof_request.msg_size)
+								zk_prover.poll_proof("1", 1, update_header.trusted_height.revision_height, proof_request.msg_size)
 							} else {
 								zk_prover.poll_proof(
 									&proof_request.proof_id,
 									height.revision_height,
+									update_header.trusted_height.revision_height,
 									proof_request.msg_size,
 								)
 							};
@@ -370,7 +372,7 @@ where
 											log::error!(target: "hyperspace", "Proof generation takes too long. proof_id: {:?}, height: {:?}, requested proof at: {:?}", proof_request, height, proof_request.request_time);
 											let mut zk_height_proof_id_map =
 												self.zk_proof_requests.lock().unwrap();
-											zk_height_proof_id_map.remove(&height);
+											zk_height_proof_id_map.remove(&trasted_target_height_string);
 										}
 									},
 								Err(e) => {
@@ -405,13 +407,14 @@ where
 										msg,
 										pub_keys_list,
 										req_height,
+										update_header.trusted_height.revision_height,
 									));
 									match result {
 										Ok(resp) =>
 											if let Some(proof_id) = resp.proof_id {
 												let proof_id =
 													ZkProofRequest::new(proof_id, bitmask, msg_len);
-												zk_height_proof_id_map.insert(height, proof_id);
+												zk_height_proof_id_map.insert(trasted_target_height_string, proof_id);
 											} else {
 												log::info!(target: "hyperspace", "proof_id is none. Probably ZK server busy generating another proof. Height: {:?}", height);
 											},

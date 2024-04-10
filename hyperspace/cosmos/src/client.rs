@@ -185,7 +185,7 @@ pub struct CosmosClient<H> {
 	//hashmap of height -> proof_id
 	//Did we already request proof for this height?
 	//if yes then need to ask about the actual proof
-	pub zk_proof_requests: Arc<Mutex<HashMap<Height, ZkProofRequest>>>,
+	pub zk_proof_requests: Arc<Mutex<HashMap<String, ZkProofRequest>>>,
 	pub supported_signed_message_lengths: Vec::<usize>,
 }
 

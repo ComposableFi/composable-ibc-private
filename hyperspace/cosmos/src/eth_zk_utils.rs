@@ -28,6 +28,7 @@ pub struct CreateProofInput {
 	pub signatures: Vec<Vec<u8>>,
 	pub public_keys: Vec<Vec<u8>>,
 	pub height: u64,
+	pub trusted_height: u64,
 }
 
 impl CreateProofInput {
@@ -36,8 +37,9 @@ impl CreateProofInput {
 		msgs: Vec<Vec<u8>>,
 		public_keys: Vec<Vec<u8>>,
 		height: u64,
+		trusted_height: u64,
 	) -> Self {
-		Self { signatures, msgs, public_keys, height }
+		Self { signatures, msgs, public_keys, height, trusted_height }
 	}
 }
 
@@ -74,7 +76,7 @@ impl ZKProver {
 		}
 	}
 
-	pub fn poll_proof(&self, proof_id: &str, height: u64, msg_len: usize) -> Result<Option<String>, Error> {
+	pub fn poll_proof(&self, proof_id: &str, height: u64, trusted_height: u64, msg_len: usize) -> Result<Option<String>, Error> {
 		let prover = if msg_len == self.signed_message_len {
 			&self.prover_url
 		} else if msg_len == self.signed_message_len_2 {
@@ -87,6 +89,7 @@ impl ZKProver {
 		let resp = ureq::post(url.as_str())
 			.send_json(ureq::json!({
 				"proof_id": proof_id,
+				"trusted_height": trusted_height,
 				"height": height,
 			}))?
 			.into_string()?;

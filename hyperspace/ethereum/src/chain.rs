@@ -1350,7 +1350,7 @@ impl EthereumClient {
 					// previous client state
 					latest_client_state,
 					// proof,
-					Token::Bytes(header.zk_proof.into()),
+					Token::Bytes(header.zk_proof.clone().into()),
 				]);
 
 				let tm_header_bytes = ethers_encode(&[tm_header_abi_token]);
