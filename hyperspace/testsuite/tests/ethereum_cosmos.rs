@@ -569,6 +569,7 @@ async fn zk_prover_integration_test() {
 			157, 6, 199, 160, 237, 149, 254, 14, 202, 131, 61, 183, 163,
 		]],
 		height: h,
+		trusted_height: h - 10,
 	};
 	let status = zk_prover.status().await.unwrap();
 	println!("status: {:?}", status);
@@ -583,14 +584,14 @@ async fn zk_prover_integration_test() {
 	assert!(resp_when_server_was_busy_with_oter_proof.proof_id.is_none()); //none because server was busy with previous request
 
 	let proof = zk_prover
-		.poll_proof(&resp.proof_id.clone().unwrap(), h, proof_input.msgs[0].len())
+		.poll_proof(&resp.proof_id.clone().unwrap(), h, h- 10, proof_input.msgs[0].len())
 		.await
 		.unwrap();
 	assert!(proof.is_none());
 	std::thread::sleep(Duration::from_secs(170));
 	// println!("&resp.proof_id: {:?}", &resp.proof_id);
 	let proof = zk_prover
-		.poll_proof(&resp.proof_id.clone().unwrap(), h, proof_input.msgs[0].len())
+		.poll_proof(&resp.proof_id.clone().unwrap(), h, h- 10, proof_input.msgs[0].len())
 		.await
 		.unwrap();
 	println!("proof: {:?}", proof);
@@ -627,7 +628,7 @@ async fn zk_prover_integration_test() {
 		.collect::<Vec<_>>();
 
 	let proof = zk_prover
-		.poll_proof(&new_reqeust.height.to_string(), new_reqeust.height, proof_input.msgs[0].len())
+		.poll_proof(&new_reqeust.height.to_string(), new_reqeust.height, new_reqeust.height - 10, proof_input.msgs[0].len())
 		.await
 		.unwrap();
 	assert!(proof.is_none());

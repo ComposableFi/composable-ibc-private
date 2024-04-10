@@ -424,12 +424,8 @@ pub(crate) fn consensus_state_from_abi_token(token: Token) -> Result<ConsensusSt
 	})
 }
 
-fn tm_header_abi_token(
-	header: &ics07_tendermint_zk::client_message::ZkHeader,
-) -> Result<Token, ClientError> {
-	use ethers::abi::{encode as ethers_encode, Token as EthersToken};
-	let block_header = header.signed_header.header.clone();
-	let last_commit = header.signed_header.commit.clone();
+pub fn tm_header_abi_token(block_header: block::Header) -> Result<Token, ClientError> {
+	use ethers::abi::Token as EthersToken;
 
 	let timestamp = Timestamp::from(block_header.time);
 
@@ -437,7 +433,7 @@ fn tm_header_abi_token(
 		.last_block_id
 		.ok_or(ClientError::Other("last_block_id not found".to_string()))?;
 
-	let signed_header_header = EthersToken::Tuple(
+	let encoded_header = EthersToken::Tuple(
 		[
 			//version
 			EthersToken::Tuple(
@@ -459,7 +455,7 @@ fn tm_header_abi_token(
 				]
 				.to_vec(),
 			),
-			// //last_block_id
+			//last_block_id
 			EthersToken::Tuple(
 				[
 					EthersToken::Bytes(last_block_id.hash.into()),
@@ -516,180 +512,7 @@ fn tm_header_abi_token(
 		.to_vec(),
 	);
 
-	let mut list_of_commit_sig = vec![];
-
-	//enum BlockIDFlag from yui solidity
-	const BLOCK_ID_FLAG_UNKNOWN: u32 = 0;
-	const BLOCK_ID_FLAG_ABSENT: u32 = 1;
-	const BLOCK_ID_FLAG_COMMIT: u32 = 2;
-	const BLOCK_ID_FLAG_NIL: u32 = 3;
-
-	for i in header.signed_header.commit.signatures.iter() {
-		match i {
-			CommitSig::BlockIdFlagAbsent => {
-				let commit_timestamp = EthersToken::Tuple(
-					[
-						EthersToken::Int(timestamp.seconds.into()),
-						EthersToken::Int(timestamp.nanos.into()),
-					]
-					.to_vec(),
-				);
-				let tuple = EthersToken::Tuple(vec![
-					EthersToken::Int(BLOCK_ID_FLAG_ABSENT.into()),
-					EthersToken::Bytes([0; 32].into()),
-					commit_timestamp,
-					EthersToken::Bytes([0; 32].into()),
-				]);
-				list_of_commit_sig.push(tuple);
-				info!(target: "hyperspace_ethereum", "BlockIdFlagAbsent, h: {:?}, pub_key: {:?}", header.signed_header.header.height, vec![0]);
-			},
-			CommitSig::BlockIdFlagCommit { validator_address, timestamp, signature } => {
-				let timestamp_t: Timestamp = timestamp.clone().into();
-				let commit_timestamp = EthersToken::Tuple(
-					[
-						EthersToken::Int(timestamp_t.seconds.into()),
-						EthersToken::Int(timestamp_t.nanos.into()),
-					]
-					.to_vec(),
-				);
-
-				let s: Vec<u8> = signature.clone().unwrap().into();
-				assert_eq!(s.len(), 64);
-				// take the last 32 bytes of the signature and reverse to be compatible with the ZK
-				// verifier
-				let mut signature_bytes = s.clone();
-				let mut last_32_bytes = signature_bytes.split_off(32);
-				last_32_bytes.reverse();
-				let signature_bytes = EthersToken::Bytes(last_32_bytes.into());
-
-				let str_pub_key = hex::encode(validator_address.as_bytes());
-				info!(target: "hyperspace_ethereum", "BlockIdFlagCommit, h: {:?}, pub_key: {:?}", header.signed_header.header.height, str_pub_key);
-				let validator_address = EthersToken::Bytes(validator_address.as_bytes().into());
-				let tuple = EthersToken::Tuple(vec![
-					EthersToken::Int(BLOCK_ID_FLAG_COMMIT.into()),
-					validator_address,
-					commit_timestamp,
-					signature_bytes,
-				]);
-
-				list_of_commit_sig.push(tuple);
-			},
-			CommitSig::BlockIdFlagNil { validator_address, timestamp, signature } => {
-				let timestamp_t: Timestamp = timestamp.clone().into();
-				let commit_timestamp = EthersToken::Tuple(
-					[
-						EthersToken::Int(timestamp_t.seconds.into()),
-						EthersToken::Int(timestamp_t.nanos.into()),
-					]
-					.to_vec(),
-				);
-
-				let s: Vec<u8> = signature.clone().unwrap().into();
-				assert_eq!(s.len(), 64);
-				// take the last 32 bytes of the signature and reverse to be compatible with the ZK
-				// verifier
-				let mut signature_bytes = s.clone();
-				let mut last_32_bytes = signature_bytes.split_off(32);
-				last_32_bytes.reverse();
-				let signature_bytes = EthersToken::Bytes(last_32_bytes.into());
-
-				let str_pub_key = hex::encode(validator_address.as_bytes());
-				info!(target: "hyperspace_ethereum", "BlockIdFlagNil, h: {:?}, pub_key: {:?}", header.signed_header.header.height, str_pub_key);
-				let validator_address = EthersToken::Bytes(validator_address.as_bytes().into());
-				let tuple = EthersToken::Tuple(vec![
-					EthersToken::Int(BLOCK_ID_FLAG_NIL.into()),
-					validator_address,
-					commit_timestamp,
-					signature_bytes,
-				]);
-				list_of_commit_sig.push(tuple);
-			},
-		};
-	}
-
-	let signed_header_commit = EthersToken::Tuple(
-		[
-			//height
-			EthersToken::Int((last_commit.height.value()).into()),
-			//round
-			EthersToken::Int((last_commit.round.value()).into()),
-			//block_id
-			EthersToken::Tuple(
-				[
-					EthersToken::Bytes(last_commit.block_id.hash.into()),
-					//part_set_header
-					EthersToken::Tuple(
-						[
-							//total
-							EthersToken::Uint(last_commit.block_id.part_set_header.total.into()),
-							//hash
-							EthersToken::Bytes(last_commit.block_id.part_set_header.hash.into()),
-						]
-						.to_vec(),
-					),
-				]
-				.to_vec(),
-			),
-			//signatures
-			EthersToken::Array(list_of_commit_sig),
-		]
-		.to_vec(),
-	);
-
-	let validators = header
-		.validator_set
-		.validators()
-		.iter()
-		.map(|validator| validator_info_token(validator))
-		.collect::<Result<Vec<_>, _>>()?;
-
-	let validators_proposer = header.validator_set.proposer().clone().unwrap();
-	let validators_proposer = validator_info_token(&validators_proposer)?;
-
-	let validator_set = EthersToken::Tuple(vec![
-		EthersToken::Array(validators),
-		validators_proposer,
-		EthersToken::Int(header.validator_set.total_voting_power().value().into()),
-	]);
-
-	let trusted_validators = header
-		.trusted_validator_set
-		.validators()
-		.iter()
-		.map(|validator| {
-			let address = EthersToken::Bytes(validator.address.as_bytes().into());
-			let voting_power = validator.power.value();
-			let pub_key = validator.pub_key.clone();
-			let pub_key = match pub_key {
-				PublicKey::Ed25519(pub_key) => EthersToken::Tuple(vec![
-					EthersToken::Bytes(pub_key.as_bytes().to_vec()),
-					EthersToken::Bytes(vec![]),
-					EthersToken::Bytes(vec![]),
-				]),
-				PublicKey::Secp256k1(pub_key) => EthersToken::Tuple(vec![
-					EthersToken::Bytes(vec![]),
-					EthersToken::Bytes(pub_key.to_bytes().to_vec()),
-					EthersToken::Bytes(vec![]),
-				]),
-				_ =>
-					return Err(ClientError::Other(
-						"unsupported public key type, only ed25519 is supported".to_string(),
-					)),
-			};
-			Ok(EthersToken::Tuple(vec![address, pub_key, EthersToken::Int(voting_power.into())]))
-		})
-		.collect::<Result<Vec<_>, _>>()?;
-
-	let ret = EthersToken::Tuple(
-		[
-			EthersToken::Tuple([signed_header_header, signed_header_commit].to_vec()),
-			validator_set,
-			EthersToken::Int(header.trusted_height.revision_height.into()),
-			EthersToken::Array(trusted_validators),
-		]
-		.to_vec(),
-	);
-	Ok(ret)
+	Ok(EthersToken::Tuple(vec![encoded_header]))
 }
 
 fn validator_info_token(validator: &tendermint::validator::Info) -> Result<Token, ClientError> {
@@ -793,67 +616,36 @@ pub(crate) fn prev_client_state_from_abi_token(token: Token) -> Result<Token, Cl
 	Ok(previous_client_state_bytes)
 }
 
-pub(crate) fn tm_header_from_abi_token(token: Token) -> Result<Header, ClientError> {
+pub fn tm_header_from_abi_token(token: Token) -> Result<block::Header, ClientError> {
 	use ethers::abi::Token as EthersToken;
 
 	let Token::Bytes(bytes) = token else {
 		return Err(ClientError::Other("invalid header".to_string()))
 	};
 	let params = vec![ParamType::Tuple(vec![
+		// header
 		ParamType::Tuple(vec![
-			ParamType::Tuple(vec![
-				ParamType::Tuple(vec![ParamType::Uint(256), ParamType::Uint(256)]),
-				ParamType::String,
-				ParamType::Int(256),
-				ParamType::Tuple(vec![ParamType::Int(256), ParamType::Int(256)]),
-				ParamType::Tuple(vec![
-					ParamType::Bytes,
-					ParamType::Tuple(vec![ParamType::Uint(256), ParamType::Bytes]),
-				]),
-				ParamType::Bytes,
-				ParamType::Bytes,
-				ParamType::Bytes,
-				ParamType::Bytes,
-				ParamType::Bytes,
-				ParamType::Bytes,
-				ParamType::Bytes,
-				ParamType::Bytes,
-				ParamType::Bytes,
-			]),
-			ParamType::Tuple(vec![
-				ParamType::Int(256),
-				ParamType::Int(256),
-				ParamType::Tuple(vec![
-					ParamType::Bytes,
-					ParamType::Tuple(vec![ParamType::Uint(256), ParamType::Bytes]),
-				]),
-			]),
-		]),
-		// ValidatorSet.Data validator_set;
-		ParamType::Tuple(vec![
-			ParamType::Array(Box::new(ParamType::Tuple(vec![
-				ParamType::Bytes,
-				ParamType::Tuple(vec![ParamType::Bytes, ParamType::Bytes, ParamType::Bytes]),
-				ParamType::Int(256),
-				ParamType::Int(256),
-			]))),
-			ParamType::Tuple(vec![
-				ParamType::Bytes,
-				ParamType::Tuple(vec![ParamType::Bytes, ParamType::Bytes, ParamType::Bytes]),
-				ParamType::Int(256),
-				ParamType::Int(256),
-			]),
+			ParamType::Tuple(vec![ParamType::Uint(256), ParamType::Uint(256)]),
+			ParamType::String,
 			ParamType::Int(256),
-		]),
-		// int64 trusted_height;
-		ParamType::Int(256),
-		// SimpleValidator.Data[] trusted_validators;
-		ParamType::Array(Box::new(ParamType::Tuple(vec![
+			ParamType::Tuple(vec![ParamType::Int(256), ParamType::Int(256)]),
+			ParamType::Tuple(vec![
+				ParamType::Bytes,
+				ParamType::Tuple(vec![ParamType::Uint(256), ParamType::Bytes]),
+			]),
 			ParamType::Bytes,
-			ParamType::Tuple(vec![ParamType::Bytes, ParamType::Bytes, ParamType::Bytes]),
-			ParamType::Int(256),
-		]))),
+			ParamType::Bytes,
+			ParamType::Bytes,
+			ParamType::Bytes,
+			ParamType::Bytes,
+			ParamType::Bytes,
+			ParamType::Bytes,
+			ParamType::Bytes,
+			ParamType::Bytes,
+		]),
 		// bytes prevClientState;
+		ParamType::Bytes,
+		// bytes proof;
 		ParamType::Bytes,
 	])];
 
@@ -867,12 +659,7 @@ pub(crate) fn tm_header_from_abi_token(token: Token) -> Result<Header, ClientErr
 	let signed_header_header = match toks.get(0).cloned().ok_or(ClientError::Other(
 		"failed to get index 0 and retrieve signed_header_header".to_string(),
 	))? {
-		EthersToken::Tuple(toks) => match toks.get(0).cloned().ok_or(ClientError::Other(
-			"failed to get index 0 and retrieve signed_header_header".to_string(),
-		))? {
-			EthersToken::Tuple(toks) => toks,
-			_ => return Err(ClientError::Other("signed_header_header' not found".to_string())),
-		},
+		EthersToken::Tuple(toks) => toks,
 		_ => return Err(ClientError::Other("signed_header_header not found".to_string())),
 	};
 
@@ -1060,187 +847,67 @@ pub(crate) fn tm_header_from_abi_token(token: Token) -> Result<Header, ClientErr
 				)),
 		};
 
-	let signed_header_commit = match toks.get(0).cloned().ok_or(ClientError::Other(
-		"failed to get index 0 and retrieve signed_header_commit".to_string(),
-	))? {
-		EthersToken::Tuple(toks) => match toks.get(1).cloned().ok_or(ClientError::Other(
-			"failed to get index 1 and retrieve signed_header_commit".to_string(),
-		))? {
-			EthersToken::Tuple(toks) => toks,
-			_ => return Err(ClientError::Other("signed_header_commit' not found".to_string())),
-		},
-		_ => return Err(ClientError::Other("signed_header_commit not found".to_string())),
-	};
-
-	let last_commit_height = match signed_header_commit.get(0).cloned().ok_or(
-		ClientError::Other("failed to get index 0 and retrieve last_commit_height".to_string()),
-	)? {
-		EthersToken::Int(last_commit_height) => last_commit_height,
-		_ => return Err(ClientError::Other("last_commit_height not found".to_string())),
-	};
-
-	let last_commit_round = match signed_header_commit.get(1).cloned().ok_or(ClientError::Other(
-		"failed to get index 1 and retrieve last_commit_round".to_string(),
-	))? {
-		EthersToken::Int(last_commit_round) => last_commit_round,
-		_ => return Err(ClientError::Other("last_commit_round not found".to_string())),
-	};
-
-	let last_commit_block_id = match signed_header_commit.get(2).cloned().ok_or(
-		ClientError::Other("failed to get index 2 and retrieve last_commit_block_id".to_string()),
-	)? {
-		EthersToken::Tuple(toks) => toks,
-		_ => return Err(ClientError::Other("last_commit_block_id not found".to_string())),
-	};
-
-	let last_commit_block_id_hash =
-		match last_commit_block_id.get(0).cloned().ok_or(ClientError::Other(
-			"failed to get index 0 and retrieve last_commit_block_id_hash".to_string(),
-		))? {
-			EthersToken::Bytes(last_commit_block_id_hash) => last_commit_block_id_hash,
-			_ => return Err(ClientError::Other("last_commit_block_id_hash not found".to_string())),
-		};
-
-	let last_commit_block_id_part_set_header =
-		match last_commit_block_id.get(1).cloned().ok_or(ClientError::Other(
-			"failed to get index 1 and retrieve last_commit_block_id_part_set_header".to_string(),
-		))? {
-			EthersToken::Tuple(toks) => toks,
-			_ =>
-				return Err(ClientError::Other(
-					"last_commit_block_id_part_set_header not found".to_string(),
-				)),
-		};
-
-	let last_commit_block_id_part_set_header_total =
-		match last_commit_block_id_part_set_header.get(0).cloned().ok_or(ClientError::Other(
-			"failed to get index 0 and retrieve last_commit_block_id_part_set_header_total"
-				.to_string(),
-		))? {
-			EthersToken::Uint(last_commit_block_id_part_set_header_total) =>
-				last_commit_block_id_part_set_header_total,
-			_ =>
-				return Err(ClientError::Other(
-					"last_commit_block_id_part_set_header_total not found".to_string(),
-				)),
-		};
-
-	let last_commit_block_id_part_set_header_hash =
-		match last_commit_block_id_part_set_header.get(1).cloned().ok_or(ClientError::Other(
-			"failed to get index 1 and retrieve last_commit_block_id_part_set_header_hash"
-				.to_string(),
-		))? {
-			EthersToken::Bytes(last_commit_block_id_part_set_header_hash) =>
-				last_commit_block_id_part_set_header_hash,
-			_ =>
-				return Err(ClientError::Other(
-					"last_commit_block_id_part_set_header_hash not found".to_string(),
-				)),
-		};
-
-	let trusted_height = match toks.get(2).cloned().ok_or(ClientError::Other(
-		"failed to get index 1 and retrieve trusted_height".to_string(),
-	))? {
-		EthersToken::Int(trusted_height) => trusted_height,
-		_ => return Err(ClientError::Other("trusted_height not found".to_string())),
-	};
-
 	let chain_id: ChainId = chain_id.parse()?;
-	let revision_number = chain_id.version();
-	Ok(Header {
-		signed_header: SignedHeader::new(
-			block::Header {
-				version: Version { block: version_block.as_u64(), app: version_app.as_u64() },
-				chain_id: chain_id.into(),
-				height: TmHeight::try_from(height.as_u64()).map_err(|e| {
-					ClientError::Other(format!("failed to convert height into TmHeight: {}", e))
-				})?,
-				time: Time::try_from(Timestamp {
-					seconds: time_secs.as_u64() as _,
-					nanos: time_nanos.as_u32() as _,
-				})?,
-				last_block_id: Some(block::Id {
-					hash: Hash::Sha256(last_block_id_hash.as_slice().try_into().map_err(|e| {
-						ClientError::Other(format!("failed to convert last_block_id_hash into : Hash::Sha256 {:?}", e))
-					})?),
-					part_set_header: block::parts::Header::new(
-						last_block_id_part_set_header_total.as_u32(),
-						Hash::Sha256(
-							last_block_id_part_set_header_hash.to_vec().try_into().map_err(|e| {
-								ClientError::Other(format!("failed to convert last_block_id_part_set_header_hash into : Hash::Sha256 {:?}", e))
-							})?
-						),
-					)
-					.unwrap(),
-				}),
-				last_commit_hash: Some(Hash::Sha256(last_commit_hash.to_vec().try_into().map_err(|e| {
-					ClientError::Other(format!("failed to convert last_commit_hash into : Hash::Sha256 {:?}", e))
-				})?)),
-				data_hash: Some(Hash::Sha256(data_hash.to_vec().try_into().map_err(|e| {
-					ClientError::Other(format!("failed to convert data_hash into : Hash::Sha256 {:?}", e))
-				})?)),
-				validators_hash: Hash::Sha256(validators_hash.to_vec().try_into().map_err(|e| {
-					ClientError::Other(format!("failed to convert validators_hash into : Hash::Sha256 {:?}", e))
+
+	Ok(
+		block::Header {
+			version: Version { block: version_block.as_u64(), app: version_app.as_u64() },
+			chain_id: chain_id.into(),
+			height: TmHeight::try_from(height.as_u64()).map_err(|e| {
+				ClientError::Other(format!("failed to convert height into TmHeight: {}", e))
+			})?,
+			time: Time::try_from(Timestamp {
+				seconds: time_secs.as_u64() as _,
+				nanos: time_nanos.as_u32() as _,
+			})?,
+			last_block_id: Some(block::Id {
+				hash: Hash::Sha256(last_block_id_hash.as_slice().try_into().map_err(|e| {
+					ClientError::Other(format!("failed to convert last_block_id_hash into : Hash::Sha256 {:?}", e))
 				})?),
-				next_validators_hash: Hash::Sha256(
-					next_validators_hash.to_vec().try_into().map_err(|e| {
-						ClientError::Other(format!("failed to convert next_validators_hash into : Hash::Sha256 {:?}", e))
-					})?
-				),
-				consensus_hash: Hash::Sha256(consensus_hash.to_vec().try_into().map_err(|e| {
-					ClientError::Other(format!("failed to convert consensus_hash into : Hash::Sha256 {:?}", e))
-				})?),
-				app_hash: AppHash::try_from(app_hash.to_vec()).map_err(|e| {
-					ClientError::Other(format!("failed to convert app_hash into : AppHash {:?}", e))
-				})?,
-				last_results_hash: Some(Hash::Sha256(
-					last_results_hash.to_vec().try_into().map_err(|e| {
-						ClientError::Other(format!("failed to convert last_results_hash into : Hash::Sha256 {:?}", e))
-					})?
-				)),
-				evidence_hash: Some(Hash::Sha256(evidence_hash.to_vec().try_into().map_err(|e| {
-					ClientError::Other(format!("failed to convert evidence_hash into : Hash::Sha256 {:?}", e))
+				part_set_header: block::parts::Header::new(
+					last_block_id_part_set_header_total.as_u32(),
+					Hash::Sha256(
+						last_block_id_part_set_header_hash.to_vec().try_into().map_err(|e| {
+							ClientError::Other(format!("failed to convert last_block_id_part_set_header_hash into : Hash::Sha256 {:?}", e))
+						})?
+					),
+				)
+				.unwrap(),
+			}),
+			last_commit_hash: Some(Hash::Sha256(last_commit_hash.to_vec().try_into().map_err(|e| {
+				ClientError::Other(format!("failed to convert last_commit_hash into : Hash::Sha256 {:?}", e))
+			})?)),
+			data_hash: Some(Hash::Sha256(data_hash.to_vec().try_into().map_err(|e| {
+				ClientError::Other(format!("failed to convert data_hash into : Hash::Sha256 {:?}", e))
+			})?)),
+			validators_hash: Hash::Sha256(validators_hash.to_vec().try_into().map_err(|e| {
+				ClientError::Other(format!("failed to convert validators_hash into : Hash::Sha256 {:?}", e))
+			})?),
+			next_validators_hash: Hash::Sha256(
+				next_validators_hash.to_vec().try_into().map_err(|e| {
+					ClientError::Other(format!("failed to convert next_validators_hash into : Hash::Sha256 {:?}", e))
 				})?
-				)),
-				proposer_address: account::Id::try_from(proposer_address.to_vec()).map_err(|e| {
-					ClientError::Other(format!("failed to convert proposer_address into : account::Id {:?}", e))
+			),
+			consensus_hash: Hash::Sha256(consensus_hash.to_vec().try_into().map_err(|e| {
+				ClientError::Other(format!("failed to convert consensus_hash into : Hash::Sha256 {:?}", e))
+			})?),
+			app_hash: AppHash::try_from(app_hash.to_vec()).map_err(|e| {
+				ClientError::Other(format!("failed to convert app_hash into : AppHash {:?}", e))
+			})?,
+			last_results_hash: Some(Hash::Sha256(
+				last_results_hash.to_vec().try_into().map_err(|e| {
+					ClientError::Other(format!("failed to convert last_results_hash into : Hash::Sha256 {:?}", e))
 				})?
-			},
-			block::Commit {
-				height: TmHeight::try_from(last_commit_height.as_u64()).map_err(|e| {
-					ClientError::Other(format!("failed to convert last_commit_height into TmHeight: {}", e))
-				})?,
-				round: last_commit_round.as_u32().try_into().map_err(|e| {
-					ClientError::Other(format!("failed to convert last_commit_round into u32: {}", e))
-				})?,
-				block_id: block::Id {
-					hash: Hash::Sha256(last_commit_block_id_hash.to_vec().try_into().map_err(
-						|e| {
-							ClientError::Other(format!("failed to convert last_commit_block_id_hash into : Hash::Sha256 {:?}", e))
-						},
-					)?),
-					part_set_header: block::parts::Header::new(
-						last_commit_block_id_part_set_header_total.as_u32(),
-						Hash::Sha256(
-							last_commit_block_id_part_set_header_hash.to_vec().try_into().map_err(
-								|e| {
-									ClientError::Other(format!("failed to convert last_commit_block_id_part_set_header_hash into : Hash::Sha256 {:?}", e))
-								},
-							)?,
-						),
-					)
-					.map_err(
-						|e| ClientError::Other(format!("failed to create part_set_header: {}", e)),
-					)?,
-				},
-				signatures: vec![],
-			},
-		)
-		.map_err(|e| ClientError::Other(format!("failed to create SignedHeader: {:?}", e)))?,
-		validator_set: tendermint::validator::Set::new(vec![], None),
-		trusted_height: Height::new(revision_number, trusted_height.as_u64()),
-		trusted_validator_set: tendermint::validator::Set::new(vec![], None),
-	})
+			)),
+			evidence_hash: Some(Hash::Sha256(evidence_hash.to_vec().try_into().map_err(|e| {
+				ClientError::Other(format!("failed to convert evidence_hash into : Hash::Sha256 {:?}", e))
+			})?
+			)),
+			proposer_address: account::Id::try_from(proposer_address.to_vec()).map_err(|e| {
+				ClientError::Other(format!("failed to convert proposer_address into : account::Id {:?}", e))
+			})?
+		}
+	)
 }
 
 pub(crate) fn msg_connection_open_init_token(x: MsgConnectionOpenInit) -> Token {
@@ -1695,158 +1362,9 @@ impl EthereumClient {
 					// }
 				}
 
-				if header.zk_proof.len() <= 0 {
-					let error_message = format!(
-						"zk_proof is missing for update_client for client_id: {:?} height: {:?}",
-						client_id,
-						header.height()
-					);
-					error!(target: "hyperspace_ethereum", "{}", error_message);
-					return Err(ClientError::Other(error_message));
-				}
-
-				if header.zk_bitmask <= 0 {
-					let error_message = format!(
-						"zk_bitmask is missing for update_client for client_id: {:?} height: {:?}",
-						client_id,
-						header.height()
-					);
-					error!(target: "hyperspace_ethereum", "{}", error_message);
-					return Err(ClientError::Other(error_message));
-				}
-
-				let zk_proof = header.zk_proof.clone();
-				let s = String::from_utf8(zk_proof).map_err(|e| {
-					let error_message = format!("failed to convert zk_proof into string: {:?} for client_id: {:?} height: {:?}", e, client_id, header.height());
-					error!(target: "hyperspace_ethereum", "{}", error_message);
-					ClientError::Other(error_message)
-				})?;
-
-				let s = format!(" [{}]", s);
-
-				let json_data: serde_json::Value = serde_json::from_str(s.as_str()).map_err(|e| {
-					let error_message = format!("failed to convert zk_proof into json: {:?} for client_id: {:?} height: {:?}, string : {:?}", e, client_id, header.height(), s.as_str());
-					error!(target: "hyperspace_ethereum", "{}", error_message);
-					ClientError::Other(error_message)
-				})?;
-
-				trace!(target: "hyperspace_ethereum", "json_data: {:?}", json_data.clone());
-
-				//take a first element of the array as a array of strings
-				let sa: Result<Vec<String>, ClientError> = match json_data.get(0) {
-					Some(array) =>
-						if let Some(arr) = array.as_array() {
-							let strings: Result<Vec<String>, ClientError> = arr
-								.iter()
-								.map(|x| {
-									x.as_str()
-										.ok_or_else(|| {
-											ClientError::Other(
-												"json_data[0] contains non-string elements"
-													.to_string(),
-											)
-										})
-										.map(|s| s.to_string())
-								})
-								.collect();
-							strings
-						} else {
-							Err(ClientError::Other("json_data[0] is not an array".to_string()))
-						},
-					None => Err(ClientError::Other("json_data[0] not found".to_string())),
-				};
-				let sa = sa?;
-
-				//take second element of the array as a array of arrays of strings
-				let sb: Result<Vec<Vec<String>>, ClientError> = match json_data.get(1) {
-					Some(array) =>
-						if let Some(arr) = array.as_array() {
-							let inner_vecs: Result<Vec<Vec<String>>, ClientError> = arr
-								.iter()
-								.map(|inner_array| {
-									if let Some(inner_arr) = inner_array.as_array() {
-										let inner_strings: Result<Vec<String>, ClientError> =
-											inner_arr
-												.iter()
-												.map(|x| {
-													x.as_str()
-														.ok_or_else(|| {
-															ClientError::Other("inner array contains non-string elements".to_string())
-														})
-														.map(|s| s.to_string())
-												})
-												.collect();
-										inner_strings
-									} else {
-										Err(ClientError::Other(
-											"inner array contains non-array elements".to_string(),
-										))
-									}
-								})
-								.collect();
-							inner_vecs
-						} else {
-							Err(ClientError::Other("json_data[1] is not an array".to_string()))
-						},
-					None => Err(ClientError::Other("json_data[1] not found".to_string())),
-				};
-				let sb = sb?;
-				//take third element of the array as a array of strings
-				let sc: Result<Vec<String>, ClientError> = match json_data.get(2) {
-					Some(array) =>
-						if let Some(arr) = array.as_array() {
-							let strings: Result<Vec<String>, ClientError> = arr
-								.iter()
-								.map(|x| {
-									x.as_str()
-										.ok_or_else(|| {
-											ClientError::Other(
-												"json_data[2] contains non-string elements"
-													.to_string(),
-											)
-										})
-										.map(|s| s.to_string())
-								})
-								.collect();
-							strings
-						} else {
-							Err(ClientError::Other("json_data[2] is not an array".to_string()))
-						},
-					None => Err(ClientError::Other("json_data[2] not found".to_string())),
-				};
-				let sc = sc?;
-
-				fn get_u256(s0x: &str) -> U256 {
-					let s: &'static str = Box::leak(s0x.to_string().into_boxed_str());
-					let s = s.trim_start_matches("0x");
-					let pi_a_0 = U256::from(s);
-					return pi_a_0;
-				}
-
-				let pi_a_0 = sa[0].clone();
-				let pi_a_1 = sa[1].clone();
-
-				let pi_b_0 = sb[0][0].clone();
-				let pi_b_1 = sb[0][1].clone();
-				let pi_b_2 = sb[1][0].clone();
-				let pi_b_3 = sb[1][1].clone();
-
-				let pi_c_0 = sc[0].clone();
-				let pi_c_1 = sc[1].clone();
-
-				let pi_a_0 = get_u256(pi_a_0.as_str());
-				let pi_a_1 = get_u256(pi_a_1.as_str());
-
-				let pi_b_0 = get_u256(pi_b_0.as_str());
-				let pi_b_1 = get_u256(pi_b_1.as_str());
-				let pi_b_2 = get_u256(pi_b_2.as_str());
-				let pi_b_3 = get_u256(pi_b_3.as_str());
-
-				let pi_c_0 = get_u256(pi_c_0.as_str());
-				let pi_c_1 = get_u256(pi_c_1.as_str());
-
 				//get abi token to update client
-				let mut tm_header_abi_token = tm_header_abi_token(header)?;
+				let mut tm_header_abi_token =
+					tm_header_abi_token(header.signed_header.header.clone())?;
 
 				let Token::Tuple(ref mut tokens) = tm_header_abi_token else {
 					return Err(ClientError::Other("tm_header_abi_token is not a tuple".to_string()))
@@ -1854,32 +1372,9 @@ impl EthereumClient {
 
 				tokens.extend(vec![
 					// previous client state
-					latest_client_state, // EthersToken::Bytes(latest_client_state),
-					// zk proof
-					EthersToken::Bytes(header.zk_proof.clone()),
-					// zk bitmask
-					EthersToken::Uint(header.zk_bitmask.into()),
-					// uint[2] _pA;
-					EthersToken::FixedArray(vec![
-						EthersToken::Uint(pi_a_0),
-						EthersToken::Uint(pi_a_1),
-					]),
-					// uint[2][2] _pB;
-					EthersToken::FixedArray(vec![
-						EthersToken::FixedArray(vec![
-							EthersToken::Uint(pi_b_0),
-							EthersToken::Uint(pi_b_1),
-						]),
-						EthersToken::FixedArray(vec![
-							EthersToken::Uint(pi_b_2),
-							EthersToken::Uint(pi_b_3),
-						]),
-					]),
-					// uint[2] _pC;
-					EthersToken::FixedArray(vec![
-						EthersToken::Uint(pi_c_0),
-						EthersToken::Uint(pi_c_1),
-					]),
+					latest_client_state,
+					// proof,
+					Token::Bytes(header.zk_proof.clone().into()),
 				]);
 
 				let tm_header_bytes = ethers_encode(&[tm_header_abi_token]);

@@ -30,6 +30,7 @@ pub struct CreateProofInput {
 	pub signatures: Vec<Vec<u8>>,
 	pub public_keys: Vec<Vec<u8>>,
 	pub height: u64,
+	pub trusted_height: u64,
 }
 
 impl CreateProofInput {
@@ -38,8 +39,9 @@ impl CreateProofInput {
 		msgs: Vec<Vec<u8>>,
 		public_keys: Vec<Vec<u8>>,
 		height: u64,
+		trusted_height: u64,
 	) -> Self {
-		Self { signatures, msgs, public_keys, height }
+		Self { signatures, msgs, public_keys, height, trusted_height }
 	}
 }
 
@@ -95,7 +97,7 @@ impl ZKProver {
 		&self,
 		proof_id: &str,
 		height: u64,
-		msg_len: usize,
+		trusted_height: u64, msg_len: usize,
 	) -> Result<Option<String>, Error> {
 		let prover = if msg_len == self.signed_message_len {
 			&self.prover_url
@@ -112,6 +114,7 @@ impl ZKProver {
 			.post(url.as_str())
 			.json(&serde_json::json!({
 				"proof_id": proof_id,
+				"trusted_height": trusted_height,
 				"height": height,
 			}))
 			.send()
