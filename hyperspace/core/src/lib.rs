@@ -301,11 +301,12 @@ async fn process_updates<A: Chain, B: Chain>(
 	let (update_time, _update_height) = query_latest_update_time_and_height(source, sink)
 		.await
 		.map_err(|e| anyhow!("Failed to fetch latest update time and height {e}"))?;
+	let interval = sink.common_state().client_update_interval
 	log::debug!(
 		target: "hyperspace",
 		"update_time: {}, interval: {}",
 		update_time,
-		sink.common_state().client_update_interval.as_secs()
+		interval.as_secs()
 	);
 	let num_pending_packets = source.num_of_pending_packets();
 	let packets_required_for_update = sink.common_state().send_forced_update_on_packets_num;
@@ -318,11 +319,11 @@ async fn process_updates<A: Chain, B: Chain>(
 		// send).
 		log::debug!(target: "hyperspace", "Not updated during: {}", not_updated_during.as_secs());
 		if num_pending_packets >= packets_required_for_update ||
-			not_updated_during >= source.common_state().client_update_interval
+			not_updated_during >= interval
 		{
 			update_delay_passed = true;
 		} else {
-			log::debug!(target: "hyperspace", "Sending only mandatory updates, not updated during {} seconds, need {}", not_updated_during.as_secs(), sink.common_state().client_update_interval.as_secs());
+			log::debug!(target: "hyperspace", "Sending only mandatory updates, not updated during {} seconds, need {}", not_updated_during.as_secs(), interval.as_secs());
 		}
 	} else {
 		log::warn!(target: "hyperspace", "Update time is from the future: {}", update_time);
