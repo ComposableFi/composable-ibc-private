@@ -278,6 +278,12 @@ pub async fn query_ready_and_timed_out_packets(
 							return Ok(None)
 						}
 
+						let packet_data = String::from_utf8_lossy(&packet.data);
+						if let Err(e) = serde_json::from_slice::<serde_json::Value>(&packet.data) {
+							log::info!(target: "hyperspace", "Ignoring timeout for packet {:?}, {packet_data} that has invalid JSON data: {:?}", packet, e);
+							return Ok(None)
+						}
+
 						// lets construct the timeout message to be sent to the source
 						let msg = construct_timeout_message(
 							&**source,
