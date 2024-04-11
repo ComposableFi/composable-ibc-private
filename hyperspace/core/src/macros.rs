@@ -951,6 +951,36 @@ macro_rules! chains {
 					Self::Wasm(c) => c.inner.get_counterparty_client_id_ref(),
 				}
 			}
+
+			async fn is_acceptable_packet(&self, packet: &Packet) -> bool {
+				match self {
+					$(
+						$(#[$($meta)*])*
+						Self::$name(chain) => chain.is_acceptable_packet(packet).await,
+					)*
+					Self::Wasm(c) => c.inner.is_acceptable_packet(packet).await,
+				}
+			}
+
+			fn set_num_of_pending_packets(&self, num_pending_packets: usize) {
+				match self {
+					$(
+						$(#[$($meta)*])*
+						Self::$name(chain) => chain.set_num_of_pending_packets(num_pending_packets),
+					)*
+					Self::Wasm(c) => c.inner.set_num_of_pending_packets(num_pending_packets),
+				}
+			}
+
+			fn num_of_pending_packets(&self) -> usize {
+				match self {
+					$(
+						$(#[$($meta)*])*
+						Self::$name(chain) => chain.num_of_pending_packets(),
+					)*
+					Self::Wasm(c) => c.inner.num_of_pending_packets(),
+				}
+			}
 		}
 
 		#[async_trait]

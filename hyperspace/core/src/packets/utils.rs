@@ -55,9 +55,14 @@ pub async fn get_timeout_proof_height(
 	log::trace!(target: "hyperspace", "get_timeout_proof_height: {}->{}, timeout_variant={:?}, source_height={}, sink_height={}, sink_timestamp={}, latest_client_height_on_source={}, packet_creation_height={}, packet={:?}",
 		source.name(), sink.name(), timeout_variant, source_height, sink_height, sink_timestamp, latest_client_height_on_source, packet_creation_height, packet);
 
+	let packet = packet.clone();
+
 	match timeout_variant {
 		TimeoutVariant::Height => {
-			let start_height = packet.timeout_height;
+			let mut start_height = packet.timeout_height;
+			start_height.revision_height = start_height
+				.revision_height
+				.max(latest_client_height_on_source.revision_height - 10000);
 			find_suitable_proof_height_for_client(
 				sink,
 				source,
@@ -155,8 +160,11 @@ pub async fn get_timeout_proof_height(
 				(timeout_timestamp_relative.as_nanos() / sink.expected_block_time().as_nanos())
 					as u64)
 				.saturating_sub(1);
-			let start_height = Height::new(sink_height.revision_number, timeout_block_on_b)
+			let mut start_height = Height::new(sink_height.revision_number, timeout_block_on_b)
 				.min(packet.timeout_height);
+			start_height.revision_height = start_height
+				.revision_height
+				.max(latest_client_height_on_source.revision_height - 10000);
 
 			find_suitable_proof_height_for_client(
 				sink,
@@ -344,7 +352,7 @@ pub async fn construct_ack_message(
 	proof_height: Height,
 ) -> Result<Any, anyhow::Error> {
 	let key = get_key_path(KeyPathType::AcksPath, &packet);
-	log::debug!(target: "hyperspace", "query proof for acks path: {:?}", key);
+	log::debug!(target: "hyperspace", "query proof for acks path: {:?}, data = {}, ack = {}", key, String::from_utf8_lossy(&packet.data), String::from_utf8_lossy(&ack));
 	let proof = source.query_proof(proof_height, vec![key.into_bytes()]).await?;
 	let commitment_proof = CommitmentProofBytes::try_from(proof)?;
 	let actual_proof_height = source.get_proof_height(proof_height).await;

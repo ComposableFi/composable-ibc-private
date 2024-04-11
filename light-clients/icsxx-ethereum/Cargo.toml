@@ -13,8 +13,8 @@ ibc = { path = "../../ibc/modules", default-features = false }
 ibc-proto = { path = "../../ibc/proto", default-features = false }
 
 # local deps
-sync-committee-verifier = { git = "https://github.com/polytope-labs/hyperbridge", rev = "963cdb379480b3e8d6eed7e56aac8c110da38c84", default-features = false }
-sync-committee-primitives = { git = "https://github.com/polytope-labs/hyperbridge", rev = "963cdb379480b3e8d6eed7e56aac8c110da38c84", default-features = false }
+sync-committee-verifier = { git = "https://github.com/polytope-labs/hyperbridge", rev = "792bea5319e2a96f30cb0b60ad5eaf6aa8a16348", default-features = false }
+sync-committee-primitives = { git = "https://github.com/polytope-labs/hyperbridge", rev = "792bea5319e2a96f30cb0b60ad5eaf6aa8a16348", default-features = false }
 ssz-rs = { git = "https://github.com/polytope-labs/ssz-rs", branch = "main", default-features = false }
 primitive-types = { version = "0.12.0", default-features = false, features = ["serde_no_std"] }
 
@@ -55,9 +55,9 @@ tokio = { version = "1.21.1", features = ["macros"] }
 json = { package = "serde_json", version = "1.0.85" }
 jsonrpsee-ws-client = "0.16.2"
 actix-rt = "2.3.0"
-sync-committee-primitives = { git = "https://github.com/polytope-labs/hyperbridge", rev = "963cdb379480b3e8d6eed7e56aac8c110da38c84" }
-sync-committee-verifier = { git = "https://github.com/polytope-labs/hyperbridge", rev = "963cdb379480b3e8d6eed7e56aac8c110da38c84" }
-sync-committee-prover = { git = "https://github.com/polytope-labs/hyperbridge", rev = "963cdb379480b3e8d6eed7e56aac8c110da38c84" }
+sync-committee-primitives = { git = "https://github.com/polytope-labs/hyperbridge", rev = "792bea5319e2a96f30cb0b60ad5eaf6aa8a16348" }
+sync-committee-verifier = { git = "https://github.com/polytope-labs/hyperbridge", rev = "792bea5319e2a96f30cb0b60ad5eaf6aa8a16348" }
+sync-committee-prover = { git = "https://github.com/polytope-labs/hyperbridge", rev = "792bea5319e2a96f30cb0b60ad5eaf6aa8a16348" }
 trie-db = { version = "0.28.0" }
 
 [features]
@@ -79,10 +79,8 @@ std = [
     "rlp/std",
 ]
 testnet = [
-    "sync-committee-primitives/sepolia-deneb",
 ]
 mainnet = [
-    "sync-committee-primitives/sepolia-deneb",
 ]
 no_beacon = []
 no_proof_verification = []

@@ -70,7 +70,7 @@ use std::{collections::HashSet, pin::Pin, str::FromStr, time::Duration};
 pub use tendermint::Hash;
 use tendermint::{
 	block::{Commit, CommitSig, Height as TmHeight},
-	vote::{CanonicalVote, ValidatorIndex},
+	vote::ValidatorIndex,
 	Vote,
 };
 use tendermint_rpc::{
@@ -181,10 +181,38 @@ where
 		let proof_time = Duration::from_secs(10 * 60); // proof generation should not take longer that this time
 		let proof_time_in_blocks = proof_time.as_secs() / self.expected_block_time().as_secs();
 
+		let time_passed_since_last_update = latest_cp_time.duration_since(&last_update_time).unwrap_or_else(|| {
+			log::warn!(target: "hyperspace_cosmos", "Last update time {last_update_time} > {latest_cp_time} (current time on the counterparty chain)", );
+			Duration::from_secs(0)
+		});
+
+		let mut force_update_at = None;
+		// Force update if the finality event height is reached and the client was not
+		// updated for the trusting period / 2 to avoid client expiration
+		if time_passed_since_last_update > client_state.trusting_period / 2 {
+			// This fixation on the block is needed to wait for the proof for the same block
+			// in the next iterations, instead of requesting a new proof for another block
+			// and never using it
+			let fixed_update_height =
+				finality_event_height.value() / proof_time_in_blocks * proof_time_in_blocks;
+
+			log::debug!(target: "hyperspace_cosmos", "Time passed since last update: {}, trusting period: {}", time_passed_since_last_update.as_secs(), client_state.trusting_period.as_secs());
+
+			force_update_at = Some(Height::new(latest_height.revision_number, fixed_update_height));
+		}
+
+		if let Some(height) = force_update_at {
+			log::info!(target: "hyperspace_cosmos", "Forcing update at height: {height}");
+		}
+
 		let mut find_update_tries = 0;
 		let mut updates = Vec::new();
+		let mut update_headers = Vec::new();
+		let mut block_events = Vec::new();
 		let mut from = TmHeight::try_from(latest_cp_client_height).unwrap();
 
+		let mut max_event_height = Height::zero();
+		let mut prev_max_event_height;
 		// in the loop we query updates by chunks until we reach the finality event height
 		loop {
 			let to = finality_event_height.min(
@@ -193,9 +221,8 @@ where
 			);
 			log::info!(target: "hyperspace_cosmos", "Getting blocks {}..{}", from, to);
 
-			let update_headers =
-				self.msg_update_client_header(from, to, client_state.latest_height).await?;
-			let mut block_events = Vec::new();
+			update_headers
+				.extend(self.msg_update_client_header(from, to, client_state.latest_height).await?);
 			let mut join_set: JoinSet<Result<_, anyhow::Error>> = JoinSet::new();
 			let range = (from.value()..to.value()).collect::<Vec<_>>();
 			let delay_to = self.rpc_call_delay().as_millis();
@@ -242,7 +269,11 @@ where
 			let all_ibc_events =
 				block_events.iter().map(|ev| ev.1.clone()).flatten().collect::<Vec<_>>();
 
-			let mut max_event_height =
+			let mut channel_and_port_ids = self.channel_whitelist();
+			channel_and_port_ids.extend(counterparty.channel_whitelist());
+
+			prev_max_event_height = max_event_height;
+			let new_max_event_height =
 				all_ibc_events
 					.iter()
 					.filter(|ev| {
@@ -257,163 +288,196 @@ where
 								&IbcEventType::TimeoutOnClose
 						)
 					})
-					.map(|ev| ev.height())
-					.chain(max_timeout_proof_height.into_iter())
-					.map(|h| h.increment())
-					.max()
-					.unwrap_or_else(|| Height::zero());
-
-			log::debug!(target: "hyperspace_cosmos", "Max event height: {:?}", max_event_height);
-
-			let time_passed_since_last_update = latest_cp_time.duration_since(&last_update_time).unwrap_or_else(|| {
-				log::warn!(target: "hyperspace-cosmos", "Last update time {last_update_time} > {latest_cp_time} (current time on the counterparty chain)", );
-				Duration::from_secs(0)
-			});
-
-			let mut continew = false;
-			let mut exist_at_least_one_proof = false;
-			for (i, (events, (update_header, mut update_type))) in block_events
-				.into_iter()
-				.map(|(_, events)| events)
-				.zip(update_headers)
-				.enumerate()
-			{
-				let height = update_header.height();
-				let trasted_target_height_string = format!("{}{}", update_header.trusted_height.revision_number, height.revision_height);
-				let commit = &update_header.signed_header.commit;
-				let Some(message) = commit
-					.signatures
-					.iter()
-					.enumerate()
-					.filter_map(|(sig_idx, signature)| {
-						non_absent_vote(
-							signature,
-							ValidatorIndex::try_from(sig_idx as i32).unwrap(),
-							&commit,
+					.filter(|ev| {
+						filter_events_by_ids(
+							ev,
+							&[self.client_id(), counterparty.client_id()],
+							&[self.connection_id(), counterparty.connection_id()]
+								.into_iter()
+								.flatten()
+								.collect::<Vec<_>>(),
+							&channel_and_port_ids,
 						)
 					})
-					.next()
-					.map(|vote| vote.to_signable_vec(self.chain_id.clone().into()).unwrap())
-				else {
-					log::warn!(target: "hyperspace_cosmos", "No votes found in the commit signatures. Skipping block {height}");
-					continue;
-				};
-				if !self.supported_signed_message_lengths.contains(&message.len()) {
-					log::warn!(target: "hyperspace_cosmos", "Invalid message length: {} != {:?}, skipping block {height}", message.len(), self.supported_signed_message_lengths);
-					if update_type == UpdateType::Mandatory {
-						log::error!(target: "hyperspace_cosmos", "Mandatory update has invalid message length, skipping block {height}");
+					.map(|ev| ev.height())
+					.chain(max_timeout_proof_height)
+					.map(|h| h.increment())
+					.chain(force_update_at)
+					.max()
+					.unwrap_or_else(|| Height::zero());
+			max_event_height = new_max_event_height.max(prev_max_event_height);
+
+			from = TmHeight::try_from(
+				(from.value() + NUMBER_OF_BLOCKS_TO_PROCESS_PER_ITER)
+					.min(finality_event_height.value()),
+			)
+			.expect("should not overflow");
+			if from == finality_event_height {
+				break;
+			}
+			find_update_tries += 1;
+			log::info!(target: "hyperspace_cosmos", "No updates found, trying again ({find_update_tries})");
+		}
+
+		if max_event_height.revision_height.saturating_sub(proof_time_in_blocks) <
+			prev_max_event_height.revision_height
+		{
+			// If the last even occurred before the expected proof time, we fixate on the event
+			// before it
+			max_event_height = prev_max_event_height;
+			log::warn!(target: "hyperspace_cosmos", "No events found after the last update, fixating on the last event before the proof time");
+		}
+
+		log::debug!(target: "hyperspace_cosmos", "Max event height: {max_event_height}");
+
+		let mut continew = false;
+		let mut exist_at_least_one_proof = false;
+		for (_i, (events, (update_header, mut update_type))) in block_events
+			.into_iter()
+			.map(|(_, events)| events)
+			.zip(update_headers)
+			.enumerate()
+		{
+			let height = update_header.height();
+			let trasted_target_height_string = format!(
+				"{}{}",
+				update_header.trusted_height.revision_number, height.revision_height
+			);
+			let commit = &update_header.signed_header.commit;
+			let Some(message) = commit
+				.signatures
+				.iter()
+				.enumerate()
+				.filter_map(|(sig_idx, signature)| {
+					non_absent_vote(
+						signature,
+						ValidatorIndex::try_from(sig_idx as i32).unwrap(),
+						&commit,
+					)
+				})
+				.next()
+				.map(|vote| vote.to_signable_vec(self.chain_id.clone().into()).unwrap())
+			else {
+				log::warn!(target: "hyperspace_cosmos", "No votes found in the commit signatures. Skipping block {height}");
+				continue;
+			};
+			// if !self.supported_signed_message_lengths.contains(&message.len()) {
+			// 	log::warn!(target: "hyperspace_cosmos", "Invalid message length: {} != {:?}, skipping
+			// block {height}", message.len(), self.supported_signed_message_lengths);
+			// 	if update_type == UpdateType::Mandatory {
+			// 		log::error!(target: "hyperspace_cosmos", "Mandatory update has invalid message
+			// length, skipping block {height}"); 	}
+			// 	if height == max_event_height {
+			// 		max_event_height = max_event_height.increment();
+			// 	}
+			// 	continue;
+			// }
+
+			// TODO: filter blocks so that they have at least self.zk_prover_api.zk_val_len
+			// signatures
+
+			let mut is_request_ready = false;
+			let mut zk_proof = Vec::new();
+			let mut zk_bitmask = 0;
+			let mock_zk_prover = self.is_mock_zk;
+
+			if Some(height) == force_update_at {
+				update_type = UpdateType::Mandatory;
+				log::info!(target: "hyperspace_cosmos", "Forcing update to mandatory at height: {:?}", height);
+			}
+
+			if update_type == UpdateType::Mandatory || height == max_event_height {
+				// TODO: implement mock ZK prover mode
+				// if mock_zk_prover {
+				if false {
+					let mut zk_proover = self.mock_zk_prover.lock().await;
+					zk_proover.request(height);
+					is_request_ready = zk_proover.poll(height);
+					log::debug!(target: "hyperspace_cosmos", "Requested ZK proof: {:?}, {:?}, {}", update_type, height, is_request_ready);
+
+					if true {
+						zk_proof = vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+						zk_bitmask = 1; // it is real bitmask for local tests with 1 validator [1]
+						is_request_ready = true;
+						exist_at_least_one_proof = true;
 					}
-					if height == max_event_height {
-						max_event_height = max_event_height.increment();
+					if !is_request_ready {
+						continew = true;
 					}
-					continue;
-				}
-
-				// TODO: filter blocks so that they have at least self.zk_prover_api.zk_val_len
-				// signatures
-
-				// Force update if the finality event height is reached and the client was not
-				// updated for the trusting period / 2 to avoid client expiration
-				if time_passed_since_last_update > client_state.trusting_period / 2 {
-					let trigger_update_at =
-						finality_event_height.value() / proof_time_in_blocks * proof_time_in_blocks;
-
-					log::debug!(target: "hyperspace_cosmos", "Time passed since last update: {}, trusting period: {}", time_passed_since_last_update.as_secs(), client_state.trusting_period.as_secs());
-					log::debug!(target: "hyperspace_cosmos", "Should force an update at {trigger_update_at}, current: {}", height.revision_height);
-
-					// This fixation on the block is needed to wait for the proof for the same block
-					// in the next iterations, instead of requesting a new proof for another block
-					// and never using it
-					if height.revision_height == trigger_update_at {
-						update_type = UpdateType::Mandatory;
-					}
-				}
-
-				let mut is_request_ready = false;
-				let mut zk_proof = Vec::new();
-				let mut zk_bitmask = 0;
-				let mock_zk_prover = self.is_mock_zk;
-
-				if update_type == UpdateType::Mandatory || height == max_event_height {
-					// TODO: implement mock ZK prover mode
-					// if mock_zk_prover {
-					if false {
-						let mut zk_proover = self.mock_zk_prover.lock().unwrap();
-						zk_proover.request(height);
-						is_request_ready = zk_proover.poll(height);
-						log::debug!(target: "hyperspace_cosmos", "Requested ZK proof: {:?}, {:?}, {}", update_type, height, is_request_ready);
-
-						if true {
-							zk_proof = vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-							zk_bitmask = 1; // it is real bitmask for local tests with 1 validator [1]
-							is_request_ready = true;
-							exist_at_least_one_proof = true;
-						}
-						if !is_request_ready {
-							continew = true;
-						}
-					} else {
-						let mut zk_height_proof_id_map = self.zk_proof_requests.lock().unwrap();
-						let zk_prover = self.zk_prover_api.clone();
-						let delay_secs = self.zk_prover_api.delay_secs;
-						let proof_id = zk_height_proof_id_map.get(&trasted_target_height_string);
-						if let Some(proof_request) = proof_id {
-							let proof_request = proof_request.clone();
-							drop(zk_height_proof_id_map);
-							let proof = if mock_zk_prover {
-								zk_prover.poll_proof("1", 1, update_header.trusted_height.revision_height, proof_request.msg_size)
-							} else {
-								zk_prover.poll_proof(
+				} else {
+					let zk_prover = self.zk_prover_api.clone();
+					let delay_secs = self.zk_prover_api.delay_secs;
+					let proof_id = self
+						.zk_proof_requests
+						.lock()
+						.await
+						.get(&trasted_target_height_string)
+						.cloned();
+					if let Some(proof_request) = proof_id {
+						let proof_request = proof_request.clone();
+						let proof = if mock_zk_prover {
+							zk_prover
+								.poll_proof(
+									"1",
+									1,
+									update_header.trusted_height.revision_height,
+									proof_request.msg_size,
+								)
+								.await
+						} else {
+							zk_prover
+								.poll_proof(
 									&proof_request.proof_id,
 									height.revision_height,
 									update_header.trusted_height.revision_height,
 									proof_request.msg_size,
 								)
-							};
-							match proof {
-								Ok(proof) =>
-									if let Some(proof) = proof {
-										zk_proof = proof.as_bytes().to_vec();
-										zk_bitmask = proof_request.bitmask;
-										is_request_ready = true;
-										exist_at_least_one_proof = true;
-									} else {
-										log::info!(target: "hyperspace", "Proof is not ready yet. proof_id: {:?}, height: {:?}", proof_request, height);
-										if proof_request.is_waiting_for_proof_too_long(delay_secs) {
-											log::error!(target: "hyperspace", "Proof generation takes too long. proof_id: {:?}, height: {:?}, requested proof at: {:?}", proof_request, height, proof_request.request_time);
-											let mut zk_height_proof_id_map =
-												self.zk_proof_requests.lock().unwrap();
-											zk_height_proof_id_map.remove(&trasted_target_height_string);
-										}
-									},
-								Err(e) => {
-									log::error!(target: "hyperspace", "Failed to poll proof id: {:?}, height: {:?}. error: {:?}", proof_request, height, e);
+								.await
+						};
+						match proof {
+							Ok(proof) =>
+								if let Some(proof) = proof {
+									zk_proof = proof.as_bytes().to_vec();
+									zk_bitmask = proof_request.bitmask;
+									is_request_ready = true;
+									exist_at_least_one_proof = true;
+								} else {
+									log::info!(target: "hyperspace", "Proof is not ready yet. proof_id: {:?}, height: {:?}", proof_request, height);
+									if proof_request.is_waiting_for_proof_too_long(delay_secs) {
+										log::error!(target: "hyperspace", "Proof generation takes too long. proof_id: {:?}, height: {:?}, requested proof at: {:?}", proof_request, height, proof_request.request_time);
+										self.zk_proof_requests
+											.lock()
+											.await
+											.remove(&trasted_target_height_string);
+									}
 								},
-							}
-						} else {
-							let size = self.zk_prover_api.zk_val_len;
-							/* pub_key, signature, message */
-							let zk_input = update_header.get_zk_input::<HostFunctionsManager>(size);
-							match zk_input {
-								Ok((input, bitmask)) => {
-									let pub_keys_list = input
-										.iter()
-										.map(|(pub_keys, _, _)| pub_keys.clone())
-										.collect::<Vec<_>>();
-									let signatures_list = input
-										.iter()
-										.map(|(_, signatures, _)| signatures.clone())
-										.collect::<Vec<_>>();
-									let msg = input
-										.iter()
-										.map(|(_, _, msg)| msg.clone())
-										.collect::<Vec<_>>();
+							Err(e) => {
+								log::error!(target: "hyperspace", "Failed to poll proof id: {:?}, height: {:?}. error: {:?}", proof_request, height, e);
+							},
+						}
+					} else {
+						let size = self.zk_prover_api.zk_val_len;
+						/* pub_key, signature, message */
+						let zk_input = update_header.get_zk_input::<HostFunctionsManager>(size);
+						match zk_input {
+							Ok((input, bitmask)) => {
+								let pub_keys_list = input
+									.iter()
+									.map(|(pub_keys, _, _)| pub_keys.clone())
+									.collect::<Vec<_>>();
+								let signatures_list = input
+									.iter()
+									.map(|(_, signatures, _)| signatures.clone())
+									.collect::<Vec<_>>();
+								let msg =
+									input.iter().map(|(_, _, msg)| msg.clone()).collect::<Vec<_>>();
 
-									let msg_len = msg.first().map(|v| v.len()).unwrap_or_default();
+								let msg_len = msg.first().map(|v| v.len()).unwrap_or_default();
 
-									let req_height =
-										if mock_zk_prover { 1 } else { height.revision_height };
-									let result = zk_prover.create_proof(CreateProofInput::new(
+								let req_height =
+									if mock_zk_prover { 1 } else { height.revision_height };
+								let result = zk_prover
+									.create_proof(CreateProofInput::new(
 										signatures_list,
 										msg,
 										pub_keys_list,
@@ -433,61 +497,61 @@ where
 										Err(e) => {
 											log::error!(target: "hyperspace", "Failed to create ZK proof. height: {:?}. error: {:?}", height, e);
 										},
-									}
-								},
-								Err(e) => {
-									// Remove the block from cache in case not enough signatures for
-									// the verifier to try querying it again
-									self.light_block_cache.remove(
-										&TmHeight::try_from(height.revision_height).unwrap(),
-									);
-									log::error!(target: "hyperspace", "Failed to get ZK input for height : {:?}, size: {}, error: {:?}", update_header.height(), size, e);
-								},
-							}
-						}
-
-						log::debug!(target: "hyperspace", "Requested ZK proof: {:?}, {:?}, {}", update_type, height, is_request_ready);
-						if !is_request_ready {
-							continew = true;
+									Err(e) => {
+										log::error!(target: "hyperspace", "Failed to create ZK proof. height: {:?}. error: {:?}", height, e);
+									},
+								}
+							},
+							Err(e) => {
+								// Remove the block from cache in case not enough signatures for
+								// the verifier to try querying it again
+								self.light_block_cache
+									.remove(&TmHeight::try_from(height.revision_height).unwrap());
+								log::error!(target: "hyperspace", "Failed to get ZK input for height : {:?}, size: {}, error: {:?}", update_header.height(), size, e);
+							},
 						}
 					}
-				};
 
-				if continew || (update_type.is_optional() && height > max_event_height) {
-					continue;
+					log::debug!(target: "hyperspace", "Requested ZK proof: {:?}, {:?}, {}", update_type, height, is_request_ready);
+					if !is_request_ready {
+						continew = true;
+					}
 				}
+			};
 
-				let zk_update_header = ics07_tendermint_zk::client_message::ZkHeader {
-					signed_header: update_header.signed_header.clone(),
-					validator_set: update_header.validator_set.clone(),
-					trusted_height: update_header.trusted_height.clone(),
-					trusted_validator_set: update_header.trusted_validator_set.clone(),
-					zk_proof,
-					zk_bitmask,
-				};
-
-				let update_client_header = {
-					let msg = MsgUpdateAnyClient::<LocalClientTypes> {
-						client_id: client_id.clone(),
-						client_message: AnyClientMessage::TendermintZk(
-							ics07_tendermint_zk::client_message::ZkClientMessage::Header(
-								zk_update_header,
-							),
-						),
-						signer: counterparty.account_id(),
-					};
-					let value = msg.encode_vec().map_err(|e| {
-						Error::from(format!("Failed to encode MsgUpdateClient {msg:?}: {e:?}"))
-					})?;
-					Any { value, type_url: msg.type_url() }
-				};
-				// TODO: collect the events between the cycles (currently, for each cycle we query
-				// the events only for the current range). This is not a problem for now,
-				// because we usually need those events only when establishing connections and
-				// channels.
-				updates.push((update_client_header, height, events, update_type));
+			if continew || (update_type.is_optional() && height > max_event_height) {
+				continue;
 			}
 
+			let zk_update_header = ics07_tendermint_zk::client_message::ZkHeader {
+				signed_header: update_header.signed_header.clone(),
+				validator_set: update_header.validator_set.clone(),
+				trusted_height: update_header.trusted_height.clone(),
+				trusted_validator_set: update_header.trusted_validator_set.clone(),
+				zk_proof,
+				zk_bitmask,
+			};
+
+			let update_client_header = {
+				let msg = MsgUpdateAnyClient::<LocalClientTypes> {
+					client_id: client_id.clone(),
+					client_message: AnyClientMessage::TendermintZk(
+						ics07_tendermint_zk::client_message::ZkClientMessage::Header(
+							zk_update_header,
+						),
+					),
+					signer: counterparty.account_id(),
+				};
+				let value = msg.encode_vec().map_err(|e| {
+					Error::from(format!("Failed to encode MsgUpdateClient {msg:?}: {e:?}"))
+				})?;
+				Any { value, type_url: msg.type_url() }
+			};
+			// TODO: collect the events between the cycles (currently, for each cycle we query
+			// the events only for the current range). This is not a problem for now,
+			// because we usually need those events only when establishing connections and
+			// channels.
+			updates.push((update_client_header, height, events, update_type));
 			// this is the case when we do not have any proof.
 			// not allowed to remove this logic
 			// for example there is no events at all and no mandatary but if we put at least 1
@@ -501,17 +565,6 @@ where
 			if !updates.is_empty() {
 				break;
 			}
-
-			from = TmHeight::try_from(
-				(from.value() + NUMBER_OF_BLOCKS_TO_PROCESS_PER_ITER)
-					.min(finality_event_height.value()),
-			)
-			.expect("should not overflow");
-			if from == finality_event_height {
-				break;
-			}
-			find_update_tries += 1;
-			log::info!(target: "hyperspace_cosmos", "No updates found, trying again ({find_update_tries})");
 		}
 
 		Ok(updates)
@@ -521,7 +574,7 @@ where
 	// necessary height field, as `height` is removed from `Attribute` from ibc-rs v0.22.0
 	async fn ibc_events(&self) -> Pin<Box<dyn Stream<Item = IbcEvent> + Send + 'static>> {
 		// Create websocket client. Like what `EventMonitor::subscribe()` does in `hermes`
-		let ws_client = self.rpc_client.clone();
+		let ws_client = self.rpc_ws_client();
 
 		let query_all = vec![
 			Query::from(EventType::NewBlock),
@@ -776,7 +829,7 @@ where
 		// Instead, we need to pull block height via `/abci_info` and then fetch block
 		// metadata at the given height via `/blockchain` endpoint.
 		let abci_info = self
-			.rpc_client
+			.rpc_http_client
 			.abci_info()
 			.await
 			.map_err(|e| Error::RpcError(format!("{e:?}")))?;
@@ -786,7 +839,7 @@ where
 		// TODO: Replace this query with `/header`, once it's available.
 		//  https://github.com/informalsystems/tendermint-rs/pull/1101
 		let blocks = self
-			.rpc_client
+			.rpc_http_client
 			.blockchain(abci_info.last_block_height, abci_info.last_block_height)
 			.await
 			.map_err(|e| {
@@ -815,7 +868,7 @@ where
 	) -> Result<Vec<u64>, Self::Error> {
 		let mut grpc_client =
 			ibc_proto::ibc::core::channel::v1::query_client::QueryClient::connect(
-				self.grpc_url.clone().to_string(),
+				self.grpc_url().to_string(),
 			)
 			.await
 			.map_err(|e| Error::from(e.to_string()))?;
@@ -852,7 +905,7 @@ where
 		);
 		let mut grpc_client =
 			ibc_proto::ibc::core::channel::v1::query_client::QueryClient::connect(
-				self.grpc_url.clone().to_string(),
+				self.grpc_url().to_string(),
 			)
 			.await
 			.map_err(|e| Error::from(e.to_string()))?;
@@ -885,7 +938,7 @@ where
 	) -> Result<Vec<u64>, Self::Error> {
 		let mut grpc_client =
 			ibc_proto::ibc::core::channel::v1::query_client::QueryClient::connect(
-				self.grpc_url.clone().to_string(),
+				self.grpc_url().to_string(),
 			)
 			.await
 			.map_err(|e| Error::from(e.to_string()))?;
@@ -916,7 +969,7 @@ where
 	) -> Result<Vec<u64>, Self::Error> {
 		let mut grpc_client =
 			ibc_proto::ibc::core::channel::v1::query_client::QueryClient::connect(
-				self.grpc_url.clone().to_string(),
+				self.grpc_url().to_string(),
 			)
 			.await
 			.map_err(|e| Error::from(e.to_string()))?;
@@ -949,7 +1002,7 @@ where
 	) -> Result<QueryChannelsResponse, Self::Error> {
 		let mut grpc_client =
 			ibc_proto::ibc::core::channel::v1::query_client::QueryClient::connect(
-				self.grpc_url.clone().to_string(),
+				self.grpc_url().to_string(),
 			)
 			.await
 			.map_err(|e| Error::from(format!("{e:?}")))?;
@@ -1200,7 +1253,7 @@ where
 	) -> Result<Vec<PrefixedCoin>, Self::Error> {
 		let denom = &asset_id;
 		let mut grpc_client = ibc_proto::cosmos::bank::v1beta1::query_client::QueryClient::connect(
-			self.grpc_url.clone().to_string(),
+			self.grpc_url().to_string(),
 		)
 		.await
 		.map_err(|e| Error::from(format!("{e:?}")))?;
@@ -1267,7 +1320,7 @@ where
 		let height = TmHeight::try_from(block_number)
 			.map_err(|e| Error::from(format!("Invalid block number: {e}")))?;
 		let response = self
-			.rpc_client
+			.rpc_ws_client()
 			.block(height)
 			.await
 			.map_err(|e| Error::RpcError(e.to_string()))?;
@@ -1280,7 +1333,7 @@ where
 			pagination: Some(PageRequest { limit: u32::MAX as _, ..Default::default() }),
 		});
 		let grpc_client = ibc_proto::ibc::core::client::v1::query_client::QueryClient::new(
-			self.grpc_client.clone(),
+			self.grpc_client().clone(),
 		);
 		let response = grpc_client
 			.clone()
@@ -1310,7 +1363,7 @@ where
 		});
 		let mut grpc_client =
 			ibc_proto::ibc::core::channel::v1::query_client::QueryClient::connect(
-				self.grpc_url.clone().to_string(),
+				self.grpc_url().to_string(),
 			)
 			.await
 			.map_err(|e| Error::from(format!("{e:?}")))?;
@@ -1337,7 +1390,7 @@ where
 	) -> Result<Vec<IdentifiedConnection>, Self::Error> {
 		let mut grpc_client =
 			ibc_proto::ibc::core::connection::v1::query_client::QueryClient::connect(
-				self.grpc_url.clone().to_string(),
+				self.grpc_url().to_string(),
 			)
 			.await
 			.map_err(|e| Error::from(format!("{e:?}")))?;
@@ -1418,7 +1471,7 @@ where
 
 		let response: Response = loop {
 			let response = self
-				.rpc_client
+				.rpc_ws_client()
 				.tx_search(
 					Query::eq("tx.hash", tx_id.hash.to_string()),
 					false,
@@ -1485,7 +1538,7 @@ where
 
 		let response: Response = loop {
 			let response = self
-				.rpc_client
+				.rpc_ws_client()
 				.tx_search(
 					Query::eq("tx.hash", tx_id.hash.to_string()),
 					false,
@@ -1553,7 +1606,7 @@ where
 
 		let response: Response = loop {
 			let response = self
-				.rpc_client
+				.rpc_ws_client()
 				.tx_search(
 					Query::eq("tx.hash", tx_id.hash.to_string()),
 					false,
@@ -1638,7 +1691,7 @@ where
 			}
 		};
 		// let resp = MsgClient::connect(
-		// 	Endpoint::try_from(self.grpc_url.to_string())
+		// 	Endpoint::try_from(self.grpc_url().to_string())
 		// 		.map_err(|e| Error::from(format!("Failed to parse grpc url: {:?}", e)))?,
 		// )
 		// .await

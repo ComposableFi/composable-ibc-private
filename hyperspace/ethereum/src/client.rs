@@ -232,7 +232,7 @@ pub fn run_updates_fetcher(
 			let maybe_header = match result {
 				Ok(x) => x,
 				Err(e) => {
-					log::warn!(target: "hyperspace_ethereum", "Error while proving: {:?}", e);
+					log::error!(target: "hyperspace_ethereum", "Error while proving: {:?}", e);
 					continue;
 				},
 			};
@@ -540,6 +540,7 @@ impl EthereumClient {
 #[async_trait]
 impl primitives::TestProvider for EthereumClient {
 	async fn send_transfer(&self, params: MsgTransfer<PrefixedCoin>) -> Result<(), Self::Error> {
+		log::info!(target: "hyperspace_ethereum", "Sending transfer: {:?}", params);
 		if params.token.denom.to_string() == "ETH".to_string() {
 			return send_native_eth(&self, params).await
 		}
@@ -594,7 +595,6 @@ impl primitives::TestProvider for EthereumClient {
 		)?;
 		let _ = method.call().await.unwrap_contract_error();
 		let receipt = send_retrying(&method).await.unwrap();
-		handle_gas_usage(&receipt);
 		assert_eq!(receipt.status, Some(1.into()));
 		log::info!("Sent transfer. Tx hash: {:?}", receipt.transaction_hash);
 		Ok(())

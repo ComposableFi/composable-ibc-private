@@ -40,7 +40,7 @@ use ibc::{
 		ics03_connection::msgs::{
 			conn_open_ack::MsgConnectionOpenAck, conn_open_try::MsgConnectionOpenTry,
 		},
-		ics04_channel::packet::Sequence,
+		ics04_channel::packet::{Packet, Sequence},
 		ics23_commitment::commitment::CommitmentPrefix,
 		ics24_host::identifier::{ChannelId, ClientId, ConnectionId, PortId},
 	},

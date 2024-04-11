@@ -41,7 +41,7 @@ impl DeployCoreCmd {
 	) -> anyhow::Result<EthereumClientConfig> {
 		let client = config.client().await?;
 		let path = &self.yui_solidity_path;
-		let yui_ibc = deploy_ibc::<EthRpcClient>(path, client).await?;
+		let yui_ibc = deploy_ibc::<EthRpcClient>(path, client, false).await?;
 		config.ibc_core_diamond_address = Some(yui_ibc.ibc_core_diamond.address());
 		config.ibc_core_facets = yui_ibc
 			.ibc_core_facets
@@ -69,6 +69,9 @@ pub struct DeployClientCmd {
 	/// Name of the ZK proof verifier contract
 	#[clap(long)]
 	pub zk_verifier_name: String,
+	/// Name of the second ZK proof verifier contract (for a different message length)
+	#[clap(long)]
+	pub zk_verifier2_name: String,
 }
 
 #[derive(Debug, Clone, Parser)]
@@ -145,6 +148,7 @@ impl DeployClientCmd {
 			self.client_type.clone(),
 			&self.client_name,
 			&self.zk_verifier_name,
+			&self.zk_verifier2_name,
 			client,
 		)
 		.await?;

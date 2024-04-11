@@ -27,6 +27,7 @@ use ethers::{
 use ethers_providers::EscalationPolicy;
 use futures::{Stream, StreamExt};
 use ibc::{
+	applications::transfer::packet::PacketData,
 	core::{
 		ics02_client::{
 			client_state::ClientState as _,
@@ -38,7 +39,7 @@ use ibc::{
 			conn_open_ack::MsgConnectionOpenAck, conn_open_confirm::MsgConnectionOpenConfirm,
 			conn_open_init::MsgConnectionOpenInit, conn_open_try::MsgConnectionOpenTry,
 		},
-		ics04_channel::msgs as channel_msgs,
+		ics04_channel::{msgs as channel_msgs, packet::Packet},
 		ics23_commitment::{
 			commitment::{CommitmentProofBytes, CommitmentRoot},
 			merkle::MerkleProof,
@@ -1238,6 +1239,29 @@ impl Chain for EthereumClient {
 
 	fn get_counterparty_client_id_ref(&self) -> Arc<Mutex<Option<ClientId>>> {
 		self.client_id.clone()
+	}
+
+	async fn is_acceptable_packet(&self, packet: &Packet) -> bool {
+		if let Ok(transfer_data) = serde_json::from_slice::<PacketData>(&packet.data) {
+			let amount = transfer_data.token.amount.as_u256().as_u128();
+			let price_usd =
+				match self.query_price(&transfer_data.token.denom.to_string(), amount).await {
+					Ok(price) => price,
+					Err(e) => {
+						log::error!(target: "hyperspace_ethereum", "failed to query price: {:?}", e);
+						return false;
+					},
+				};
+			debug!(target: "hyperspace_ethereum", "Transfer (sequence {}) price: {} USD", packet.sequence, price_usd);
+			if price_usd < self.config.common.min_transfer_price_usd {
+				info!(target: "hyperspace_ethereum", "Transfer price is too low: {} for {}", price_usd, packet.sequence);
+				return false;
+			}
+			return true;
+		} else {
+			log::error!(target: "hyperspace_ethereum", "failed to parse packet data");
+		}
+		false
 	}
 }
 

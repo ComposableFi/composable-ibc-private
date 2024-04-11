@@ -1,8 +1,10 @@
 use anyhow::{anyhow, Error};
-use ureq;
+use reqwest::Client;
+use std::time::Duration;
 
 #[derive(Debug, Clone)]
 pub struct ZKProver {
+	pub client: Client,
 	pub prover_url: String,
 	pub prover_url_2: String,
 	pub delay_secs: u64,
@@ -46,57 +48,84 @@ impl CreateProofInput {
 }
 
 impl ZKProver {
-	pub fn new(prover_url: String, prover_url_2: String, delay_secs: u64, zk_val_len: usize, signed_message_len: usize, signed_message_len_2: usize) -> Self {
-		Self { prover_url, prover_url_2, delay_secs, zk_val_len, signed_message_len, signed_message_len_2 }	
-	}
-
-	pub fn status(&self) -> Result<String, Error> {
-		let url = format!("{}{}", self.prover_url, "/status");
-		let result = ureq::get(url.as_str()).call()?.into_string()?;
-		Ok(result)
-	}
-
-	pub fn create_proof(&self, proof_input: CreateProofInput) -> Result<Response, Error> {
-
-		let msg_len = proof_input.msgs.first();
-		let msg_len = msg_len.ok_or_else(|| anyhow!("No message in the input"))?.len();
-		let prover = if msg_len == self.signed_message_len {
-			&self.prover_url
-		} else if msg_len == self.signed_message_len_2 {
-			&self.prover_url_2
-		} else {
-			return Err(anyhow!("Invalid message length : {}", msg_len));
-		};
-		let url = format!("{}{}", prover, "/create_proof");
-		let result = ureq::post(url.as_str()).send_json(ureq::json!(proof_input))?.into_string();
-		match result {
-			Ok(r) => {
-				let resp: Response = serde_json::from_str(&r)?;
-				Ok(resp)
-			},
-			Err(e) => Err(anyhow!("Error: {:?}", e)),
+	pub fn new(
+		prover_url: String,
+		prover_url_2: String,
+		delay_secs: u64,
+		zk_val_len: usize,
+		signed_message_len: usize,
+		signed_message_len_2: usize,
+	) -> Self {
+		Self {
+			client: Client::builder().timeout(Duration::from_secs(30)).build().unwrap(),
+			prover_url,
+			prover_url_2,
+			delay_secs,
+			zk_val_len,
+			signed_message_len,
+			signed_message_len_2,
 		}
 	}
 
-	pub fn poll_proof(&self, proof_id: &str, height: u64, trusted_height: u64, msg_len: usize) -> Result<Option<String>, Error> {
-		let prover = if msg_len == self.signed_message_len {
-			&self.prover_url
-		} else if msg_len == self.signed_message_len_2 {
-			&self.prover_url_2
-		} else {
-			return Err(anyhow!("Invalid message length : {}", msg_len));
-		};
+	pub async fn status(&self) -> Result<String, Error> {
+		let url = format!("{}{}", self.prover_url, "/status");
+		let result = self.client.get(url.as_str()).send().await?.text().await?;
+		Ok(result)
+	}
+
+	pub async fn create_proof(&self, proof_input: CreateProofInput) -> Result<Response, Error> {
+		let msg_len = proof_input.msgs.first();
+		let msg_len = msg_len.ok_or_else(|| anyhow!("No message in the input"))?.len();
+		// let prover = if msg_len == self.signed_message_len {
+		// 	&self.prover_url
+		// } else if msg_len == self.signed_message_len_2 {
+		// 	&self.prover_url_2
+		// } else {
+		// 	return Err(anyhow!("Invalid message length : {}", msg_len));
+		// };
+		let prover = &self.prover_url;
+		let url = format!("{}{}", prover, "/create_proof");
+		let result = self
+			.client
+			.post(url.as_str())
+			.json(&proof_input)
+			.send()
+			.await?
+			.json::<Response>()
+			.await?;
+		Ok(result)
+	}
+
+	pub async fn poll_proof(
+		&self,
+		proof_id: &str,
+		height: u64,
+		trusted_height: u64,
+		msg_len: usize,
+	) -> Result<Option<String>, Error> {
+		// let prover = if msg_len == self.signed_message_len {
+		// 	&self.prover_url
+		// } else if msg_len == self.signed_message_len_2 {
+		// 	&self.prover_url_2
+		// } else {
+		// 	return Err(anyhow!("Invalid message length : {}", msg_len));
+		// };
+		let prover = &self.prover_url;
 
 		let url = format!("{}{}", prover, "/get_proof");
-		let resp = ureq::post(url.as_str())
-			.send_json(ureq::json!({
+
+		let resp: ResponseProofRequest = self
+			.client
+			.post(url.as_str())
+			.json(&serde_json::json!({
 				"proof_id": proof_id,
 				"trusted_height": trusted_height,
 				"height": height,
-			}))?
-			.into_string()?;
-
-		let resp: ResponseProofRequest = serde_json::from_str(&resp)?;
+			}))
+			.send()
+			.await?
+			.json()
+			.await?;
 
 		// TOOD: handle some edge cases
 		match resp.status.as_str() {

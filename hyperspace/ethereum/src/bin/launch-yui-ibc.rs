@@ -13,10 +13,11 @@ async fn main() {
 	println!("address: {:?}", anvil.endpoint());
 	println!("chain-id: {:?}", anvil.chain_id());
 
-	let yui_ibc = hyperspace_ethereum::utils::deploy_yui_ibc(
+	let yui_ibc = hyperspace_ethereum::utils::deploy_core(
 		&project_output,
 		&diamond_project_output,
 		client,
+		false,
 	)
 	.await;
 

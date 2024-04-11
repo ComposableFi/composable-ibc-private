@@ -593,15 +593,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d9b1c5a481ec30a5abd8dfbd94ab5cf1bb4e9a66be7f1b3b322f2f1170c200fd"
 
 [[package]]
-name = "array-init"
-version = "0.0.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "23589ecb866b460d3a0f1278834750268c607e8e28a1b982c907219f3178cd72"
-dependencies = [
- "nodrop",
-]
-
-[[package]]
 name = "arrayref"
 version = "0.3.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -889,9 +880,9 @@ dependencies = [
  "bitflags 1.3.2",
  "bytes",
  "futures-util",
- "http",
- "http-body",
- "hyper",
+ "http 0.2.9",
+ "http-body 0.4.5",
+ "hyper 0.14.24",
  "itoa",
  "matchit",
  "memchr",
@@ -916,8 +907,8 @@ dependencies = [
  "async-trait",
  "bytes",
  "futures-util",
- "http",
- "http-body",
+ "http 0.2.9",
+ "http-body 0.4.5",
  "mime",
  "rustversion",
  "tower-layer",
@@ -1576,7 +1567,7 @@ version = "0.10.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0aacacf4d96c24b2ad6eb8ee6df040e4f27b0d0b39a5710c30091baa830485db"
 dependencies = [
- "smallvec 1.10.0",
+ "smallvec",
 ]
 
 [[package]]
@@ -1814,7 +1805,7 @@ dependencies = [
  "clap 4.4.3",
  "frame-metadata",
  "hex",
- "http",
+ "http 0.2.9",
  "jsonrpsee",
  "parity-scale-codec",
  "serde_json",
@@ -2163,7 +2154,7 @@ dependencies = [
  "hashbrown 0.12.3",
  "log",
  "regalloc2",
- "smallvec 1.10.0",
+ "smallvec",
  "target-lexicon",
 ]
 
@@ -2199,7 +2190,7 @@ checksum = "8483c2db6f45fe9ace984e5adc5d058102227e4c62e5aa2054e16b0275fd3a6e"
 dependencies = [
  "cranelift-codegen",
  "log",
- "smallvec 1.10.0",
+ "smallvec",
  "target-lexicon",
 ]
 
@@ -2231,7 +2222,7 @@ dependencies = [
  "cranelift-frontend",
  "itertools 0.10.5",
  "log",
- "smallvec 1.10.0",
+ "smallvec",
  "wasmparser",
  "wasmtime-types",
 ]
@@ -3602,9 +3593,9 @@ dependencies = [
 
 [[package]]
 name = "enr"
-version = "0.9.0"
+version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0be7b2ac146c1f99fe245c02d16af0696450d8e06c135db75e10eeb9e642c20d"
+checksum = "2a3d8dc56e02f954cac8eb489772c552c473346fc34f67412bb6244fd647f7e4"
 dependencies = [
  "base64 0.21.0",
  "bytes",
@@ -3614,7 +3605,6 @@ dependencies = [
  "rand 0.8.5",
  "rlp",
  "serde",
- "serde-hex",
  "sha3",
  "zeroize",
 ]
@@ -3816,8 +3806,7 @@ dependencies = [
 [[package]]
 name = "ethers"
 version = "2.0.13"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6c7cd562832e2ff584fa844cd2f6e5d4f35bbe11b28c7c9b8df957b2e1d0c701"
+source = "git+https://github.com/rimrakhimov/ethers-rs?rev=588329e579723db6dee57ac5ba362cb29c205ba2#588329e579723db6dee57ac5ba362cb29c205ba2"
 dependencies = [
  "ethers-addressbook",
  "ethers-contract",
@@ -3832,8 +3821,7 @@ dependencies = [
 [[package]]
 name = "ethers-addressbook"
 version = "2.0.13"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "35dc9a249c066d17e8947ff52a4116406163cf92c7f0763cb8c001760b26403f"
+source = "git+https://github.com/rimrakhimov/ethers-rs?rev=588329e579723db6dee57ac5ba362cb29c205ba2#588329e579723db6dee57ac5ba362cb29c205ba2"
 dependencies = [
  "ethers-core",
  "once_cell",
@@ -3844,8 +3832,7 @@ dependencies = [
 [[package]]
 name = "ethers-contract"
 version = "2.0.13"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "43304317c7f776876e47f2f637859f6d0701c1ec7930a150f169d5fbe7d76f5a"
+source = "git+https://github.com/rimrakhimov/ethers-rs?rev=588329e579723db6dee57ac5ba362cb29c205ba2#588329e579723db6dee57ac5ba362cb29c205ba2"
 dependencies = [
  "const-hex",
  "ethers-contract-abigen",
@@ -3863,8 +3850,7 @@ dependencies = [
 [[package]]
 name = "ethers-contract-abigen"
 version = "2.0.13"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f9f96502317bf34f6d71a3e3d270defaa9485d754d789e15a8e04a84161c95eb"
+source = "git+https://github.com/rimrakhimov/ethers-rs?rev=588329e579723db6dee57ac5ba362cb29c205ba2#588329e579723db6dee57ac5ba362cb29c205ba2"
 dependencies = [
  "Inflector",
  "const-hex",
@@ -3876,7 +3862,7 @@ dependencies = [
  "proc-macro2",
  "quote",
  "regex",
- "reqwest",
+ "reqwest 0.11.20",
  "serde",
  "serde_json",
  "syn 2.0.48",
@@ -3887,8 +3873,7 @@ dependencies = [
 [[package]]
 name = "ethers-contract-derive"
 version = "2.0.13"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "452ff6b0a64507ce8d67ffd48b1da3b42f03680dcf5382244e9c93822cbbf5de"
+source = "git+https://github.com/rimrakhimov/ethers-rs?rev=588329e579723db6dee57ac5ba362cb29c205ba2#588329e579723db6dee57ac5ba362cb29c205ba2"
 dependencies = [
  "Inflector",
  "const-hex",
@@ -3903,8 +3888,7 @@ dependencies = [
 [[package]]
 name = "ethers-core"
 version = "2.0.13"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "aab3cef6cc1c9fd7f787043c81ad3052eff2b96a3878ef1526aa446311bdbfc9"
+source = "git+https://github.com/rimrakhimov/ethers-rs?rev=588329e579723db6dee57ac5ba362cb29c205ba2#588329e579723db6dee57ac5ba362cb29c205ba2"
 dependencies = [
  "arrayvec 0.7.2",
  "bytes",
@@ -3922,7 +3906,7 @@ dependencies = [
  "rlp",
  "serde",
  "serde_json",
- "strum 0.25.0",
+ "strum 0.26.2",
  "syn 2.0.48",
  "tempfile",
  "thiserror",
@@ -3933,12 +3917,11 @@ dependencies = [
 [[package]]
 name = "ethers-etherscan"
 version = "2.0.13"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "16d45b981f5fa769e1d0343ebc2a44cfa88c9bc312eb681b676318b40cef6fb1"
+source = "git+https://github.com/rimrakhimov/ethers-rs?rev=588329e579723db6dee57ac5ba362cb29c205ba2#588329e579723db6dee57ac5ba362cb29c205ba2"
 dependencies = [
  "chrono",
  "ethers-core",
- "reqwest",
+ "reqwest 0.11.20",
  "semver 1.0.16",
  "serde",
  "serde_json",
@@ -3949,8 +3932,7 @@ dependencies = [
 [[package]]
 name = "ethers-middleware"
 version = "2.0.13"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "145211f34342487ef83a597c1e69f0d3e01512217a7c72cc8a25931854c7dca0"
+source = "git+https://github.com/rimrakhimov/ethers-rs?rev=588329e579723db6dee57ac5ba362cb29c205ba2#588329e579723db6dee57ac5ba362cb29c205ba2"
 dependencies = [
  "async-trait",
  "auto_impl",
@@ -3963,7 +3945,7 @@ dependencies = [
  "futures-locks",
  "futures-util",
  "instant",
- "reqwest",
+ "reqwest 0.11.20",
  "serde",
  "serde_json",
  "thiserror",
@@ -3976,8 +3958,7 @@ dependencies = [
 [[package]]
 name = "ethers-providers"
 version = "2.0.13"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fb6b15393996e3b8a78ef1332d6483c11d839042c17be58decc92fa8b1c3508a"
+source = "git+https://github.com/rimrakhimov/ethers-rs?rev=588329e579723db6dee57ac5ba362cb29c205ba2#588329e579723db6dee57ac5ba362cb29c205ba2"
 dependencies = [
  "async-trait",
  "auto_impl",
@@ -3991,12 +3972,12 @@ dependencies = [
  "futures-timer",
  "futures-util",
  "hashers",
- "http",
+ "http 0.2.9",
  "instant",
  "jsonwebtoken",
  "once_cell",
  "pin-project",
- "reqwest",
+ "reqwest 0.11.20",
  "serde",
  "serde_json",
  "thiserror",
@@ -4014,8 +3995,7 @@ dependencies = [
 [[package]]
 name = "ethers-signers"
 version = "2.0.13"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b3b125a103b56aef008af5d5fb48191984aa326b50bfd2557d231dc499833de3"
+source = "git+https://github.com/rimrakhimov/ethers-rs?rev=588329e579723db6dee57ac5ba362cb29c205ba2#588329e579723db6dee57ac5ba362cb29c205ba2"
 dependencies = [
  "async-trait",
  "coins-bip32",
@@ -4033,8 +4013,7 @@ dependencies = [
 [[package]]
 name = "ethers-solc"
 version = "2.0.13"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d21df08582e0a43005018a858cc9b465c5fff9cf4056651be64f844e57d1f55f"
+source = "git+https://github.com/rimrakhimov/ethers-rs?rev=588329e579723db6dee57ac5ba362cb29c205ba2#588329e579723db6dee57ac5ba362cb29c205ba2"
 dependencies = [
  "cfg-if 1.0.0",
  "const-hex",
@@ -4098,7 +4077,7 @@ dependencies = [
  "log",
  "rand 0.8.5",
  "redis",
- "reqwest",
+ "reqwest 0.11.20",
  "serde",
  "serde_json",
  "simple_logger",
@@ -4581,7 +4560,7 @@ dependencies = [
  "paste",
  "scale-info",
  "serde",
- "smallvec 1.10.0",
+ "smallvec",
  "sp-api",
  "sp-arithmetic 6.0.0",
  "sp-core 7.0.0",
@@ -5185,8 +5164,27 @@ dependencies = [
  "futures-core",
  "futures-sink",
  "futures-util",
- "http",
+ "http 0.2.9",
  "indexmap 1.9.2",
+ "slab",
+ "tokio",
+ "tokio-util",
+ "tracing",
+]
+
+[[package]]
+name = "h2"
+version = "0.4.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "51ee2dd2e4f378392eeff5d51618cd9a63166a2513846bbc55f21cfacd9199d4"
+dependencies = [
+ "bytes",
+ "fnv",
+ "futures-core",
+ "futures-sink",
+ "futures-util",
+ "http 1.1.0",
+ "indexmap 2.0.0",
  "slab",
  "tokio",
  "tokio-util",
@@ -5290,7 +5288,7 @@ dependencies = [
  "bitflags 1.3.2",
  "bytes",
  "headers-core",
- "http",
+ "http 0.2.9",
  "httpdate",
  "mime",
  "sha1",
@@ -5302,7 +5300,7 @@ version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e7f66481bfee273957b1f20485a4ff3362987f85b2c236580d81b4eb7a326429"
 dependencies = [
- "http",
+ "http 0.2.9",
 ]
 
 [[package]]
@@ -5431,13 +5429,47 @@ dependencies = [
 ]
 
 [[package]]
+name = "http"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "21b9ddb458710bc376481b842f5da65cdf31522de232c1ca8146abce2a358258"
+dependencies = [
+ "bytes",
+ "fnv",
+ "itoa",
+]
+
+[[package]]
 name = "http-body"
 version = "0.4.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d5f38f16d184e36f2408a55281cd658ecbd3ca05cce6d6510a176eca393e26d1"
 dependencies = [
  "bytes",
- "http",
+ "http 0.2.9",
+ "pin-project-lite 0.2.13",
+]
+
+[[package]]
+name = "http-body"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1cac85db508abc24a2e48553ba12a996e87244a0395ce011e62b37158745d643"
+dependencies = [
+ "bytes",
+ "http 1.1.0",
+]
+
+[[package]]
+name = "http-body-util"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0475f8b2ac86659c21b64320d5d653f9efe42acd2a4e560073ec61a155a34f1d"
+dependencies = [
+ "bytes",
+ "futures-core",
+ "http 1.1.0",
+ "http-body 1.0.0",
  "pin-project-lite 0.2.13",
 ]
 
@@ -5475,9 +5507,9 @@ dependencies = [
  "futures-channel",
  "futures-core",
  "futures-util",
- "h2",
- "http",
- "http-body",
+ "h2 0.3.15",
+ "http 0.2.9",
+ "http-body 0.4.5",
  "httparse",
  "httpdate",
  "itoa",
@@ -5490,6 +5522,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "hyper"
+version = "1.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "186548d73ac615b32a73aafe38fb4f56c0d340e110e5a200bcadbaf2e199263a"
+dependencies = [
+ "bytes",
+ "futures-channel",
+ "futures-util",
+ "h2 0.4.3",
+ "http 1.1.0",
+ "http-body 1.0.0",
+ "httparse",
+ "itoa",
+ "pin-project-lite 0.2.13",
+ "smallvec",
+ "tokio",
+ "want",
+]
+
+[[package]]
 name = "hyper-proxy"
 version = "0.9.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5498,8 +5550,8 @@ dependencies = [
  "bytes",
  "futures",
  "headers",
- "http",
- "hyper",
+ "http 0.2.9",
+ "hyper 0.14.24",
  "hyper-rustls 0.22.1",
  "rustls-native-certs 0.5.0",
  "tokio",
@@ -5516,7 +5568,7 @@ checksum = "5f9f7a97316d44c0af9b0301e65010573a853a9fc97046d7331d7f6bc0fd5a64"
 dependencies = [
  "ct-logs",
  "futures-util",
- "hyper",
+ "hyper 0.14.24",
  "log",
  "rustls 0.19.1",
  "rustls-native-certs 0.5.0",
@@ -5532,8 +5584,8 @@ version = "0.23.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1788965e61b367cd03a62950836d5cd41560c3577d90e40e0819373194d1661c"
 dependencies = [
- "http",
- "hyper",
+ "http 0.2.9",
+ "hyper 0.14.24",
  "log",
  "rustls 0.20.8",
  "rustls-native-certs 0.6.2",
@@ -5549,8 +5601,8 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8d78e1e73ec14cf7375674f74d7dde185c8206fd9dea6fb6295e8a98098aaa97"
 dependencies = [
  "futures-util",
- "http",
- "hyper",
+ "http 0.2.9",
+ "hyper 0.14.24",
  "rustls 0.21.6",
  "tokio",
  "tokio-rustls 0.24.1",
@@ -5562,7 +5614,7 @@ version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bbb958482e8c7be4bc3cf272a766a2b0bf1a6755e7a6ae777f017a31d11b13b1"
 dependencies = [
- "hyper",
+ "hyper 0.14.24",
  "pin-project-lite 0.2.13",
  "tokio",
  "tokio-io-timeout",
@@ -5575,10 +5627,46 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d6183ddfa99b85da61a140bea0efc93fdf56ceaa041b37d553518030827f9905"
 dependencies = [
  "bytes",
- "hyper",
+ "hyper 0.14.24",
  "native-tls",
  "tokio",
  "tokio-native-tls",
+]
+
+[[package]]
+name = "hyper-tls"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "70206fc6890eaca9fde8a0bf71caa2ddfc9fe045ac9e5c70df101a7dbde866e0"
+dependencies = [
+ "bytes",
+ "http-body-util",
+ "hyper 1.2.0",
+ "hyper-util",
+ "native-tls",
+ "tokio",
+ "tokio-native-tls",
+ "tower-service",
+]
+
+[[package]]
+name = "hyper-util"
+version = "0.1.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ca38ef113da30126bbff9cd1705f9273e15d45498615d138b0c20279ac7a76aa"
+dependencies = [
+ "bytes",
+ "futures-channel",
+ "futures-util",
+ "http 1.1.0",
+ "http-body 1.0.0",
+ "hyper 1.2.0",
+ "pin-project-lite 0.2.13",
+ "socket2 0.5.6",
+ "tokio",
+ "tower",
+ "tower-service",
+ "tracing",
 ]
 
 [[package]]
@@ -5630,6 +5718,7 @@ dependencies = [
  "scale-decode",
  "scale-encode",
  "serde",
+ "serde_json",
  "sha2 0.10.8",
  "sp-beefy",
  "sp-core 7.0.0",
@@ -5676,6 +5765,7 @@ dependencies = [
  "prost 0.11.6",
  "quick_cache",
  "rand 0.8.5",
+ "reqwest 0.12.2",
  "ripemd",
  "rs_merkle",
  "serde",
@@ -5691,7 +5781,6 @@ dependencies = [
  "tokio",
  "tokio-stream",
  "tonic",
- "ureq",
 ]
 
 [[package]]
@@ -5714,7 +5803,7 @@ dependencies = [
  "git2",
  "hex",
  "hex-literal 0.4.1",
- "http",
+ "http 0.2.9",
  "hyperspace-cosmos",
  "hyperspace-primitives",
  "ibc",
@@ -5732,7 +5821,7 @@ dependencies = [
  "pallet-ibc",
  "prost 0.11.6",
  "redis",
- "reqwest",
+ "reqwest 0.11.20",
  "reqwest-eventsource",
  "serde",
  "serde_json",
@@ -5758,7 +5847,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "futures-util",
- "hyper",
+ "hyper 0.14.24",
  "ibc",
  "ibc-proto",
  "log",
@@ -6607,7 +6696,7 @@ dependencies = [
  "futures-timer",
  "futures-util",
  "gloo-net",
- "http",
+ "http 0.2.9",
  "jsonrpsee-core",
  "jsonrpsee-types",
  "pin-project",
@@ -6636,7 +6725,7 @@ dependencies = [
  "futures-timer",
  "futures-util",
  "globset",
- "hyper",
+ "hyper 0.14.24",
  "jsonrpsee-types",
  "parking_lot 0.12.1",
  "rand 0.8.5",
@@ -6657,7 +6746,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cc345b0a43c6bc49b947ebeb936e886a419ee3d894421790c969cc56040542ad"
 dependencies = [
  "async-trait",
- "hyper",
+ "hyper 0.14.24",
  "hyper-rustls 0.23.2",
  "jsonrpsee-core",
  "jsonrpsee-types",
@@ -6690,8 +6779,8 @@ checksum = "1fb69dad85df79527c019659a992498d03f8495390496da2f07e6c24c2b356fc"
 dependencies = [
  "futures-channel",
  "futures-util",
- "http",
- "hyper",
+ "http 0.2.9",
+ "hyper 0.14.24",
  "jsonrpsee-core",
  "jsonrpsee-types",
  "serde",
@@ -6735,7 +6824,7 @@ version = "0.16.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b83daeecfc6517cfe210df24e570fb06213533dfb990318fae781f4c7119dd9"
 dependencies = [
- "http",
+ "http 0.2.9",
  "jsonrpsee-client-transport",
  "jsonrpsee-core",
  "jsonrpsee-types",
@@ -6863,7 +6952,7 @@ dependencies = [
  "scale-info",
  "serde",
  "serde_derive",
- "smallvec 1.10.0",
+ "smallvec",
  "sp-api",
  "sp-arithmetic 6.0.0",
  "sp-authority-discovery",
@@ -6897,7 +6986,7 @@ dependencies = [
  "frame-support",
  "polkadot-primitives",
  "polkadot-runtime-common",
- "smallvec 1.10.0",
+ "smallvec",
  "sp-core 7.0.0",
  "sp-runtime 7.0.0",
  "sp-weights 4.0.0",
@@ -6909,7 +6998,7 @@ version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e7d770dcb02bf6835887c3a979b5107a04ff4bbde97a5f0928d27404a155add9"
 dependencies = [
- "smallvec 1.10.0",
+ "smallvec",
 ]
 
 [[package]]
@@ -6933,7 +7022,7 @@ dependencies = [
  "parking_lot 0.12.1",
  "regex",
  "rocksdb",
- "smallvec 1.10.0",
+ "smallvec",
 ]
 
 [[package]]
@@ -6981,9 +7070,9 @@ checksum = "830d08ce1d1d941e6b30645f1a0eb5643013d835ce3779a5fc208261dbe10f55"
 
 [[package]]
 name = "libc"
-version = "0.2.147"
+version = "0.2.153"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b4668fb0ea861c1df094127ac5f1da3409a82116a4ba74fca2e58ef927159bb3"
+checksum = "9c198f91728a82281a64e1f4f9eeb25d82cb32a5de251c6bd1b5154d63a8e7bd"
 
 [[package]]
 name = "libgit2-sys"
@@ -7052,7 +7141,7 @@ dependencies = [
  "multiaddr",
  "parking_lot 0.12.1",
  "pin-project",
- "smallvec 1.10.0",
+ "smallvec",
 ]
 
 [[package]]
@@ -7082,7 +7171,7 @@ dependencies = [
  "rw-stream-sink",
  "sec1 0.3.0",
  "sha2 0.10.8",
- "smallvec 1.10.0",
+ "smallvec",
  "thiserror",
  "unsigned-varint",
  "void",
@@ -7099,7 +7188,7 @@ dependencies = [
  "libp2p-core",
  "log",
  "parking_lot 0.12.1",
- "smallvec 1.10.0",
+ "smallvec",
  "trust-dns-resolver",
 ]
 
@@ -7119,7 +7208,7 @@ dependencies = [
  "prost 0.11.6",
  "prost-build",
  "prost-codec",
- "smallvec 1.10.0",
+ "smallvec",
  "thiserror",
  "void",
 ]
@@ -7145,7 +7234,7 @@ dependencies = [
  "prost-build",
  "rand 0.8.5",
  "sha2 0.10.8",
- "smallvec 1.10.0",
+ "smallvec",
  "thiserror",
  "uint",
  "unsigned-varint",
@@ -7165,7 +7254,7 @@ dependencies = [
  "libp2p-swarm",
  "log",
  "rand 0.8.5",
- "smallvec 1.10.0",
+ "smallvec",
  "socket2 0.4.9",
  "tokio",
  "trust-dns-proto",
@@ -7200,7 +7289,7 @@ dependencies = [
  "nohash-hasher",
  "parking_lot 0.12.1",
  "rand 0.8.5",
- "smallvec 1.10.0",
+ "smallvec",
  "unsigned-varint",
 ]
 
@@ -7278,7 +7367,7 @@ dependencies = [
  "libp2p-swarm",
  "log",
  "rand 0.8.5",
- "smallvec 1.10.0",
+ "smallvec",
  "unsigned-varint",
 ]
 
@@ -7298,7 +7387,7 @@ dependencies = [
  "log",
  "pin-project",
  "rand 0.8.5",
- "smallvec 1.10.0",
+ "smallvec",
  "thiserror",
  "tokio",
  "void",
@@ -7848,9 +7937,9 @@ dependencies = [
 
 [[package]]
 name = "mio"
-version = "0.8.8"
+version = "0.8.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "927a765cd3fc26206e66b296465fa9d3e5ab003e651c1b3c060e7956d96b19d2"
+checksum = "a4a650543ca06a924e8b371db273b2756685faae30f8487da1b56505a8f78b0c"
 dependencies = [
  "libc",
  "wasi 0.11.0+wasi-snapshot-preview1",
@@ -8020,7 +8109,7 @@ dependencies = [
  "futures",
  "log",
  "pin-project",
- "smallvec 1.10.0",
+ "smallvec",
  "unsigned-varint",
 ]
 
@@ -8253,7 +8342,7 @@ dependencies = [
  "num-iter",
  "num-traits",
  "rand 0.8.5",
- "smallvec 1.10.0",
+ "smallvec",
  "zeroize",
 ]
 
@@ -9846,7 +9935,7 @@ dependencies = [
  "scale-info",
  "serde",
  "simnode-runtime-apis",
- "smallvec 1.10.0",
+ "smallvec",
  "sp-api",
  "sp-block-builder",
  "sp-consensus-aura",
@@ -9961,7 +10050,7 @@ dependencies = [
  "instant",
  "libc",
  "redox_syscall 0.2.16",
- "smallvec 1.10.0",
+ "smallvec",
  "winapi",
 ]
 
@@ -9974,7 +10063,7 @@ dependencies = [
  "cfg-if 1.0.0",
  "libc",
  "redox_syscall 0.2.16",
- "smallvec 1.10.0",
+ "smallvec",
  "windows-sys 0.45.0",
 ]
 
@@ -10944,7 +11033,7 @@ dependencies = [
  "polkadot-primitives",
  "polkadot-statement-table",
  "sc-network",
- "smallvec 1.10.0",
+ "smallvec",
  "sp-api",
  "sp-authority-discovery",
  "sp-consensus-babe",
@@ -11164,7 +11253,7 @@ dependencies = [
  "scale-info",
  "serde",
  "serde_derive",
- "smallvec 1.10.0",
+ "smallvec",
  "sp-api",
  "sp-authority-discovery",
  "sp-beefy",
@@ -11245,7 +11334,7 @@ dependencies = [
  "frame-support",
  "polkadot-primitives",
  "polkadot-runtime-common",
- "smallvec 1.10.0",
+ "smallvec",
  "sp-core 7.0.0",
  "sp-runtime 7.0.0",
  "sp-weights 4.0.0",
@@ -12081,7 +12170,7 @@ dependencies = [
  "fxhash",
  "log",
  "slice-group-by",
- "smallvec 1.10.0",
+ "smallvec",
 ]
 
 [[package]]
@@ -12157,12 +12246,12 @@ dependencies = [
  "encoding_rs",
  "futures-core",
  "futures-util",
- "h2",
- "http",
- "http-body",
- "hyper",
+ "h2 0.3.15",
+ "http 0.2.9",
+ "http-body 0.4.5",
+ "hyper 0.14.24",
  "hyper-rustls 0.24.1",
- "hyper-tls",
+ "hyper-tls 0.5.0",
  "ipnet",
  "js-sys",
  "log",
@@ -12192,6 +12281,48 @@ dependencies = [
 ]
 
 [[package]]
+name = "reqwest"
+version = "0.12.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2d66674f2b6fb864665eea7a3c1ac4e3dfacd2fda83cf6f935a612e01b0e3338"
+dependencies = [
+ "base64 0.21.0",
+ "bytes",
+ "encoding_rs",
+ "futures-core",
+ "futures-util",
+ "h2 0.4.3",
+ "http 1.1.0",
+ "http-body 1.0.0",
+ "http-body-util",
+ "hyper 1.2.0",
+ "hyper-tls 0.6.0",
+ "hyper-util",
+ "ipnet",
+ "js-sys",
+ "log",
+ "mime",
+ "native-tls",
+ "once_cell",
+ "percent-encoding",
+ "pin-project-lite 0.2.13",
+ "rustls-pemfile",
+ "serde",
+ "serde_json",
+ "serde_urlencoded",
+ "sync_wrapper",
+ "system-configuration",
+ "tokio",
+ "tokio-native-tls",
+ "tower-service",
+ "url",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "winreg 0.50.0",
+]
+
+[[package]]
 name = "reqwest-chain"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -12199,7 +12330,7 @@ checksum = "55a50111a567f815937850003bf942f7f8d44a2a6fe0889f9f94f83f005f4e38"
 dependencies = [
  "anyhow",
  "async-trait",
- "reqwest",
+ "reqwest 0.11.20",
  "reqwest-middleware",
  "task-local-extensions",
 ]
@@ -12216,7 +12347,7 @@ dependencies = [
  "mime",
  "nom",
  "pin-project-lite 0.2.13",
- "reqwest",
+ "reqwest 0.11.20",
  "thiserror",
 ]
 
@@ -12228,8 +12359,8 @@ checksum = "5a735987236a8e238bf0296c7e351b999c188ccc11477f311b82b55c93984216"
 dependencies = [
  "anyhow",
  "async-trait",
- "http",
- "reqwest",
+ "http 0.2.9",
+ "reqwest 0.11.20",
  "serde",
  "task-local-extensions",
  "thiserror",
@@ -12384,7 +12515,7 @@ dependencies = [
  "scale-info",
  "serde",
  "serde_derive",
- "smallvec 1.10.0",
+ "smallvec",
  "sp-api",
  "sp-authority-discovery",
  "sp-beefy",
@@ -12416,7 +12547,7 @@ dependencies = [
  "frame-support",
  "polkadot-primitives",
  "polkadot-runtime-common",
- "smallvec 1.10.0",
+ "smallvec",
  "sp-core 7.0.0",
  "sp-runtime 7.0.0",
  "sp-weights 4.0.0",
@@ -13338,7 +13469,7 @@ dependencies = [
  "sc-utils",
  "serde",
  "serde_json",
- "smallvec 1.10.0",
+ "smallvec",
  "sp-arithmetic 6.0.0",
  "sp-blockchain",
  "sp-consensus",
@@ -13386,7 +13517,7 @@ dependencies = [
  "sc-consensus",
  "sc-peerset",
  "serde",
- "smallvec 1.10.0",
+ "smallvec",
  "sp-blockchain",
  "sp-consensus",
  "sp-finality-grandpa",
@@ -13455,7 +13586,7 @@ dependencies = [
  "sc-network-common",
  "sc-peerset",
  "sc-utils",
- "smallvec 1.10.0",
+ "smallvec",
  "sp-arithmetic 6.0.0",
  "sp-blockchain",
  "sp-consensus",
@@ -13495,7 +13626,7 @@ dependencies = [
  "fnv",
  "futures",
  "futures-timer",
- "hyper",
+ "hyper 0.14.24",
  "hyper-rustls 0.23.2",
  "libp2p",
  "num_cpus",
@@ -13591,7 +13722,7 @@ name = "sc-rpc-server"
 version = "4.0.0-dev"
 source = "git+https://github.com/paritytech//substrate.git?branch=polkadot-v0.9.39#8c4b84520cee2d7de53cc33cb67605ce4efefba8"
 dependencies = [
- "http",
+ "http 0.2.9",
  "jsonrpsee",
  "log",
  "serde_json",
@@ -14235,22 +14366,11 @@ checksum = "cd0b0ec5f1c1ca621c432a25813d8d60c88abe6d3e08a3eb9cf37d97a0fe3d73"
 
 [[package]]
 name = "serde"
-version = "1.0.188"
+version = "1.0.197"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cf9e0fcba69a370eed61bcf2b728575f726b50b55cba78064753d708ddc7549e"
+checksum = "3fb1c873e1b9b056a4dc4c0c198b24c3ffa059243875552b2bd0933b1aee4ce2"
 dependencies = [
  "serde_derive",
-]
-
-[[package]]
-name = "serde-hex"
-version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ca37e3e4d1b39afd7ff11ee4e947efae85adfddf4841787bfa47c470e96dc26d"
-dependencies = [
- "array-init",
- "serde",
- "smallvec 0.6.14",
 ]
 
 [[package]]
@@ -14283,9 +14403,9 @@ dependencies = [
 
 [[package]]
 name = "serde_derive"
-version = "1.0.188"
+version = "1.0.197"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4eca7ac642d82aa35b60049a6eccb4be6be75e599bd2e9adb5f875a737654af2"
+checksum = "7eb0b34b42edc17f6b7cac84a52a1c5f0e1bb2227e997ca9011ea3dd34e8610b"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -14305,9 +14425,9 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.105"
+version = "1.0.115"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "693151e1ac27563d6dbcec9dee9fbd5da8539b20fa14ad3752b2e6d363ace360"
+checksum = "12dc5c46daa8e9fdf4f5e71b6cf9a53f2487da0e86e55808e2d35539666497dd"
 dependencies = [
  "itoa",
  "ryu",
@@ -14585,18 +14705,9 @@ dependencies = [
 
 [[package]]
 name = "smallvec"
-version = "0.6.14"
+version = "1.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b97fcaeba89edba30f044a10c6a3cc39df9c3f17d7cd829dd1446cab35f890e0"
-dependencies = [
- "maybe-uninit",
-]
-
-[[package]]
-name = "smallvec"
-version = "1.10.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a507befe795404456341dfab10cef66ead4c041f62b8b11bbb92bffe5d0953e0"
+checksum = "3c5e1a9a646d36c3599cd173a41282daf47c44583ad367b8e6837255952e5c67"
 
 [[package]]
 name = "smol_str"
@@ -14642,12 +14753,12 @@ dependencies = [
 
 [[package]]
 name = "socket2"
-version = "0.5.3"
+version = "0.5.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2538b18701741680e0322a2302176d3253a35388e2e62f172f64f4f16605f877"
+checksum = "05ffd9c0a93b7543e062e759284fcf5f5e3b098501104bfbdde4d404db792871"
 dependencies = [
  "libc",
- "windows-sys 0.48.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -14660,7 +14771,7 @@ dependencies = [
  "bytes",
  "flate2",
  "futures",
- "http",
+ "http 0.2.9",
  "httparse",
  "log",
  "rand 0.8.5",
@@ -15458,7 +15569,7 @@ dependencies = [
  "parity-scale-codec",
  "parking_lot 0.12.1",
  "rand 0.8.5",
- "smallvec 1.10.0",
+ "smallvec",
  "sp-core 7.0.0",
  "sp-externalities 0.13.0",
  "sp-panic-handler 5.0.0",
@@ -15479,7 +15590,7 @@ dependencies = [
  "parity-scale-codec",
  "parking_lot 0.12.1",
  "rand 0.8.5",
- "smallvec 1.10.0",
+ "smallvec",
  "sp-core 20.0.0",
  "sp-externalities 0.18.0",
  "sp-panic-handler 7.0.0",
@@ -15724,7 +15835,7 @@ dependencies = [
  "parity-scale-codec",
  "scale-info",
  "serde",
- "smallvec 1.10.0",
+ "smallvec",
  "sp-arithmetic 6.0.0",
  "sp-core 7.0.0",
  "sp-debug-derive 5.0.0",
@@ -15740,7 +15851,7 @@ dependencies = [
  "parity-scale-codec",
  "scale-info",
  "serde",
- "smallvec 1.10.0",
+ "smallvec",
  "sp-arithmetic 15.0.0",
  "sp-core 20.0.0",
  "sp-debug-derive 7.0.0",
@@ -15856,7 +15967,7 @@ dependencies = [
  "serde_json",
  "sha1",
  "sha2 0.10.8",
- "smallvec 1.10.0",
+ "smallvec",
  "sqlformat",
  "sqlx-rt",
  "stringprep",
@@ -15898,7 +16009,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.8",
- "smallvec 1.10.0",
+ "smallvec",
  "sqlformat",
  "thiserror",
  "tokio",
@@ -15999,7 +16110,7 @@ dependencies = [
  "serde",
  "sha1",
  "sha2 0.10.8",
- "smallvec 1.10.0",
+ "smallvec",
  "sqlx-core 0.7.2",
  "stringprep",
  "thiserror",
@@ -16038,7 +16149,7 @@ dependencies = [
  "serde_json",
  "sha1",
  "sha2 0.10.8",
- "smallvec 1.10.0",
+ "smallvec",
  "sqlx-core 0.7.2",
  "stringprep",
  "thiserror",
@@ -16206,7 +16317,16 @@ version = "0.25.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "290d54ea6f91c969195bdbcd7442c8c2a2ba87da8bf60a7ee86a235d4bc1e125"
 dependencies = [
- "strum_macros 0.25.2",
+ "strum_macros 0.25.3",
+]
+
+[[package]]
+name = "strum"
+version = "0.26.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5d8cec3501a5194c432b2b7976db6b7d10ec95c253208b45f83f7136aa985e29"
+dependencies = [
+ "strum_macros 0.26.2",
 ]
 
 [[package]]
@@ -16224,9 +16344,22 @@ dependencies = [
 
 [[package]]
 name = "strum_macros"
-version = "0.25.2"
+version = "0.25.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ad8d03b598d3d0fff69bf533ee3ef19b8eeb342729596df84bcc7e1f96ec4059"
+checksum = "23dc1fa9ac9c169a78ba62f0b841814b7abae11bdd047b9c58f893439e309ea0"
+dependencies = [
+ "heck",
+ "proc-macro2",
+ "quote",
+ "rustversion",
+ "syn 2.0.48",
+]
+
+[[package]]
+name = "strum_macros"
+version = "0.26.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c6cf59daf282c0a494ba14fd21610a0325f9f90ec9d1231dea26bcb1d696c946"
 dependencies = [
  "heck",
  "proc-macro2",
@@ -16299,7 +16432,7 @@ name = "substrate-prometheus-endpoint"
 version = "0.10.0-dev"
 source = "git+https://github.com/paritytech//substrate.git?branch=polkadot-v0.9.39#8c4b84520cee2d7de53cc33cb67605ce4efefba8"
 dependencies = [
- "hyper",
+ "hyper 0.14.24",
  "log",
  "prometheus",
  "thiserror",
@@ -16493,7 +16626,7 @@ dependencies = [
  "fs2",
  "hex",
  "once_cell",
- "reqwest",
+ "reqwest 0.11.20",
  "semver 1.0.16",
  "serde",
  "serde_json",
@@ -16540,7 +16673,7 @@ dependencies = [
 [[package]]
 name = "sync-committee-primitives"
 version = "0.1.0"
-source = "git+https://github.com/polytope-labs/hyperbridge?rev=963cdb379480b3e8d6eed7e56aac8c110da38c84#963cdb379480b3e8d6eed7e56aac8c110da38c84"
+source = "git+https://github.com/polytope-labs/hyperbridge?rev=792bea5319e2a96f30cb0b60ad5eaf6aa8a16348#792bea5319e2a96f30cb0b60ad5eaf6aa8a16348"
 dependencies = [
  "anyhow",
  "ark-bls12-381",
@@ -16557,7 +16690,7 @@ dependencies = [
 [[package]]
 name = "sync-committee-prover"
 version = "0.1.0"
-source = "git+https://github.com/polytope-labs/hyperbridge?rev=963cdb379480b3e8d6eed7e56aac8c110da38c84#963cdb379480b3e8d6eed7e56aac8c110da38c84"
+source = "git+https://github.com/polytope-labs/hyperbridge?rev=792bea5319e2a96f30cb0b60ad5eaf6aa8a16348#792bea5319e2a96f30cb0b60ad5eaf6aa8a16348"
 dependencies = [
  "anyhow",
  "ark-bls12-381",
@@ -16570,7 +16703,7 @@ dependencies = [
  "hex",
  "log",
  "primitive-types",
- "reqwest",
+ "reqwest 0.11.20",
  "reqwest-chain",
  "reqwest-middleware",
  "serde",
@@ -16586,7 +16719,7 @@ dependencies = [
 [[package]]
 name = "sync-committee-verifier"
 version = "0.1.0"
-source = "git+https://github.com/polytope-labs/hyperbridge?rev=963cdb379480b3e8d6eed7e56aac8c110da38c84#963cdb379480b3e8d6eed7e56aac8c110da38c84"
+source = "git+https://github.com/polytope-labs/hyperbridge?rev=792bea5319e2a96f30cb0b60ad5eaf6aa8a16348#792bea5319e2a96f30cb0b60ad5eaf6aa8a16348"
 dependencies = [
  "anyhow",
  "ark-bls12-381",
@@ -16617,9 +16750,9 @@ dependencies = [
 
 [[package]]
 name = "system-configuration"
-version = "0.5.0"
+version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d75182f12f490e953596550b65ee31bda7c8e043d9386174b353bda50838c3fd"
+checksum = "ba3a3adc5c275d719af8cb4272ea1c4a6d668a777f37e115f6d11ddbc1c8e0e7"
 dependencies = [
  "bitflags 1.3.2",
  "core-foundation",
@@ -16774,8 +16907,8 @@ dependencies = [
  "flex-error",
  "futures",
  "getrandom 0.2.8",
- "http",
- "hyper",
+ "http 0.2.9",
+ "hyper 0.14.24",
  "hyper-proxy",
  "hyper-rustls 0.22.1",
  "peg",
@@ -17026,7 +17159,7 @@ dependencies = [
  "parking_lot 0.12.1",
  "pin-project-lite 0.2.13",
  "signal-hook-registry",
- "socket2 0.5.3",
+ "socket2 0.5.6",
  "tokio-macros",
  "windows-sys 0.48.0",
 ]
@@ -17234,10 +17367,10 @@ dependencies = [
  "bytes",
  "futures-core",
  "futures-util",
- "h2",
- "http",
- "http-body",
- "hyper",
+ "h2 0.3.15",
+ "http 0.2.9",
+ "http-body 0.4.5",
+ "hyper 0.14.24",
  "hyper-timeout",
  "percent-encoding",
  "pin-project",
@@ -17286,8 +17419,8 @@ dependencies = [
  "bytes",
  "futures-core",
  "futures-util",
- "http",
- "http-body",
+ "http 0.2.9",
+ "http-body 0.4.5",
  "http-range-header",
  "pin-project-lite 0.2.13",
  "tower",
@@ -17409,7 +17542,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sharded-slab",
- "smallvec 1.10.0",
+ "smallvec",
  "thread_local",
  "tracing",
  "tracing-core",
@@ -17430,7 +17563,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sharded-slab",
- "smallvec 1.10.0",
+ "smallvec",
  "thread_local",
  "tracing",
  "tracing-core",
@@ -17448,7 +17581,7 @@ dependencies = [
  "hashbrown 0.13.2",
  "log",
  "rustc-hex",
- "smallvec 1.10.0",
+ "smallvec",
 ]
 
 [[package]]
@@ -17461,7 +17594,7 @@ dependencies = [
  "hashbrown 0.13.2",
  "log",
  "rustc-hex",
- "smallvec 1.10.0",
+ "smallvec",
 ]
 
 [[package]]
@@ -17474,7 +17607,7 @@ dependencies = [
  "hashbrown 0.13.2",
  "log",
  "rustc-hex",
- "smallvec 1.10.0",
+ "smallvec",
 ]
 
 [[package]]
@@ -17512,7 +17645,7 @@ dependencies = [
  "ipnet",
  "lazy_static",
  "rand 0.8.5",
- "smallvec 1.10.0",
+ "smallvec",
  "socket2 0.4.9",
  "thiserror",
  "tinyvec",
@@ -17534,7 +17667,7 @@ dependencies = [
  "lru-cache",
  "parking_lot 0.12.1",
  "resolv-conf",
- "smallvec 1.10.0",
+ "smallvec",
  "thiserror",
  "tokio",
  "tracing",
@@ -17598,7 +17731,7 @@ dependencies = [
  "base64 0.13.1",
  "byteorder",
  "bytes",
- "http",
+ "http 0.2.9",
  "httparse",
  "log",
  "rand 0.8.5",
@@ -17619,7 +17752,7 @@ dependencies = [
  "byteorder",
  "bytes",
  "data-encoding",
- "http",
+ "http 0.2.9",
  "httparse",
  "log",
  "rand 0.8.5",
@@ -18667,7 +18800,7 @@ dependencies = [
  "scale-info",
  "serde",
  "serde_derive",
- "smallvec 1.10.0",
+ "smallvec",
  "sp-api",
  "sp-authority-discovery",
  "sp-beefy",
@@ -18700,7 +18833,7 @@ dependencies = [
  "frame-support",
  "polkadot-primitives",
  "polkadot-runtime-common",
- "smallvec 1.10.0",
+ "smallvec",
  "sp-core 7.0.0",
  "sp-runtime 7.0.0",
  "sp-weights 4.0.0",
@@ -18818,6 +18951,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "677d2418bec65e3338edb076e806bc1ec15693c5d0104683f2efe857f61056a9"
 dependencies = [
  "windows-targets 0.48.1",
+]
+
+[[package]]
+name = "windows-sys"
+version = "0.52.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "282be5f36a8ce781fad8c8ae18fa3f9beff57ec1b52cb3de0789201425d9a33d"
+dependencies = [
+ "windows-targets 0.52.0",
 ]
 
 [[package]]
