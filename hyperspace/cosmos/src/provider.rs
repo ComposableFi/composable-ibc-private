@@ -350,16 +350,17 @@ where
 				log::warn!(target: "hyperspace_cosmos", "No votes found in the commit signatures. Skipping block {height}");
 				continue;
 			};
-			if !self.supported_signed_message_lengths.contains(&message.len()) {
-				log::warn!(target: "hyperspace_cosmos", "Invalid message length: {} != {:?}, skipping block {height}", message.len(), self.supported_signed_message_lengths);
-				if update_type == UpdateType::Mandatory {
-					log::error!(target: "hyperspace_cosmos", "Mandatory update has invalid message length, skipping block {height}");
-				}
-				if height == max_event_height {
-					max_event_height = max_event_height.increment();
-				}
-				continue;
-			}
+			// if !self.supported_signed_message_lengths.contains(&message.len()) {
+			// 	log::warn!(target: "hyperspace_cosmos", "Invalid message length: {} != {:?}, skipping
+			// block {height}", message.len(), self.supported_signed_message_lengths);
+			// 	if update_type == UpdateType::Mandatory {
+			// 		log::error!(target: "hyperspace_cosmos", "Mandatory update has invalid message
+			// length, skipping block {height}"); 	}
+			// 	if height == max_event_height {
+			// 		max_event_height = max_event_height.increment();
+			// 	}
+			// 	continue;
+			// }
 
 			// TODO: filter blocks so that they have at least self.zk_prover_api.zk_val_len
 			// signatures

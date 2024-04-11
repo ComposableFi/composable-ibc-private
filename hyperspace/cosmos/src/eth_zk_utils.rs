@@ -74,13 +74,14 @@ impl ZKProver {
 	pub async fn create_proof(&self, proof_input: CreateProofInput) -> Result<Response, Error> {
 		let msg_len = proof_input.msgs.first();
 		let msg_len = msg_len.ok_or_else(|| anyhow!("No message in the input"))?.len();
-		let prover = if msg_len == self.signed_message_len {
-			&self.prover_url
-		} else if msg_len == self.signed_message_len_2 {
-			&self.prover_url_2
-		} else {
-			return Err(anyhow!("Invalid message length : {}", msg_len));
-		};
+		// let prover = if msg_len == self.signed_message_len {
+		// 	&self.prover_url
+		// } else if msg_len == self.signed_message_len_2 {
+		// 	&self.prover_url_2
+		// } else {
+		// 	return Err(anyhow!("Invalid message length : {}", msg_len));
+		// };
+		let prover = &self.prover_url;
 		let url = format!("{}{}", prover, "/create_proof");
 		let result = self
 			.client
@@ -97,15 +98,17 @@ impl ZKProver {
 		&self,
 		proof_id: &str,
 		height: u64,
-		trusted_height: u64, msg_len: usize,
+		trusted_height: u64,
+		msg_len: usize,
 	) -> Result<Option<String>, Error> {
-		let prover = if msg_len == self.signed_message_len {
-			&self.prover_url
-		} else if msg_len == self.signed_message_len_2 {
-			&self.prover_url_2
-		} else {
-			return Err(anyhow!("Invalid message length : {}", msg_len));
-		};
+		// let prover = if msg_len == self.signed_message_len {
+		// 	&self.prover_url
+		// } else if msg_len == self.signed_message_len_2 {
+		// 	&self.prover_url_2
+		// } else {
+		// 	return Err(anyhow!("Invalid message length : {}", msg_len));
+		// };
+		let prover = &self.prover_url;
 
 		let url = format!("{}{}", prover, "/get_proof");
 
