@@ -488,20 +488,19 @@ where
 										pub_keys_list,
 										req_height,
 										update_header.trusted_height.revision_height,
-										str_hash.clone(),
-									))
-									.await;
-								match result {
-									Ok(resp) =>
-										if let Some(proof_id) = resp.proof_id {
-											let proof_id =
-												ZkProofRequest::new(proof_id, bitmask, msg_len);
-											self.zk_proof_requests
-												.lock()
-												.await
-												.insert(trasted_target_height_string, proof_id);
-										} else {
-											log::info!(target: "hyperspace", "proof_id is none. Probably ZK server busy generating another proof. Height: {:?}", height);
+										str_hash.clone()
+									));
+									match result {
+										Ok(resp) =>
+											if let Some(proof_id) = resp.proof_id {
+												let proof_id =
+													ZkProofRequest::new(proof_id, bitmask, msg_len);
+												zk_height_proof_id_map.insert(trasted_target_height_string, proof_id);
+											} else {
+												log::info!(target: "hyperspace", "proof_id is none. Probably ZK server busy generating another proof. Height: {:?}", height);
+											},
+										Err(e) => {
+											log::error!(target: "hyperspace", "Failed to create ZK proof. height: {:?}. error: {:?}", height, e);
 										},
 									Err(e) => {
 										log::error!(target: "hyperspace", "Failed to create ZK proof. height: {:?}. error: {:?}", height, e);
