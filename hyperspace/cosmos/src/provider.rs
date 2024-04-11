@@ -155,9 +155,20 @@ where
 		let latest_height = self.latest_height_and_timestamp().await?.0;
 		let latest_revision = latest_height.revision_number;
 
+		let trusted_latest_h = client_state.latest_height();
+
 		let (_, last_update_time) = counterparty
-			.query_client_update_time_and_height(client_id.clone(), client_state.latest_height())
+			.query_client_update_time_and_height(client_id.clone(), trusted_latest_h)
 			.await?;
+
+		let header = self.rpc_http_client.header(trusted_latest_h.revision_height as u32).await.unwrap().header;
+		let latest_trusted_header_hash = match header.hash() {
+		 Hash::Sha256(h) => h,
+		 Hash::None => {
+		    panic!()
+		 },
+		};
+		let str_hash = hex::encode(latest_trusted_header_hash);
 
 		let max_timeout_proof_height =
 			query_maximum_height_for_timeout_proofs(self, counterparty).await;
@@ -472,6 +483,7 @@ where
 										pub_keys_list,
 										req_height,
 										update_header.trusted_height.revision_height,
+										str_hash.clone()
 									))
 									.await;
 								match result {
