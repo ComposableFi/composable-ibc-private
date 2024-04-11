@@ -29,6 +29,7 @@ pub struct CreateProofInput {
 	pub public_keys: Vec<Vec<u8>>,
 	pub height: u64,
 	pub trusted_height: u64,
+	pub trusted_hash: String,
 }
 
 impl CreateProofInput {
@@ -38,8 +39,9 @@ impl CreateProofInput {
 		public_keys: Vec<Vec<u8>>,
 		height: u64,
 		trusted_height: u64,
+		trusted_hash: String,
 	) -> Self {
-		Self { signatures, msgs, public_keys, height, trusted_height }
+		Self { signatures, msgs, public_keys, height, trusted_height, trusted_hash }
 	}
 }
 
