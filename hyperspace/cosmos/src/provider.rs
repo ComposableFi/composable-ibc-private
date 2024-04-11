@@ -489,7 +489,7 @@ where
 										req_height,
 										update_header.trusted_height.revision_height,
 										str_hash.clone()
-									));
+									)).await;
 									match result {
 										Ok(resp) =>
 											if let Some(proof_id) = resp.proof_id {
