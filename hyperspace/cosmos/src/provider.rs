@@ -447,6 +447,9 @@ where
 							Ok(proof) =>
 								if let Some(proof) = proof {
 									zk_proof = proof.as_bytes().to_vec();
+									while let Ok(s) = String::from_utf8(zk_proof.clone()) {
+										zk_proof = hex::decode(&s.as_bytes()[2..]).unwrap();
+									}
 									zk_bitmask = proof_request.bitmask;
 									is_request_ready = true;
 									exist_at_least_one_proof = true;
