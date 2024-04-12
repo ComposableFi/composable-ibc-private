@@ -347,7 +347,7 @@ where
 			let height = update_header.height();
 			let trasted_target_height_string = format!(
 				"{}{}",
-				update_header.trusted_height.revision_number, height.revision_height
+				update_header.trusted_height.revision_height, height.revision_height
 			);
 			let commit = &update_header.signed_header.commit;
 			let Some(message) = commit
@@ -414,7 +414,7 @@ where
 					let zk_prover = self.zk_prover_api.clone();
 					let delay_secs = self.zk_prover_api.delay_secs;
 
-					info!(target: "hyperspace_cosmos", "Processing proof: trusted: {}, target: {}", update_header.trusted_height.revision_number, height.revision_height);
+					info!(target: "hyperspace_cosmos", "Processing proof: trusted: {}, target: {}", update_header.trusted_height.revision_height, height.revision_height);
 
 					let proof_id = self
 						.zk_proof_requests
