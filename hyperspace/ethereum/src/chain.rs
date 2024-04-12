@@ -545,60 +545,29 @@ pub(crate) fn prev_client_state_from_abi_token(token: Token) -> Result<Token, Cl
 		return Err(ClientError::Other("invalid header".to_string()))
 	};
 	let params = vec![ParamType::Tuple(vec![
+		// header
 		ParamType::Tuple(vec![
-			ParamType::Tuple(vec![
-				ParamType::Tuple(vec![ParamType::Uint(256), ParamType::Uint(256)]),
-				ParamType::String,
-				ParamType::Int(256),
-				ParamType::Tuple(vec![ParamType::Int(256), ParamType::Int(256)]),
-				ParamType::Tuple(vec![
-					ParamType::Bytes,
-					ParamType::Tuple(vec![ParamType::Uint(256), ParamType::Bytes]),
-				]),
-				ParamType::Bytes,
-				ParamType::Bytes,
-				ParamType::Bytes,
-				ParamType::Bytes,
-				ParamType::Bytes,
-				ParamType::Bytes,
-				ParamType::Bytes,
-				ParamType::Bytes,
-				ParamType::Bytes,
-			]),
-			ParamType::Tuple(vec![
-				ParamType::Int(256),
-				ParamType::Int(256),
-				ParamType::Tuple(vec![
-					ParamType::Bytes,
-					ParamType::Tuple(vec![ParamType::Uint(256), ParamType::Bytes]),
-				]),
-			]),
-		]),
-		// ValidatorSet.Data validator_set;
-		ParamType::Tuple(vec![
-			ParamType::Array(Box::new(ParamType::Tuple(vec![
-				ParamType::Bytes,
-				ParamType::Tuple(vec![ParamType::Bytes, ParamType::Bytes, ParamType::Bytes]),
-				ParamType::Int(256),
-				ParamType::Int(256),
-			]))),
-			ParamType::Tuple(vec![
-				ParamType::Bytes,
-				ParamType::Tuple(vec![ParamType::Bytes, ParamType::Bytes, ParamType::Bytes]),
-				ParamType::Int(256),
-				ParamType::Int(256),
-			]),
+			ParamType::Tuple(vec![ParamType::Uint(256), ParamType::Uint(256)]),
+			ParamType::String,
 			ParamType::Int(256),
-		]),
-		// int64 trusted_height;
-		ParamType::Int(256),
-		// SimpleValidator.Data[] trusted_validators;
-		ParamType::Array(Box::new(ParamType::Tuple(vec![
+			ParamType::Tuple(vec![ParamType::Int(256), ParamType::Int(256)]),
+			ParamType::Tuple(vec![
+				ParamType::Bytes,
+				ParamType::Tuple(vec![ParamType::Uint(256), ParamType::Bytes]),
+			]),
 			ParamType::Bytes,
-			ParamType::Tuple(vec![ParamType::Bytes, ParamType::Bytes, ParamType::Bytes]),
-			ParamType::Int(256),
-		]))),
+			ParamType::Bytes,
+			ParamType::Bytes,
+			ParamType::Bytes,
+			ParamType::Bytes,
+			ParamType::Bytes,
+			ParamType::Bytes,
+			ParamType::Bytes,
+			ParamType::Bytes,
+		]),
 		// bytes prevClientState;
+		ParamType::Bytes,
+		// bytes proof;
 		ParamType::Bytes,
 	])];
 
@@ -609,7 +578,7 @@ pub(crate) fn prev_client_state_from_abi_token(token: Token) -> Result<Token, Cl
 		return Err(ClientError::Other("invalid header'".to_string()))
 	};
 
-	let previous_client_state_bytes = toks.get(4).cloned().ok_or(ClientError::Other(
+	let previous_client_state_bytes = toks.get(1).cloned().ok_or(ClientError::Other(
 		"failed to get index 2 and retrieve previous_client_state".to_string(),
 	))?;
 
