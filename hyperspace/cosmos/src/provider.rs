@@ -57,6 +57,7 @@ use ibc_proto::{
 use ibc_rpc::PacketInfo;
 use ics07_tendermint::{client_state::ClientState, consensus_state::ConsensusState};
 use ics08_wasm::msg::MsgPushNewWasmCode;
+use log::info;
 use pallet_ibc::light_clients::{
 	AnyClientMessage, AnyClientState, AnyConsensusState, HostFunctionsManager,
 };
@@ -412,6 +413,9 @@ where
 				} else {
 					let zk_prover = self.zk_prover_api.clone();
 					let delay_secs = self.zk_prover_api.delay_secs;
+
+					info!(target: "hyperspace_cosmos", "Processing proof: trusted: {}, target: {}", update_header.trusted_height.revision_number, height.revision_height);
+
 					let proof_id = self
 						.zk_proof_requests
 						.lock()
@@ -488,23 +492,24 @@ where
 										pub_keys_list,
 										req_height,
 										update_header.trusted_height.revision_height,
-										str_hash.clone()
-									)).await;
-									match result {
-										Ok(resp) =>
-											if let Some(proof_id) = resp.proof_id {
-												let proof_id =
-													ZkProofRequest::new(proof_id, bitmask, msg_len);
-												self.zk_proof_requests
+										str_hash.clone(),
+									))
+									.await;
+								match result {
+									Ok(resp) =>
+										if let Some(proof_id) = resp.proof_id {
+											let proof_id =
+												ZkProofRequest::new(proof_id, bitmask, msg_len);
+											self.zk_proof_requests
 												.lock()
 												.await
 												.insert(trasted_target_height_string, proof_id);
-											} else {
-												log::info!(target: "hyperspace", "proof_id is none. Probably ZK server busy generating another proof. Height: {:?}", height);
-											},
-										Err(e) => {
-											log::error!(target: "hyperspace", "Failed to create ZK proof. height: {:?}. error: {:?}", height, e);
+										} else {
+											log::info!(target: "hyperspace", "proof_id is none. Probably ZK server busy generating another proof. Height: {:?}", height);
 										},
+									Err(e) => {
+										log::error!(target: "hyperspace", "Failed to create ZK proof. height: {:?}. error: {:?}", height, e);
+									},
 									Err(e) => {
 										log::error!(target: "hyperspace", "Failed to create ZK proof. height: {:?}. error: {:?}", height, e);
 									},
