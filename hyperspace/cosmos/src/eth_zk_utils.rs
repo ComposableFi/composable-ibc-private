@@ -36,14 +36,11 @@ pub struct CreateProofInput {
 
 impl CreateProofInput {
 	pub fn new(
-		signatures: Vec<Vec<u8>>,
-		msgs: Vec<Vec<u8>>,
-		public_keys: Vec<Vec<u8>>,
 		height: u64,
 		trusted_height: u64,
 		trusted_hash: String,
 	) -> Self {
-		Self { signatures, msgs, public_keys, height, trusted_height, trusted_hash }
+		Self { signatures : vec![], msgs : vec![], public_keys: vec![], height, trusted_height, trusted_hash }
 	}
 }
 
@@ -74,8 +71,8 @@ impl ZKProver {
 	}
 
 	pub async fn create_proof(&self, proof_input: CreateProofInput) -> Result<Response, Error> {
-		let msg_len = proof_input.msgs.first();
-		let msg_len = msg_len.ok_or_else(|| anyhow!("No message in the input"))?.len();
+		// let msg_len = proof_input.msgs.first();
+		// let msg_len = msg_len.ok_or_else(|| anyhow!("No message in the input"))?.len();
 		// let prover = if msg_len == self.signed_message_len {
 		// 	&self.prover_url
 		// } else if msg_len == self.signed_message_len_2 {
