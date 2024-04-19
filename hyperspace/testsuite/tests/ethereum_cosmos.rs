@@ -570,6 +570,7 @@ async fn zk_prover_integration_test() {
 		]],
 		height: h,
 		trusted_height: h - 10,
+		trusted_hash: "0x".to_string(),
 	};
 	let status = zk_prover.status().await.unwrap();
 	println!("status: {:?}", status);

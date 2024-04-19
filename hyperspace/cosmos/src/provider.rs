@@ -468,62 +468,32 @@ where
 							},
 						}
 					} else {
-						let size = self.zk_prover_api.zk_val_len;
-						/* pub_key, signature, message */
-						let zk_input = update_header.get_zk_input::<HostFunctionsManager>(size);
-						match zk_input {
-							Ok((input, bitmask)) => {
-								let pub_keys_list = input
-									.iter()
-									.map(|(pub_keys, _, _)| pub_keys.clone())
-									.collect::<Vec<_>>();
-								let signatures_list = input
-									.iter()
-									.map(|(_, signatures, _)| signatures.clone())
-									.collect::<Vec<_>>();
-								let msg =
-									input.iter().map(|(_, _, msg)| msg.clone()).collect::<Vec<_>>();
-
-								let msg_len = msg.first().map(|v| v.len()).unwrap_or_default();
-
-								let req_height =
+						let req_height =
 									if mock_zk_prover { 1 } else { height.revision_height };
-								let result = zk_prover
-									.create_proof(CreateProofInput::new(
-										signatures_list,
-										msg,
-										pub_keys_list,
-										req_height,
-										update_header.trusted_height.revision_height,
-										str_hash.clone(),
-									))
-									.await;
-								match result {
-									Ok(resp) =>
-										if let Some(proof_id) = resp.proof_id {
-											let proof_id =
-												ZkProofRequest::new(proof_id, bitmask, msg_len);
-											self.zk_proof_requests
-												.lock()
-												.await
-												.insert(trasted_target_height_string, proof_id);
-										} else {
-											log::info!(target: "hyperspace", "proof_id is none. Probably ZK server busy generating another proof. Height: {:?}", height);
-										},
-									Err(e) => {
-										log::error!(target: "hyperspace", "Failed to create ZK proof. height: {:?}. error: {:?}", height, e);
-									},
-									Err(e) => {
-										log::error!(target: "hyperspace", "Failed to create ZK proof. height: {:?}. error: {:?}", height, e);
-									},
-								}
+						let result = zk_prover
+							.create_proof(CreateProofInput::new(
+								req_height,
+								update_header.trusted_height.revision_height,
+								str_hash.clone(),
+							))
+							.await;
+						match result {
+							Ok(resp) =>
+								if let Some(proof_id) = resp.proof_id {
+									let proof_id =
+										ZkProofRequest::new(proof_id, 1, 1);
+									self.zk_proof_requests
+										.lock()
+										.await
+										.insert(trasted_target_height_string, proof_id);
+								} else {
+									log::info!(target: "hyperspace", "proof_id is none. Probably ZK server busy generating another proof. Height: {:?}", height);
+								},
+							Err(e) => {
+								log::error!(target: "hyperspace", "Failed to create ZK proof. height: {:?}. error: {:?}", height, e);
 							},
 							Err(e) => {
-								// Remove the block from cache in case not enough signatures for
-								// the verifier to try querying it again
-								self.light_block_cache
-									.remove(&TmHeight::try_from(height.revision_height).unwrap());
-								log::error!(target: "hyperspace", "Failed to get ZK input for height : {:?}, size: {}, error: {:?}", update_header.height(), size, e);
+								log::error!(target: "hyperspace", "Failed to create ZK proof. height: {:?}. error: {:?}", height, e);
 							},
 						}
 					}
