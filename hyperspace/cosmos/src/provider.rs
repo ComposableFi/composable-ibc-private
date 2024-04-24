@@ -184,7 +184,7 @@ where
 		}
 
 		// TODO: make a config parameter
-		let proof_time = Duration::from_secs(30 * 60); // proof generation should not take longer that this time
+		let proof_time = Duration::from_secs(15 * 60); // proof generation should not take longer that this time
 		let proof_time_in_blocks = proof_time.as_secs() / self.expected_block_time().as_secs();
 
 		let time_passed_since_last_update = latest_cp_time.duration_since(&last_update_time).unwrap_or_else(|| {
@@ -195,7 +195,7 @@ where
 		let mut force_update_at = None;
 		// Force update if the finality event height is reached and the client was not
 		// updated for the trusting period / 2 to avoid client expiration
-		if time_passed_since_last_update > client_state.trusting_period / 24 {
+		if time_passed_since_last_update > client_state.trusting_period / 2 {
 			// This fixation on the block is needed to wait for the proof for the same block
 			// in the next iterations, instead of requesting a new proof for another block
 			// and never using it
