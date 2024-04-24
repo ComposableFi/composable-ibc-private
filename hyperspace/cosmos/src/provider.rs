@@ -453,6 +453,7 @@ where
 									zk_bitmask = proof_request.bitmask;
 									is_request_ready = true;
 									exist_at_least_one_proof = true;
+									log::debug!(target: "hyperspace_cosmos", "Proof is ready: {:?}, {:?}, {}", update_type, height, is_request_ready);
 								} else {
 									log::info!(target: "hyperspace", "Proof is not ready yet. proof_id: {:?}, height: {:?}", proof_request, height);
 									if proof_request.is_waiting_for_proof_too_long(delay_secs) {
@@ -468,8 +469,7 @@ where
 							},
 						}
 					} else {
-						let req_height =
-									if mock_zk_prover { 1 } else { height.revision_height };
+						let req_height = if mock_zk_prover { 1 } else { height.revision_height };
 						let result = zk_prover
 							.create_proof(CreateProofInput::new(
 								req_height,
@@ -480,12 +480,12 @@ where
 						match result {
 							Ok(resp) =>
 								if let Some(proof_id) = resp.proof_id {
-									let proof_id =
-										ZkProofRequest::new(proof_id, 1, 1);
+									let proof_id = ZkProofRequest::new(proof_id, 1, 1);
 									self.zk_proof_requests
 										.lock()
 										.await
 										.insert(trasted_target_height_string, proof_id);
+									log::debug!(target: "hyperspace_cosmos", "Proof request created: {:?}, height: {:?}", proof_id, height);
 								} else {
 									log::info!(target: "hyperspace", "proof_id is none. Probably ZK server busy generating another proof. Height: {:?}", height);
 								},
@@ -506,6 +506,7 @@ where
 			};
 
 			if continew || (update_type.is_optional() && height > max_event_height) {
+				log::debug!(target: "hyperspace_cosmos", "Continuing to the next block: {height}");
 				continue;
 			}
 
@@ -545,6 +546,7 @@ where
 			// client to eth even there is no reason for it. if you remove this logic then relayer
 			// will try submit the header without proof to eth. do not remove it.
 			if !exist_at_least_one_proof {
+				log::debug!(target: "hyperspace_cosmos", "No proof found for the update at height: {height}");
 				updates.clear();
 			}
 
