@@ -484,7 +484,7 @@ where
 									self.zk_proof_requests
 										.lock()
 										.await
-										.insert(trasted_target_height_string, proof_id);
+										.insert(trasted_target_height_string, proof_id.clone());
 									log::debug!(target: "hyperspace_cosmos", "Proof request created: {:?}, height: {:?}", proof_id, height);
 								} else {
 									log::info!(target: "hyperspace", "proof_id is none. Probably ZK server busy generating another proof. Height: {:?}", height);
