@@ -215,10 +215,12 @@ where
 		let mut updates = Vec::new();
 		let mut update_headers = Vec::new();
 		let mut block_events = Vec::new();
-		let mut from = TmHeight::try_from(latest_cp_client_height).unwrap();
+		let mut from =
+			TmHeight::try_from(finality_event_height.value().saturating_sub(1500)).unwrap(); // TmHeight::try_from(latest_cp_client_height).unwrap();
 
 		let mut max_event_height = Height::zero();
 		let mut prev_max_event_height;
+		let mut exist_at_least_one_proof = false;
 		// in the loop we query updates by chunks until we reach the finality event height
 		loop {
 			let to = finality_event_height.min(
@@ -337,7 +339,6 @@ where
 		log::debug!(target: "hyperspace_cosmos", "Max event height: {max_event_height}");
 
 		let mut continew = false;
-		let mut exist_at_least_one_proof = false;
 		for (_i, (events, (update_header, mut update_type))) in block_events
 			.into_iter()
 			.map(|(_, events)| events)
