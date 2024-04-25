@@ -568,27 +568,22 @@ impl IbcProvider for EthereumClient {
 		T: Chain,
 	{
 		let client_id = self.client_id();
-		let latest_cp_height = counterparty.latest_height_and_timestamp().await.unwrap().0;
-		let latest_cp_client_state = counterparty
-			.query_client_state(latest_cp_height, client_id.clone())
-			.await
-			.unwrap();
-		let client_state_response = latest_cp_client_state
-			.client_state
-			.ok_or_else(|| {
-				ClientError::Other("counterparty returned empty client state".to_string())
-			})
-			.unwrap();
+		let latest_cp_height = counterparty.latest_height_and_timestamp().await?.0;
+		let latest_cp_client_state =
+			counterparty.query_client_state(latest_cp_height, client_id.clone()).await?;
+		let client_state_response = latest_cp_client_state.client_state.ok_or_else(|| {
+			ClientError::Other("counterparty returned empty client state".to_string())
+		})?;
 		let AnyClientState::Ethereum(client_state) =
 			AnyClientState::decode_recursive(client_state_response, |c| {
 				matches!(c, AnyClientState::Ethereum(_))
 			})
-			.unwrap()
+			.ok_or_else(|| ClientError::Other("client state not found".to_string()))?
 		else {
 			unreachable!()
 		};
 
-		let latest_height = self.latest_height_and_timestamp().await.unwrap().0;
+		let latest_height = self.latest_height_and_timestamp().await?.0;
 		let latest_revision = latest_height.revision_number;
 
 		let sync_committee_prover = self.prover();
@@ -607,8 +602,7 @@ impl IbcProvider for EthereumClient {
 
 		let updates = self
 			.fetch_next_updates(counterparty, client_id, &client_state, latest_revision, 50)
-			.await
-			.unwrap();
+			.await?;
 
 		Ok(updates)
 	}
@@ -663,10 +657,9 @@ impl IbcProvider for EthereumClient {
 		match maybe_log {
 			Some((_, log)) => {
 				let tx_hash = log.transaction_hash.expect("tx hash should exist");
-				let tx =
-					self.client().get_transaction(tx_hash).await.unwrap().ok_or_else(|| {
-						ClientError::Other(format!("transaction not found: {}", tx_hash))
-					})?;
+				let tx = self.client().get_transaction(tx_hash).await.ok().flatten().ok_or_else(
+					|| ClientError::Other(format!("transaction not found: {}", tx_hash)),
+				)?;
 				let Token::Array(batch_calldata) =
 					batch_func.decode_input(&tx.input[4..])?.pop().unwrap()
 				else {
@@ -742,7 +735,8 @@ impl IbcProvider for EthereumClient {
 			.client()
 			.get_transaction(tx_hash)
 			.await
-			.unwrap()
+			.ok()
+			.flatten()
 			.ok_or_else(|| ClientError::Other(format!("transaction not found: {}", tx_hash)))?;
 
 		let Token::Array(batch_calldata) = batch_func.decode_input(&tx.input[4..])?.pop().unwrap()
