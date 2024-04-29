@@ -1,4 +1,4 @@
-use anyhow::{anyhow, Error};
+use anyhow::Error;
 use reqwest::Client;
 use std::time::Duration;
 
@@ -35,12 +35,15 @@ pub struct CreateProofInput {
 }
 
 impl CreateProofInput {
-	pub fn new(
-		height: u64,
-		trusted_height: u64,
-		trusted_hash: String,
-	) -> Self {
-		Self { signatures : vec![], msgs : vec![], public_keys: vec![], height, trusted_height, trusted_hash }
+	pub fn new(height: u64, trusted_height: u64, trusted_hash: String) -> Self {
+		Self {
+			signatures: vec![],
+			msgs: vec![],
+			public_keys: vec![],
+			height,
+			trusted_height,
+			trusted_hash,
+		}
 	}
 }
 
@@ -98,7 +101,7 @@ impl ZKProver {
 		proof_id: &str,
 		height: u64,
 		trusted_height: u64,
-		msg_len: usize,
+		_msg_len: usize,
 	) -> Result<Option<String>, Error> {
 		// let prover = if msg_len == self.signed_message_len {
 		// 	&self.prover_url

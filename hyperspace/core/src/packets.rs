@@ -41,8 +41,9 @@ use ibc_proto::google::protobuf::Any;
 use pallet_ibc::light_clients::AnyClientState;
 use primitives::{
 	error::Error, find_suitable_proof_height_for_client, packet_info_to_packet,
-	query_undelivered_acks, query_undelivered_sequences, Chain, UndeliveredType,
+	query_undelivered_acks, query_undelivered_sequences, Chain, PacketPriority, UndeliveredType,
 };
+use tokio::sync::Mutex as AsyncMutex;
 
 pub mod connection_delay;
 pub mod utils;
@@ -208,6 +209,7 @@ pub async fn query_ready_and_timed_out_packets(
 		let timeout_packets_count = Arc::new(AtomicUsize::new(0));
 		let send_packets_count = Arc::new(AtomicUsize::new(0));
 		let acks_packets_count = Arc::new(AtomicUsize::new(0));
+		let max_packet_priority = Arc::new(AsyncMutex::new(PacketPriority::Low));
 		for send_packets in send_packets.chunks(PROCESS_PACKETS_BATCH_SIZE) {
 			for send_packet in send_packets.iter().cloned() {
 				let source_connection_end = source_connection_end.clone();
@@ -220,6 +222,7 @@ pub async fn query_ready_and_timed_out_packets(
 				);
 				let timeout_packets_count = timeout_packets_count.clone();
 				let recv_packets_count = send_packets_count.clone();
+				let max_packet_priority = max_packet_priority.clone();
 				recv_packets_join_set.spawn(async move {
 					sleep(duration).await;
 					let source = &source;
@@ -325,6 +328,9 @@ pub async fn query_ready_and_timed_out_packets(
 						}
 					}
 
+					let packet_priority = sink.packet_priority(&packet).await.max(source.packet_priority(&packet).await);
+					let mut guard = max_packet_priority.lock().await;
+					*guard = (*guard).max(packet_priority);
 
 					let required_proof_height = source.get_proof_height(Height::new(source_height.revision_number, packet_height)).await.revision_height;
 					let client_height = latest_source_height_on_sink.revision_height;
@@ -401,6 +407,7 @@ pub async fn query_ready_and_timed_out_packets(
 		log::debug!(target: "hyperspace", "Found {sends_count} sent packets");
 		sink.on_undelivered_sequences(sends_count != 0, UndeliveredType::Recvs).await;
 		source.set_num_of_pending_packets(sends_count);
+		source.set_max_packet_priority(max_packet_priority.lock().await.clone()).await;
 
 		// Get acknowledgement messages
 		if source_channel_end.state == State::Closed {

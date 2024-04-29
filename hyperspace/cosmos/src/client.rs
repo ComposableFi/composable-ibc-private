@@ -9,13 +9,16 @@ use bech32::ToBase32;
 use bip32::{DerivationPath, ExtendedPrivateKey, XPrv, XPub as ExtendedPublicKey};
 use core::convert::{From, Into, TryFrom};
 use digest::Digest;
-use ibc::core::{
-	ics02_client::height::Height,
-	ics23_commitment::commitment::{CommitmentPrefix, CommitmentProofBytes},
-	ics24_host::{
-		identifier::{ChainId, ChannelId, ClientId, ConnectionId, PortId},
-		IBC_QUERY_PATH,
+use ibc::{
+	core::{
+		ics02_client::height::Height,
+		ics23_commitment::commitment::{CommitmentPrefix, CommitmentProofBytes},
+		ics24_host::{
+			identifier::{ChainId, ChannelId, ClientId, ConnectionId, PortId},
+			IBC_QUERY_PATH,
+		},
 	},
+	signer::Signer,
 };
 use ibc_proto::{
 	cosmos::auth::v1beta1::{query_client::QueryClient, BaseAccount, QueryAccountRequest},
@@ -186,6 +189,7 @@ pub struct CosmosClient<H> {
 	//if yes then need to ask about the actual proof
 	pub zk_proof_requests: Arc<TokioMutex<HashMap<String, ZkProofRequest>>>,
 	pub supported_signed_message_lengths: Vec<usize>,
+	pub tester_accounts: Vec<Signer>,
 }
 
 #[derive(Clone, Debug)]
@@ -313,6 +317,7 @@ pub struct CosmosClientConfig {
 	pub is_mock_zk: bool,
 	pub signed_message_len: usize,
 	pub signed_message_len_2: usize,
+	pub tester_accounts: Vec<String>,
 }
 
 impl<H> CosmosClient<H>
@@ -412,6 +417,11 @@ where
 				config.signed_message_len,
 				config.signed_message_len_2,
 			],
+			tester_accounts: config
+				.tester_accounts
+				.iter()
+				.map(|x| Signer::from_str(x).unwrap())
+				.collect(),
 		})
 	}
 

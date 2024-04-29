@@ -2,8 +2,10 @@ use super::{client::CosmosClient, tx::sign_tx};
 use crate::{error::Error, events::client_extract_attributes_from_tx, provider::FinalityEvent};
 use futures::{FutureExt, Stream, StreamExt};
 use ibc::{
+	applications::transfer::packet::PacketData,
 	core::{
 		ics02_client::{events::UpdateClient, msgs::ClientMsg},
+		ics04_channel::packet::Packet,
 		ics24_host::identifier::{ChainId, ClientId},
 		ics26_routing::msgs::Ics26Envelope,
 	},
@@ -20,7 +22,7 @@ use ibc_proto::{
 use pallet_ibc::light_clients::AnyClientMessage;
 use primitives::{
 	mock::LocalClientTypes, Chain, CommonClientState, IbcProvider, LightClientSync,
-	MisbehaviourHandler,
+	MisbehaviourHandler, PacketPriority,
 };
 use prost::Message;
 use std::{
@@ -287,6 +289,26 @@ where
 
 	fn get_counterparty_client_id_ref(&self) -> Arc<Mutex<Option<ClientId>>> {
 		self.client_id.clone()
+	}
+
+	async fn packet_priority(&self, packet: &Packet) -> PacketPriority {
+		#[derive(serde::Deserialize)]
+		struct MemoWithPriority {
+			priority: PacketPriority,
+		}
+		if let Ok(transfer_data) = serde_json::from_slice::<PacketData>(&packet.data) {
+			if self.tester_accounts.contains(&transfer_data.sender) {
+				return PacketPriority::High
+			}
+			if let Ok(memo_with_priority) =
+				serde_json::from_str::<MemoWithPriority>(&transfer_data.memo)
+			{
+				return memo_with_priority.priority
+			}
+		} else {
+			log::error!(target: "hyperspace_cosmos", "failed to parse packet data");
+		}
+		PacketPriority::Low
 	}
 }
 

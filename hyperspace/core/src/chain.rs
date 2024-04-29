@@ -71,7 +71,7 @@ use pallet_ibc::Timeout;
 use parachain::{ParachainClient, ParachainClientConfig};
 use primitives::{
 	mock::LocalClientTypes, Chain, CommonClientState, IbcProvider, KeyProvider, LightClientSync,
-	MisbehaviourHandler, UpdateType,
+	MisbehaviourHandler, PacketPriority, UpdateType,
 };
 use serde::{Deserialize, Serialize};
 use std::{
