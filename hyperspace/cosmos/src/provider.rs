@@ -337,13 +337,13 @@ where
 
 		log::debug!(target: "hyperspace_cosmos", "Max event height: {max_event_height}");
 
-		let mut continew = false;
 		for (_i, (events, (update_header, mut update_type))) in block_events
 			.into_iter()
 			.map(|(_, events)| events)
 			.zip(update_headers)
 			.enumerate()
 		{
+			let mut continew = false;
 			let height = update_header.height();
 			let trasted_target_height_string = format!(
 				"{}{}",
