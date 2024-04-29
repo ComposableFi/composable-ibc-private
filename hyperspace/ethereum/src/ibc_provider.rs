@@ -270,6 +270,8 @@ pub async fn parse_ethereum_event(
 		log,
 		raw_log,
 		height,
+		UpdateClientFilter,
+		CreateClientFilter,
 		OpenInitConnectionFilter,
 		OpenTryConnectionFilter,
 		OpenAckConnectionFilter,
@@ -426,6 +428,67 @@ impl EthereumClient {
 		}
 
 		Ok(client_state.ok_or(ClientError::Other("client state not found".to_string()))?)
+	}
+
+	// TODO: refactor ethereum `query_client_state`
+	pub(crate) async fn query_update_header(
+		&self,
+		at: Height,
+		client_id: ClientId,
+	) -> Result<Vec<u8>, ClientError> {
+		info!(target: "hyperspace_ethereum", "querying client state for client {} at {}", client_id, at);
+		// First, we try to find an `UpdateClient` event at the given height...
+		let maybe_log = self
+			.get_logs_for_event_name::<UpdateClientFilter>(
+				self.contract_creation_block(),
+				at.revision_height,
+				&format!("event_data->>'client_id' = '{client_id}'"),
+				Some("ORDER BY (event_data->'client_height'->>'revision_height') :: bigint"),
+			)
+			.await?
+			.pop();
+		let batch_func = self.yui.function("callBatch")?;
+		match maybe_log {
+			Some((_, log)) => {
+				info!("found update client event at {}", log.block_number.unwrap());
+				let tx_hash = log
+					.transaction_hash
+					.ok_or(ClientError::Other("tx hash not found".to_string()))?;
+				let tx = self
+					.client()
+					.get_transaction(tx_hash)
+					.await
+					.map_err(|err| {
+						ClientError::Other(format!("failed to get transaction: {}", err))
+					})?
+					.ok_or_else(|| {
+						ClientError::Other(format!("transaction not found: {}", tx_hash))
+					})?;
+				let Token::Array(batch_calldata) =
+					batch_func
+						.decode_input(&tx.input[4..])?
+						.pop()
+						.ok_or(ClientError::Other("batch calldata not found".to_string()))?
+				else {
+					return Err(ClientError::Other("batch calldata not found".to_string()))
+				};
+
+				for input_tok in batch_calldata.into_iter().rev() {
+					let Token::Bytes(input) = input_tok else {
+						return Err(ClientError::Other("input token should be bytes".to_string()))
+					};
+					let func = self.yui.function("updateClient")?;
+					let subst_func = self.yui.function("substituteState")?;
+					if input[..4] == func.short_signature() ||
+						input[..4] == subst_func.short_signature()
+					{
+						return Ok(input[4..].to_vec());
+					}
+				}
+			},
+			_ => (),
+		}
+		Err(ClientError::Other("no events found".to_string()))
 	}
 
 	async fn fetch_next_update<T>(

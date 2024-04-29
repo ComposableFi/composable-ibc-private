@@ -2,10 +2,11 @@ use crate::{
 	client::{ClientError, EthereumClient},
 	ibc_provider::{
 		AcknowledgePacketFilter, CloseConfirmChannelFilter, CloseInitChannelFilter,
-		OpenAckChannelFilter, OpenAckConnectionFilter, OpenConfirmChannelFilter,
-		OpenConfirmConnectionFilter, OpenInitChannelFilter, OpenInitConnectionFilter,
-		OpenTryConnectionFilter, PacketData, SendPacketFilter, TimeoutOnClosePacketFilter,
-		TimeoutPacketFilter, WriteAcknowledgementFilter,
+		CreateClientFilter, OpenAckChannelFilter, OpenAckConnectionFilter,
+		OpenConfirmChannelFilter, OpenConfirmConnectionFilter, OpenInitChannelFilter,
+		OpenInitConnectionFilter, OpenTryConnectionFilter, PacketData, SendPacketFilter,
+		TimeoutOnClosePacketFilter, TimeoutPacketFilter, UpdateClientFilter,
+		WriteAcknowledgementFilter,
 	},
 };
 use async_trait::async_trait;
@@ -20,7 +21,7 @@ use ibc::{
 			events::{self as channel, CloseConfirm, OpenConfirm as ChannelOpenConfirm},
 			packet::{Packet, Sequence},
 		},
-		ics24_host::identifier::{ChannelId, ConnectionId, PortId},
+		ics24_host::identifier::{ChannelId, ClientId, ConnectionId, PortId},
 	},
 	events::IbcEvent,
 	timestamp::Timestamp,
@@ -293,11 +294,6 @@ impl TryFromEvent<WriteAcknowledgementFilter> for IbcEvent {
 			.await?
 			.pop()
 			.ok_or_else(|| ClientError::Other("packet not found".to_string()))?;
-		log::info!(
-			"ack = {}, ack' = {}",
-			hex::encode(&acknowledgement),
-			hex::encode(&packet.ack.unwrap_or_default())
-		);
 		Ok(IbcEvent::WriteAcknowledgement(channel::WriteAcknowledgement {
 			height,
 			packet: Packet {
@@ -519,5 +515,55 @@ impl TryFromEvent<CloseConfirmChannelFilter> for IbcEvent {
 				Some(counterparty.channel_id.parse()?)
 			},
 		}))
+	}
+}
+
+// event UpdateClient(string clientId, Height.Data client_height);
+#[async_trait]
+impl TryFromEvent<UpdateClientFilter> for IbcEvent {
+	async fn try_from_event(
+		client: &EthereumClient,
+		event: UpdateClientFilter,
+		_log: Log,
+		height: Height,
+	) -> Result<Self, ClientError> {
+		let UpdateClientFilter { client_id, client_height } = event;
+		let consensus_height =
+			Height::new(client_height.revision_number, client_height.revision_height);
+		// TODO: retrieve the client type from the createClient call
+		let client_type = client_id[..client_id.rfind("-").unwrap()].to_string();
+		let client_id = client_id.parse::<ClientId>()?;
+		let attributes = ClientAttributes {
+			height,
+			client_id: client_id.clone(),
+			client_type,
+			consensus_height,
+		};
+		let header = client.query_update_header(height, client_id.clone()).await?;
+		Ok(IbcEvent::UpdateClient(UpdateClient { common: attributes, header: Some(header) }))
+	}
+}
+
+// event CreateClient(string clientId, Height.Data client_height);
+#[async_trait]
+impl TryFromEvent<CreateClientFilter> for IbcEvent {
+	async fn try_from_event(
+		_client: &EthereumClient,
+		event: CreateClientFilter,
+		_log: Log,
+		height: Height,
+	) -> Result<Self, ClientError> {
+		let CreateClientFilter { client_id, client_height } = event;
+		let consensus_height =
+			Height::new(client_height.revision_number, client_height.revision_height);
+		// TODO: retrieve the client type from the createClient call
+		let client_type = client_id[..client_id.rfind("-").unwrap()].to_string();
+		let client_id = client_id.parse::<ClientId>()?;
+		Ok(IbcEvent::CreateClient(CreateClient(ClientAttributes {
+			height,
+			client_id,
+			client_type,
+			consensus_height,
+		})))
 	}
 }
