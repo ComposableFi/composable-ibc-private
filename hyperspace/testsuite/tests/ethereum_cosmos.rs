@@ -24,7 +24,7 @@ use ethers::{
 		ContractInstance, Http, LocalWallet, Middleware, MnemonicBuilder, Provider, Signer,
 	},
 	types::{Address, BlockNumber, TransactionRequest, U256},
-	utils::{keccak256, AnvilInstance, __serde_json},
+	utils::{keccak256, AnvilInstance},
 };
 use ethers_solc::ProjectCompileOutput;
 use hyperspace_core::{

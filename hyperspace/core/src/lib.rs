@@ -267,9 +267,12 @@ async fn process_some_finality_event<A: Chain, B: Chain>(
 }
 
 fn num_pending_packets_for_priority(pending_packets: usize, priority: PacketPriority) -> usize {
+	if pending_packets == 0 {
+		return 0
+	}
 	match priority {
 		PacketPriority::High => 1,
-		p => pending_packets / (1 << (p as usize)),
+		p => (pending_packets / (1 << (p as usize))).max(1),
 	}
 }
 
