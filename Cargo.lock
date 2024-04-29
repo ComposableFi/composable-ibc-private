@@ -5938,6 +5938,7 @@ dependencies = [
  "parity-scale-codec",
  "rand 0.8.5",
  "serde",
+ "strum 0.25.0",
  "subxt",
  "thiserror",
  "tokio",

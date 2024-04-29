@@ -24,7 +24,7 @@ use ethers::{
 		ContractInstance, Http, LocalWallet, Middleware, MnemonicBuilder, Provider, Signer,
 	},
 	types::{Address, BlockNumber, TransactionRequest, U256},
-	utils::{keccak256, AnvilInstance},
+	utils::{keccak256, AnvilInstance, __serde_json},
 };
 use ethers_solc::ProjectCompileOutput;
 use hyperspace_core::{
@@ -50,6 +50,7 @@ use hyperspace_ethereum::{
 };
 use hyperspace_primitives::{
 	packet_info_to_packet, utils::create_clients, Chain, CommonClientConfig, IbcProvider,
+	PacketPriority,
 };
 use hyperspace_testsuite::{
 	assert_send_transfer, ibc_messaging_packet_height_timeout_with_connection_delay,
@@ -434,6 +435,7 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 		is_mock_zk: true,
 		signed_message_len: 111,
 		signed_message_len_2: 111 + 9,
+		tester_accounts:vec![],
 	};
 	let chain_b = CosmosClient::<()>::new(config_b.clone()).await.unwrap();
 
@@ -585,14 +587,14 @@ async fn zk_prover_integration_test() {
 	assert!(resp_when_server_was_busy_with_oter_proof.proof_id.is_none()); //none because server was busy with previous request
 
 	let proof = zk_prover
-		.poll_proof(&resp.proof_id.clone().unwrap(), h, h- 10, proof_input.msgs[0].len())
+		.poll_proof(&resp.proof_id.clone().unwrap(), h, h - 10, proof_input.msgs[0].len())
 		.await
 		.unwrap();
 	assert!(proof.is_none());
 	std::thread::sleep(Duration::from_secs(170));
 	// println!("&resp.proof_id: {:?}", &resp.proof_id);
 	let proof = zk_prover
-		.poll_proof(&resp.proof_id.clone().unwrap(), h, h- 10, proof_input.msgs[0].len())
+		.poll_proof(&resp.proof_id.clone().unwrap(), h, h - 10, proof_input.msgs[0].len())
 		.await
 		.unwrap();
 	println!("proof: {:?}", proof);
@@ -629,7 +631,12 @@ async fn zk_prover_integration_test() {
 		.collect::<Vec<_>>();
 
 	let proof = zk_prover
-		.poll_proof(&new_reqeust.height.to_string(), new_reqeust.height, new_reqeust.height - 10, proof_input.msgs[0].len())
+		.poll_proof(
+			&new_reqeust.height.to_string(),
+			new_reqeust.height,
+			new_reqeust.height - 10,
+			proof_input.msgs[0].len(),
+		)
 		.await
 		.unwrap();
 	assert!(proof.is_none());

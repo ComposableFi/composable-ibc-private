@@ -29,10 +29,10 @@ use ibc_proto::{
 };
 use log::info;
 use rand::Rng;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use std::{
 	collections::{HashMap, HashSet},
-	fmt::Debug,
+	fmt::{Debug, Display},
 	pin::Pin,
 	str::FromStr,
 	sync::{atomic::AtomicUsize, Arc, Mutex},
@@ -93,6 +93,42 @@ impl UpdateType {
 			UpdateType::Mandatory => false,
 			UpdateType::Optional => true,
 		}
+	}
+}
+
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Default, Clone, Copy, strum::EnumString)]
+#[strum(serialize_all = "snake_case")]
+#[repr(usize)]
+pub enum PacketPriority {
+	#[default]
+	Low = 0,
+	Medium = 1,
+	High = 2,
+}
+
+impl Display for PacketPriority {
+	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+		match self {
+			PacketPriority::Low => {
+				write!(f, "low")
+			},
+			PacketPriority::Medium => {
+				write!(f, "medium")
+			},
+			PacketPriority::High => {
+				write!(f, "high")
+			},
+		}
+	}
+}
+
+impl<'de> Deserialize<'de> for PacketPriority {
+	fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+	where
+		D: Deserializer<'de>,
+	{
+		let s = String::deserialize(deserializer)?;
+		FromStr::from_str(&s).map_err(serde::de::Error::custom)
 	}
 }
 
@@ -177,6 +213,7 @@ pub struct CommonClientState {
 	pub skip_unacceptable_packets: bool,
 	/// Number of pending packets
 	pub pending_packets_num: Arc<AtomicUsize>,
+	pub current_max_packet_priority: Arc<AsyncMutex<PacketPriority>>,
 }
 
 impl Default for CommonClientState {
@@ -195,6 +232,7 @@ impl Default for CommonClientState {
 			send_forced_update_on_packets_num: 1,
 			skip_unacceptable_packets: false,
 			pending_packets_num: Default::default(),
+			current_max_packet_priority: Arc::new(Default::default()),
 		}
 	}
 }
@@ -214,6 +252,7 @@ impl CommonClientState {
 			send_forced_update_on_packets_num: config.send_forced_update_on_packets_num,
 			skip_unacceptable_packets: config.skip_unacceptable_packets,
 			pending_packets_num: Arc::new(Default::default()),
+			current_max_packet_priority: Arc::new(Default::default()),
 		}
 	}
 
@@ -674,6 +713,18 @@ pub trait Chain:
 
 	async fn is_acceptable_packet(&self, _packet: &Packet) -> bool {
 		return true;
+	}
+
+	async fn packet_priority(&self, _packet: &Packet) -> PacketPriority {
+		return PacketPriority::Low;
+	}
+
+	async fn set_max_packet_priority(&self, priority: PacketPriority) {
+		*self.common_state().current_max_packet_priority.lock().await = priority;
+	}
+
+	async fn max_packet_priority(&self) -> PacketPriority {
+		*self.common_state().current_max_packet_priority.lock().await
 	}
 
 	fn set_num_of_pending_packets(&self, num_pending_packets: usize) {

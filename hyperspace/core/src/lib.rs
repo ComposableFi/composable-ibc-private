@@ -36,7 +36,9 @@ use ibc::{
 };
 use ibc_proto::google::protobuf::Any;
 use metrics::handler::MetricsHandler;
-use primitives::{utils::RecentStream, Chain, IbcProvider, UndeliveredType, UpdateType};
+use primitives::{
+	utils::RecentStream, Chain, IbcProvider, PacketPriority, UndeliveredType, UpdateType,
+};
 
 #[derive(Copy, Debug, Clone)]
 pub enum Mode {
@@ -264,6 +266,13 @@ async fn process_some_finality_event<A: Chain, B: Chain>(
 	Ok(())
 }
 
+fn num_pending_packets_for_priority(pending_packets: usize, priority: PacketPriority) -> usize {
+	match priority {
+		PacketPriority::High => 1,
+		p => pending_packets / (1 << (p as usize)),
+	}
+}
+
 async fn process_updates<A: Chain, B: Chain>(
 	source: &mut A,
 	sink: &mut B,
@@ -308,7 +317,22 @@ async fn process_updates<A: Chain, B: Chain>(
 		update_time,
 		interval.as_secs()
 	);
-	let num_pending_packets = source.num_of_pending_packets();
+	let mut num_pending_packets = source.num_of_pending_packets();
+	let max_packet_priority = source.max_packet_priority().await;
+
+	let new_num_pending_packets =
+		num_pending_packets_for_priority(num_pending_packets, max_packet_priority);
+	if new_num_pending_packets != num_pending_packets {
+		log::info!(
+			target: "hyperspace",
+			"Number of pending packets changed from {} to {}, highest packet priority: {}",
+			num_pending_packets,
+			new_num_pending_packets,
+			max_packet_priority.to_string()
+		);
+	}
+	num_pending_packets = new_num_pending_packets;
+
 	let packets_required_for_update = sink.common_state().send_forced_update_on_packets_num;
 	log::debug!(target: "hyperspace", "Pending packets: {num_pending_packets}/{packets_required_for_update}");
 	if let Some(not_updated_during) = Timestamp::now().duration_since(&update_time) {

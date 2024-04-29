@@ -972,6 +972,16 @@ macro_rules! chains {
 				}
 			}
 
+			async fn packet_priority(&self, packet: &Packet) -> PacketPriority {
+				match self {
+					$(
+						$(#[$($meta)*])*
+						Self::$name(chain) => chain.packet_priority(packet).await,
+					)*
+					Self::Wasm(c) => c.inner.packet_priority(packet).await,
+				}
+			}
+
 			fn num_of_pending_packets(&self) -> usize {
 				match self {
 					$(

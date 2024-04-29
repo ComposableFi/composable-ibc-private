@@ -350,7 +350,7 @@ where
 				update_header.trusted_height.revision_height, height.revision_height
 			);
 			let commit = &update_header.signed_header.commit;
-			let Some(message) = commit
+			let Some(_message) = commit
 				.signatures
 				.iter()
 				.enumerate()
@@ -489,9 +489,6 @@ where
 								} else {
 									log::info!(target: "hyperspace", "proof_id is none. Probably ZK server busy generating another proof. Height: {:?}", height);
 								},
-							Err(e) => {
-								log::error!(target: "hyperspace", "Failed to create ZK proof. height: {:?}. error: {:?}", height, e);
-							},
 							Err(e) => {
 								log::error!(target: "hyperspace", "Failed to create ZK proof. height: {:?}. error: {:?}", height, e);
 							},
