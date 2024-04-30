@@ -317,6 +317,7 @@ pub struct CosmosClientConfig {
 	pub is_mock_zk: bool,
 	pub signed_message_len: usize,
 	pub signed_message_len_2: usize,
+	#[serde(default)]
 	pub tester_accounts: Vec<String>,
 }
 

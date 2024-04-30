@@ -435,7 +435,7 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 		is_mock_zk: true,
 		signed_message_len: 111,
 		signed_message_len_2: 111 + 9,
-		tester_accounts:vec![],
+		tester_accounts: vec![],
 	};
 	let chain_b = CosmosClient::<()>::new(config_b.clone()).await.unwrap();
 

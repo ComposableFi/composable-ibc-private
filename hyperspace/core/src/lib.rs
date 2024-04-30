@@ -320,23 +320,26 @@ async fn process_updates<A: Chain, B: Chain>(
 		update_time,
 		interval.as_secs()
 	);
-	let mut num_pending_packets = source.num_of_pending_packets();
+	let mut packets_required_for_update = sink.common_state().send_forced_update_on_packets_num;
 	let max_packet_priority = source.max_packet_priority().await;
-
-	let new_num_pending_packets =
-		num_pending_packets_for_priority(num_pending_packets, max_packet_priority);
-	if new_num_pending_packets != num_pending_packets {
+	log::info!(
+		target: "hyperspace",
+		"Max packet priority: {max_packet_priority}",
+	);
+	let new_packets_required_for_update =
+		num_pending_packets_for_priority(packets_required_for_update, max_packet_priority);
+	if new_packets_required_for_update != packets_required_for_update {
 		log::info!(
 			target: "hyperspace",
 			"Number of pending packets changed from {} to {}, highest packet priority: {}",
-			num_pending_packets,
-			new_num_pending_packets,
+			packets_required_for_update,
+			new_packets_required_for_update,
 			max_packet_priority.to_string()
 		);
 	}
-	num_pending_packets = new_num_pending_packets;
+	packets_required_for_update = new_packets_required_for_update;
+	let num_pending_packets = source.num_of_pending_packets();
 
-	let packets_required_for_update = sink.common_state().send_forced_update_on_packets_num;
 	log::debug!(target: "hyperspace", "Pending packets: {num_pending_packets}/{packets_required_for_update}");
 	if let Some(not_updated_during) = Timestamp::now().duration_since(&update_time) {
 		// If the number of pending packets is less than the configured minimal
