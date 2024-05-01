@@ -369,7 +369,7 @@ where
 
 		log::info!(target: "hyperspace_cosmos", "Using account: {}", keybase.account);
 
-		let rpc_call_delay = Duration::from_millis(1000);
+		let rpc_call_delay = Duration::from_millis(50);
 		let common_state = CommonClientState::from_config(&config.common);
 		Ok(Self {
 			name: config.name,
