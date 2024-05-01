@@ -1728,7 +1728,7 @@ where
 	}
 
 	async fn fetch_signed_header(&self, height: AtHeight) -> Result<SignedHeader, IoError> {
-		let client = self.rpc_ws_client.clone().unwrap();
+		let client = self.rpc_ws_client();
 		let res = match height {
 			AtHeight::Highest => client.latest_commit().await,
 			AtHeight::At(height) => client.commit(height).await,
