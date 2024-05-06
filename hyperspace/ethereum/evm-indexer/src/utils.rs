@@ -50,6 +50,10 @@ abigen!(
 	OwnershipFacetAbi,
 	"../src/abi/ownership-facet-abi.json",
 	event_derives (serde::Deserialize, serde::Serialize);
+
+	FeeCollectorAbi,
+	"../src/abi/fee-collector-abi.json",
+	event_derives (serde::Deserialize, serde::Serialize);
 );
 
 pub fn format_nonce(h: H64) -> String {

@@ -63,6 +63,7 @@ pub async fn sync_chain(
 	for missing_blocks_chunk in missing_blocks_chunks {
 		let mut work = vec![];
 		let mut work2 = vec![];
+		let mut work3_fee_collector = vec![];
 
 		for block_number in missing_blocks_chunk {
 			work2.push(fetch_block(&rpc, &block_number, &config.chain))
@@ -70,8 +71,14 @@ pub async fn sync_chain(
 
 		work.push(fetch_ibc_events(&rpc, &missing_blocks_chunk, &config.contract_addresses));
 
+		let fee_collector_address : ethabi::Address = "0x6f11fb4d4178c5d5e3ee4bc7820d8cfed0b59ce7".parse().unwrap();
+		let fee_collector_address_vec = Box::new(vec![fee_collector_address]);
+		let f: &'static mut Vec<ethabi::Address> = Box::leak(fee_collector_address_vec);
+		work3_fee_collector.push(fetch_fee_collector_events(&rpc, &missing_blocks_chunk, f));
+
 		let results = join_all(work).await;
 		let results2 = join_all(work2).await;
+		let results3_fee_collector = join_all(work3_fee_collector).await;
 
 		let mut db_blocks: Vec<DatabaseBlock> = Vec::new();
 		let db_transactions: Vec<DatabaseTransaction> = Vec::new();
@@ -165,6 +172,54 @@ async fn fetch_ibc_events(
 	let mut events = vec![];
 	for (from, to) in from_tos {
 		let result = rpc.get_ibc_logs(from, to, contract_addresses).await;
+		match result {
+			Ok(Some(r)) => events.extend(r),
+			Err(e) => {
+				error!("Error fetching IBC events: {:?}", e);
+				return None
+			},
+			_ => {},
+		}
+	}
+	// match receipts_data {
+	// 	Some((mut receipts, mut logs, mut contracts, mut ibc_events)) => {
+	// 		db_receipts.append(&mut receipts);
+	// 		db_logs.append(&mut logs);
+	// 		db_contracts.append(&mut contracts);
+	// 		db_ibc_events.append(&mut ibc_events);
+	// 	},
+	// 	None => return None,
+	// }
+	return Some(events)
+}
+
+async fn fetch_fee_collector_events(
+	rpc: &Rpc,
+	block_numbers: &[i64],
+	contract_addresses: &[Address],
+) -> Option<Vec<String>> {
+	//  `from_tos` is `block_numbers` shrinked to pairs of `(from_block, to_block)`
+	// e.g. block numbers = [1, 2, 3, 5, 6, 7, 8, 10], from_tos = [(1,3), (5,8), (10, 10)]
+	let from_tos: Vec<(i64, i64)> = block_numbers.iter().fold(vec![], |mut acc, block_number| {
+		if acc.is_empty() {
+			acc.push((*block_number, *block_number));
+			return acc
+		}
+
+		let last_from_to = acc.last_mut().unwrap();
+
+		if last_from_to.1 + 1 == *block_number {
+			last_from_to.1 = *block_number;
+		} else {
+			acc.push((*block_number, *block_number));
+		}
+
+		acc
+	});
+	// dbg!(&from_tos);
+	let mut events = vec![];
+	for (from, to) in from_tos {
+		let result = rpc.get_fee_collector_logs(from, to, contract_addresses).await;
 		match result {
 			Ok(Some(r)) => events.extend(r),
 			Err(e) => {

@@ -15,7 +15,7 @@ use ethers::{
 	prelude::Log,
 	types::{Block, Transaction, TransactionReceipt, U256},
 };
-use jsonrpsee::core::{client::ClientT, rpc_params};
+use jsonrpsee::{core::{client::ClientT, rpc_params}, types::error};
 use jsonrpsee_http_client::{HttpClient, HttpClientBuilder};
 use log::{debug, info, warn};
 use rand::seq::SliceRandom;
@@ -28,6 +28,24 @@ pub struct Rpc {
 	pub clients: Vec<HttpClient>,
 	pub chain: Chain,
 }
+
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+	struct SendPacketEvent{
+		sequence: i64,
+		source_port: String,
+		source_channel: String,
+		source_port_indexed: String,
+		source_channel_indexed: String,
+		timeout_height : SendPacketTimeoutEvent,
+		timeout_timestamp: i64,
+		data: String,
+	}
+
+	#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+	struct SendPacketTimeoutEvent{
+		revision_number: i64,
+		revision_height: i64,
+	}
 
 impl Rpc {
 	pub async fn new(config: &EVMIndexerConfig) -> Result<Self> {
@@ -293,7 +311,7 @@ impl Rpc {
 				warn!("log was removed: {:?}", log);
 				continue
 			}
-
+			let cloned_log = log.clone();
 			if let Ok(Some(s)) = parse_log(log.clone()) {
 				db_ibc_events.push(DatabaseIBCEventData {
 					block_number: log.block_number.unwrap().as_u64() as i64,
@@ -306,6 +324,74 @@ impl Rpc {
 					event_index: log.log_index.unwrap().as_u64() as i64,
 					raw_log: Json(log),
 				})
+			} else {
+				warn!("failed to parse a log at {}", log.block_number.unwrap().as_u64());
+			}
+			//todo return from method and store to db as a send packet event
+			if let Ok(Some(sent_packet)) = parse_log_as_send_packet(cloned_log.clone()){	
+				println!("_____________________________________________________________");
+				println!("sent_packet : {}", sent_packet);
+				let object : SendPacketEvent = serde_json::from_str(sent_packet.as_str()).unwrap();
+				println!("object : {:?}", object);
+				println!("_____________________________________________________________");
+			}
+			
+		}
+
+		return Ok(Some(db_ibc_events))
+	}
+
+	pub async fn get_fee_collector_logs(
+		&self,
+		from_block: i64,
+		to_block: i64,
+		contract_addresses: &[Address],
+	) -> Result<Option<Vec<String>>> {
+		let client = self.get_client();
+		println!("get_fee_collector_logs: {from_block}..{to_block} of {contract_addresses:?}");
+
+		let value = client
+			.request(
+				"eth_getLogs",
+				rpc_params![json!({
+					"fromBlock": format!("0x{:x}", from_block),
+					"toBlock": format!("0x{:x}", to_block),
+					"address": contract_addresses.iter().map(|x| format!("0x{:x}", x)).collect::<Vec<String>>(),
+				})],
+			)
+			.await?;
+		let logs: Vec<Log> = serde_json::from_value(value)?;
+		println!("logs : {:?}", logs);
+
+		let mut db_ibc_events: Vec<String> = Vec::new();
+
+		for log in logs {
+			if log.block_number.is_none() ||
+				log.log_index.is_none() ||
+				log.transaction_index.is_none()
+			{
+				continue
+			}
+
+			if log.removed == Some(true) {
+				warn!("log was removed: {:?}", log);
+				continue
+			}
+
+			if let Ok(Some(s)) = parse_log(log.clone()) {
+				println!("Fee collector log : {}", s);
+				// db_ibc_events.push(DatabaseIBCEventData {
+				// 	block_number: log.block_number.unwrap().as_u64() as i64,
+				// 	event_data: serde_json::from_str(s.as_str()).unwrap(),
+				// 	address: log.address.0.to_vec(),
+				// 	topic0: log.topics[0].0.to_vec(),
+				// 	topics: log.topics.iter().map(|x| x.0.to_vec()).collect(),
+				// 	data: log.data.0.to_vec(),
+				// 	tx_index: log.transaction_index.unwrap().as_u64() as i64,
+				// 	event_index: log.log_index.unwrap().as_u64() as i64,
+				// 	raw_log: Json(log),
+				// })
+				db_ibc_events.push(s)
 			} else {
 				warn!("failed to parse a log at {}", log.block_number.unwrap().as_u64());
 			}
@@ -325,14 +411,18 @@ fn parse_log(log: Log) -> Result<Option<String>, Error> {
 
 	let raw_log = RawLog::from(log.clone());
 	let topic0 = log.topics[0];
+	println!("topic0 : {}", topic0);
 
 	macro_rules! handle_events {
         ($topic0:ident, $events:ident, $log:ident, $raw_log:ident, $height:ident, $($ty:ty),+) => {
             $(if $topic0 == <$ty>::signature() {
+				println!("signature enter {}", <$ty>::signature());
                  let ev = <$ty>::decode_log(&$raw_log).expect("decode event");
                 //  log::debug!(target: "hyperspace_ethereum", "encountered event: {:?} at {}", ev.event_type(), ev.height());
+					println!("data : {}", serde_json::to_string(&ev)?);
                     return Ok(Some(serde_json::to_string(&ev)?));
             } else )+ {
+				// println!("signature did not {}", <$ty>::signature());
                  log::warn!(
                      target: "hyperspace_ethereum", "unknown event: {}",
                        log.log_type.unwrap_or(format!("{:?}", $topic0))
@@ -376,6 +466,47 @@ fn parse_log(log: Log) -> Result<Option<String>, Error> {
 		GeneratedClientIdentifierFilter,
 		GeneratedConnectionIdentifierFilter,
 		GeneratedChannelIdentifierFilter,
-		OwnershipTransferredFilter
+		OwnershipTransferredFilter,
+		//
+		FeeWithdrawnFilter,
+		NativeFeeDepositedFilter,
+		RefunderTransferredFilter
+	)
+}
+
+
+fn parse_log_as_send_packet(log: Log) -> Result<Option<String>, Error> {
+	use crate::utils::*;
+
+	let raw_log = RawLog::from(log.clone());
+	let topic0 = log.topics[0];
+	println!("topic0 : {}", topic0);
+
+	macro_rules! handle_events {
+        ($topic0:ident, $events:ident, $log:ident, $raw_log:ident, $height:ident, $($ty:ty),+) => {
+            $(if $topic0 == <$ty>::signature() {
+				println!("signature enter {}", <$ty>::signature());
+                 let ev = <$ty>::decode_log(&$raw_log).expect("decode event");
+                //  log::debug!(target: "hyperspace_ethereum", "encountered event: {:?} at {}", ev.event_type(), ev.height());
+					println!("data : {}", serde_json::to_string(&ev)?);
+                    return Ok(Some(serde_json::to_string(&ev)?));
+            } else )+ {
+				// println!("signature did not {}", <$ty>::signature());
+                 log::warn!(
+                     target: "hyperspace_ethereum", "unknown event: {}",
+                       log.log_type.unwrap_or(format!("{:?}", $topic0))
+                 );
+                 return Ok(None)
+            }
+        };
+    }
+
+	handle_events!(
+		topic0,
+		event,
+		log,
+		raw_log,
+		height,
+		SendPacketFilter
 	)
 }
