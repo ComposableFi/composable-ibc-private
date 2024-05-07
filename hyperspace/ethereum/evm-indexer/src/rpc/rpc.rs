@@ -2,8 +2,7 @@ use crate::{
 	chains::chains::Chain,
 	configs::indexer_config::EVMIndexerConfig,
 	db::models::models::{
-		DatabaseBlock, DatabaseContract, DatabaseIBCEventData, DatabaseLog, DatabaseReceipt,
-		DatabaseTransaction,
+		DatabaseBlock, DatabaseContract, DatabaseFeeCollector, DatabaseIBCEventData, DatabaseLog, DatabaseReceipt, DatabaseTransaction
 	},
 	utils::format_small_number,
 };
@@ -30,22 +29,36 @@ pub struct Rpc {
 }
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
-	struct SendPacketEvent{
-		sequence: i64,
-		source_port: String,
-		source_channel: String,
-		source_port_indexed: String,
-		source_channel_indexed: String,
-		timeout_height : SendPacketTimeoutEvent,
-		timeout_timestamp: i64,
-		data: String,
-	}
+struct SendPacketEvent{
+	sequence: i64,
+	source_port: String,
+	source_channel: String,
+	source_port_indexed: String,
+	source_channel_indexed: String,
+	timeout_height : SendPacketTimeoutEvent,
+	timeout_timestamp: i64,
+	data: String,
+}
 
-	#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
-	struct SendPacketTimeoutEvent{
-		revision_number: i64,
-		revision_height: i64,
-	}
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+struct SendPacketTimeoutEvent{
+	revision_number: i64,
+	revision_height: i64,
+}
+
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+struct FeeCollectedEvent{
+	token : String,
+	from : String,
+	amount : String,
+}
+
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+struct FeeWithdrawnEvent{
+	token : String,
+	to : String,
+	amount : String,
+}
 
 impl Rpc {
 	pub async fn new(config: &EVMIndexerConfig) -> Result<Self> {
@@ -346,7 +359,7 @@ impl Rpc {
 		from_block: i64,
 		to_block: i64,
 		contract_addresses: &[Address],
-	) -> Result<Option<Vec<String>>> {
+	) -> Result<Option<Vec<DatabaseFeeCollector>>> {
 		let client = self.get_client();
 		println!("get_fee_collector_logs: {from_block}..{to_block} of {contract_addresses:?}");
 
@@ -363,7 +376,7 @@ impl Rpc {
 		let logs: Vec<Log> = serde_json::from_value(value)?;
 		println!("logs : {:?}", logs);
 
-		let mut db_ibc_events: Vec<String> = Vec::new();
+		let mut db_ibc_events: Vec<DatabaseFeeCollector> = Vec::new();
 
 		for log in logs {
 			if log.block_number.is_none() ||
@@ -378,8 +391,80 @@ impl Rpc {
 				continue
 			}
 
-			if let Ok(Some(s)) = parse_log(log.clone()) {
+			if let Ok(Some(s)) = parse_log_fee_withdrawn(log.clone()) {
 				println!("Fee collector log : {}", s);
+				let object : FeeWithdrawnEvent = serde_json::from_str(s.as_str()).unwrap();
+				println!("FeeWithdrawnEvent : {:?}", object);
+				let db_fee_collected = DatabaseFeeCollector{
+					token_address: object.token,
+					transaction_hash: log.transaction_hash.unwrap_or_default().to_string(),
+					address: object.to,
+					amount: object.amount,
+					is_withdrawn: true,
+				};
+				
+				db_ibc_events.push(db_fee_collected)
+			} else {
+				warn!("failed to parse a log at {}", log.block_number.unwrap().as_u64());
+			}
+		}
+
+		return Ok(Some(db_ibc_events))
+	}
+
+	pub async fn get_fee_collected_logs_from_ics20_transfer_bank(
+		&self,
+		from_block: i64,
+		to_block: i64,
+		contract_addresses: &[Address],
+	) -> Result<Option<Vec<DatabaseFeeCollector>>> {
+		let client = self.get_client();
+		println!("get_fee_collector_logs: {from_block}..{to_block} of {contract_addresses:?}");
+
+		let value = client
+			.request(
+				"eth_getLogs",
+				rpc_params![json!({
+					"fromBlock": format!("0x{:x}", from_block),
+					"toBlock": format!("0x{:x}", to_block),
+					"address": contract_addresses.iter().map(|x| format!("0x{:x}", x)).collect::<Vec<String>>(),
+				})],
+			)
+			.await?;
+		let logs: Vec<Log> = serde_json::from_value(value)?;
+		println!("logs : {:?}", logs);
+
+		let mut db_database_fee_collected: Vec<DatabaseFeeCollector> = Vec::new();
+
+		for log in logs {
+			if log.block_number.is_none() ||
+				log.log_index.is_none() ||
+				log.transaction_index.is_none()
+			{
+				continue
+			}
+
+			if log.removed == Some(true) {
+				warn!("log was removed: {:?}", log);
+				continue
+			}
+
+			if let Ok(Some(s)) = parse_log_fee_collected_from_transfer_bank(log.clone()) {
+				println!("Fee collected log from ics20 transfer bank: {}", s);
+				println!("_____________________________________________________________");
+				println!("FeeCollectedEvent : {}", s);
+				let object : FeeCollectedEvent = serde_json::from_str(s.as_str()).unwrap();
+				println!("FeeCollectedEvent : {:?}", object);
+				let db_fee_collected = DatabaseFeeCollector{
+					token_address: object.token,
+					transaction_hash: log.transaction_hash.unwrap_or_default().to_string(),
+					address: object.from,
+					amount: object.amount,
+					is_withdrawn: false,
+				};
+				println!("_____________________________________________________________");
+				
+
 				// db_ibc_events.push(DatabaseIBCEventData {
 				// 	block_number: log.block_number.unwrap().as_u64() as i64,
 				// 	event_data: serde_json::from_str(s.as_str()).unwrap(),
@@ -391,13 +476,13 @@ impl Rpc {
 				// 	event_index: log.log_index.unwrap().as_u64() as i64,
 				// 	raw_log: Json(log),
 				// })
-				db_ibc_events.push(s)
+				db_database_fee_collected.push(db_fee_collected)
 			} else {
 				warn!("failed to parse a log at {}", log.block_number.unwrap().as_u64());
 			}
 		}
 
-		return Ok(Some(db_ibc_events))
+		return Ok(Some(db_database_fee_collected))
 	}
 
 	fn get_client(&self) -> &HttpClient {
@@ -471,6 +556,79 @@ fn parse_log(log: Log) -> Result<Option<String>, Error> {
 		FeeWithdrawnFilter,
 		NativeFeeDepositedFilter,
 		RefunderTransferredFilter
+	)
+}
+
+fn parse_log_fee_withdrawn(log: Log) -> Result<Option<String>, Error> {
+	use crate::utils::*;
+
+	let raw_log = RawLog::from(log.clone());
+	let topic0 = log.topics[0];
+	println!("topic0 : {}", topic0);
+
+	macro_rules! handle_events {
+        ($topic0:ident, $events:ident, $log:ident, $raw_log:ident, $height:ident, $($ty:ty),+) => {
+            $(if $topic0 == <$ty>::signature() {
+				println!("signature enter {}", <$ty>::signature());
+                 let ev = <$ty>::decode_log(&$raw_log).expect("decode event");
+                //  log::debug!(target: "hyperspace_ethereum", "encountered event: {:?} at {}", ev.event_type(), ev.height());
+					println!("data : {}", serde_json::to_string(&ev)?);
+                    return Ok(Some(serde_json::to_string(&ev)?));
+            } else )+ {
+				// println!("signature did not {}", <$ty>::signature());
+                 log::warn!(
+                     target: "hyperspace_ethereum", "unknown event: {}",
+                       log.log_type.unwrap_or(format!("{:?}", $topic0))
+                 );
+                 return Ok(None)
+            }
+        };
+    }
+
+	handle_events!(
+		topic0,
+		event,
+		log,
+		raw_log,
+		height,
+		FeeWithdrawnFilter
+	)
+}
+
+
+fn parse_log_fee_collected_from_transfer_bank(log: Log) -> Result<Option<String>, Error> {
+	use crate::utils::*;
+
+	let raw_log = RawLog::from(log.clone());
+	let topic0 = log.topics[0];
+	println!("topic0 : {}", topic0);
+
+	macro_rules! handle_events {
+        ($topic0:ident, $events:ident, $log:ident, $raw_log:ident, $height:ident, $($ty:ty),+) => {
+            $(if $topic0 == <$ty>::signature() {
+				println!("signature enter {}", <$ty>::signature());
+                 let ev = <$ty>::decode_log(&$raw_log).expect("decode event");
+                //  log::debug!(target: "hyperspace_ethereum", "encountered event: {:?} at {}", ev.event_type(), ev.height());
+					println!("data : {}", serde_json::to_string(&ev)?);
+                    return Ok(Some(serde_json::to_string(&ev)?));
+            } else )+ {
+				// println!("signature did not {}", <$ty>::signature());
+                 log::warn!(
+                     target: "hyperspace_ethereum", "unknown event: {}",
+                       log.log_type.unwrap_or(format!("{:?}", $topic0))
+                 );
+                 return Ok(None)
+            }
+        };
+    }
+
+	handle_events!(
+		topic0,
+		event,
+		log,
+		raw_log,
+		height,
+		FeeCollectedFilter
 	)
 }
 
