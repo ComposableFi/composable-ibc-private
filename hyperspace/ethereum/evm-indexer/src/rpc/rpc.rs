@@ -60,6 +60,15 @@ struct FeeWithdrawnEvent{
 	amount : String,
 }
 
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+struct SendPacketData {
+    amount: String,
+    denom: String,
+    receiver: String,
+    sender: String,
+	// memo: String,
+}
+
 impl Rpc {
 	pub async fn new(config: &EVMIndexerConfig) -> Result<Self> {
 		info!("Starting EVM rpc service");
@@ -346,6 +355,15 @@ impl Rpc {
 				println!("sent_packet : {}", sent_packet);
 				let object : SendPacketEvent = serde_json::from_str(sent_packet.as_str()).unwrap();
 				println!("object : {:?}", object);
+
+				let hex_string = &object.data[2..];
+
+				let bytes = hex::decode(hex_string).unwrap();
+				// Convert bytes to a string
+				let json_string = String::from_utf8_lossy(&bytes);
+
+				let data: SendPacketData = serde_json::from_str(json_string.as_ref()).unwrap();
+				println!("SendPacketData : {:?}", data);
 				println!("_____________________________________________________________");
 			}
 			
