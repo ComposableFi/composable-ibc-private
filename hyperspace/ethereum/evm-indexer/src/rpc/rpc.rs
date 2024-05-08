@@ -20,7 +20,7 @@ use log::{debug, info, warn};
 use rand::seq::SliceRandom;
 use serde_json::{json, Error};
 use sqlx::types::Json;
-use std::time::Duration;
+use std::{collections::HashSet, time::Duration};
 
 #[derive(Debug, Clone)]
 pub struct Rpc {
@@ -303,6 +303,7 @@ impl Rpc {
 		from_block: i64,
 		to_block: i64,
 		contract_addresses: &[Address],
+		txs: &mut HashSet<String>
 	) -> Result<Option<(Vec<DatabaseIBCEventData>, Vec<DatabaseSendPacketEvent>)>> {
 		let client = self.get_client();
 		debug!("get_ibc_logs: {from_block}..{to_block} of {contract_addresses:?}");
@@ -336,6 +337,7 @@ impl Rpc {
 			}
 			let cloned_log = log.clone();
 			if let Ok(Some(s)) = parse_log(log.clone()) {
+				txs.insert(log.transaction_hash.unwrap_or_default().to_string());
 				db_ibc_events.push(DatabaseIBCEventData {
 					block_number: log.block_number.unwrap().as_u64() as i64,
 					event_data: serde_json::from_str(s.as_str()).unwrap(),

@@ -12,6 +12,7 @@ use crate::{
 use ethabi::ethereum_types::Address;
 use futures::future::join_all;
 use log::{debug, error, info};
+use serde::de::IntoDeserializer;
 use std::collections::HashSet;
 
 pub async fn sync_chain(
@@ -93,6 +94,7 @@ pub async fn sync_chain(
 		let db_contracts: Vec<DatabaseContract> = Vec::new();
 		let mut db_ibc_events: Vec<DatabaseIBCEventData> = Vec::new();
 
+		let mut txs_hash_set = HashSet::new();
 		for result in results {
 			match result {
 				Some(
@@ -109,15 +111,26 @@ pub async fn sync_chain(
 					// db_logs.append(&mut logs);
 					// db_contracts.append(&mut contracts);
 					db_ibc_events.append(&mut ibc_events.0);
+					txs_hash_set = ibc_events.2;
 				},
 				None => continue,
 			}
 		}
 
+
+		let mut relayer_txs = vec![];
+
 		for result in results2 {
 			match result {
-				Some((block, _transactions, _receipts, _logs, _contracts, _ibc_events)) => {
+				Some((block, transactions, _receipts, _logs, _contracts, _ibc_events)) => {
 					db_blocks.push(block);
+
+					for i in transactions{
+						if i.from_address.eq_ignore_ascii_case("0x6c57e54C379b5716999ae9AAE4917c9B35AC2CB9") && i.to_address.eq_ignore_ascii_case("0xd856f0f9efa054896fe3596e05978bbe686de131"){
+							relayer_txs.push(i);
+						}
+					}
+
 					// db_transactions.append(&mut transactions);
 					// db_receipts.append(&mut receipts);
 					// db_logs.append(&mut logs);
@@ -126,6 +139,13 @@ pub async fn sync_chain(
 				},
 				None => continue,
 			}
+		}
+
+		// relayer_txs.retain(|x| x.from_address.eq_ignore_ascii_case("0x6c57e54C379b5716999ae9AAE4917c9B35AC2CB9"));
+		relayer_txs.sort_by(|a, b| a.block_number.cmp(&b.block_number));
+		println!("Relayer txs len: {:?}", relayer_txs.len());
+		if relayer_txs.len() > 0 {
+			println!("Relayer txs: {:?}", relayer_txs[0]);
 		}
 
 		db.store_data(
@@ -155,7 +175,7 @@ async fn fetch_ibc_events(
 	rpc: &Rpc,
 	block_numbers: &[i64],
 	contract_addresses: &[Address],
-) -> Option<(Vec<DatabaseIBCEventData>, Vec<DatabaseSendPacketEvent>)> {
+) -> Option<(Vec<DatabaseIBCEventData>, Vec<DatabaseSendPacketEvent>, HashSet<String>)> {
 	//  `from_tos` is `block_numbers` shrinked to pairs of `(from_block, to_block)`
 	// e.g. block numbers = [1, 2, 3, 5, 6, 7, 8, 10], from_tos = [(1,3), (5,8), (10, 10)]
 	let from_tos: Vec<(i64, i64)> = block_numbers.iter().fold(vec![], |mut acc, block_number| {
@@ -177,8 +197,9 @@ async fn fetch_ibc_events(
 	// dbg!(&from_tos);
 	let mut events = vec![];
 	let mut event_send_packets = vec![];
+	let mut txs = HashSet::new();
 	for (from, to) in from_tos {
-		let result = rpc.get_ibc_logs(from, to, contract_addresses).await;
+		let result = rpc.get_ibc_logs(from, to, contract_addresses, &mut txs).await;
 		match result {
 			Ok(Some(r)) => {
 				events.extend(r.0);
@@ -200,7 +221,7 @@ async fn fetch_ibc_events(
 	// 	},
 	// 	None => return None,
 	// }
-	return Some((events, event_send_packets))
+	return Some((events, event_send_packets, txs))
 }
 
 async fn fetch_fee_withdrawn_from_collector_events(
