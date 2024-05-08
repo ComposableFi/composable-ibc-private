@@ -369,3 +369,23 @@ pub struct DatabaseFeeCollector {
 	pub amount : String,
 	pub is_withdrawn: bool, //if true, the address is the one who withdraw the fee, if false, the address is the one who paid the fee
 }
+
+
+#[derive(Debug, Clone, FieldCount)]
+pub struct DatabaseSendPacketEvent {
+	pub transaction_hash: String,
+	pub sequence: i64,
+	pub source_port: String,
+    pub source_channel: String,
+    pub source_port_indexed: String,
+    pub source_channel_indexed: String,
+	pub timeout_revision_number: i64,
+	pub timeout_revision_height: i64,
+	pub timeout_timestamp: i64,
+    pub data: String,
+	pub amount: String,
+    pub denom: String,
+    pub receiver: String,
+    pub sender: String,
+    pub memo: String,
+}

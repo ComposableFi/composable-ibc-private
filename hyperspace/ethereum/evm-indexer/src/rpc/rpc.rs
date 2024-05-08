@@ -2,7 +2,7 @@ use crate::{
 	chains::chains::Chain,
 	configs::indexer_config::EVMIndexerConfig,
 	db::models::models::{
-		DatabaseBlock, DatabaseContract, DatabaseFeeCollector, DatabaseIBCEventData, DatabaseLog, DatabaseReceipt, DatabaseTransaction
+		DatabaseBlock, DatabaseContract, DatabaseFeeCollector, DatabaseIBCEventData, DatabaseLog, DatabaseReceipt, DatabaseSendPacketEvent, DatabaseTransaction
 	},
 	utils::format_small_number,
 };
@@ -66,7 +66,7 @@ struct SendPacketData {
     denom: String,
     receiver: String,
     sender: String,
-	// memo: String,
+	memo: Option<String>,
 }
 
 impl Rpc {
@@ -303,7 +303,7 @@ impl Rpc {
 		from_block: i64,
 		to_block: i64,
 		contract_addresses: &[Address],
-	) -> Result<Option<Vec<DatabaseIBCEventData>>> {
+	) -> Result<Option<(Vec<DatabaseIBCEventData>, Vec<DatabaseSendPacketEvent>)>> {
 		let client = self.get_client();
 		debug!("get_ibc_logs: {from_block}..{to_block} of {contract_addresses:?}");
 
@@ -320,6 +320,7 @@ impl Rpc {
 		let logs: Vec<Log> = serde_json::from_value(value)?;
 
 		let mut db_ibc_events: Vec<DatabaseIBCEventData> = Vec::new();
+		let mut db_send_packets: Vec<DatabaseSendPacketEvent> = Vec::new();
 
 		for log in logs {
 			if log.block_number.is_none() ||
@@ -365,11 +366,28 @@ impl Rpc {
 				let data: SendPacketData = serde_json::from_str(json_string.as_ref()).unwrap();
 				println!("SendPacketData : {:?}", data);
 				println!("_____________________________________________________________");
+				let db_send_packet_event = DatabaseSendPacketEvent{
+					transaction_hash: cloned_log.transaction_hash.unwrap_or_default().to_string(),
+					sequence: object.sequence,
+					source_port: object.source_port,
+					source_channel: object.source_channel,
+					source_port_indexed: object.source_port_indexed,
+					source_channel_indexed: object.source_channel_indexed,
+					timeout_revision_number: object.timeout_height.revision_number,
+					timeout_revision_height: object.timeout_height.revision_height,
+					timeout_timestamp: object.timeout_timestamp,
+					data: object.data,
+					amount: data.amount,
+					denom: data.denom,
+					receiver: data.receiver,
+					sender: data.sender,
+					memo: data.memo.unwrap_or_default(),
+				};
+				db_send_packets.push(db_send_packet_event);
 			}
-			
 		}
 
-		return Ok(Some(db_ibc_events))
+		return Ok(Some((db_ibc_events, db_send_packets)))
 	}
 
 	pub async fn get_fee_collector_logs(
