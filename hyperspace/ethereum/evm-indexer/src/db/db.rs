@@ -234,15 +234,15 @@ impl Database {
 		Ok(())
 	}
 
-	async fn store_relayertransactions(&self, transactions: &Vec<RelayerTransaction>) -> Result<()> {
+	async fn store_relayertransactions(&self, relayertransactions: &Vec<RelayerTransaction>) -> Result<()> {
 		let connection = self.get_connection();
 
-		let chunks = get_chunks(transactions.len(), DatabaseTransaction::field_count());
+		let chunks = get_chunks(relayertransactions.len(), RelayerTransaction::field_count());
 
 		for (start, end) in chunks {
 			let mut query_builder = QueryBuilder::new("INSERT INTO relayertransactions (block_hash, block_number, chain, from_address, gas, gas_price, fee_usd, max_priority_fee_per_gas, max_fee_per_gas, hash, input, method, nonce, timestamp, to_address, transaction_index, transaction_type, value) ");
 
-			query_builder.push_values(&transactions[start..end], |mut row, transaction| {
+			query_builder.push_values(&relayertransactions[start..end], |mut row, transaction| {
 				row.push_bind(transaction.block_hash.clone())
 					.push_bind(transaction.block_number)
 					.push_bind(transaction.chain.clone())
@@ -274,15 +274,15 @@ impl Database {
 		Ok(())
 	}
 
-	async fn store_feecollectors(&self, transactions: &Vec<DatabaseFeeCollector>) -> Result<()> {
+	async fn store_feecollectors(&self, fee_collector_events: &Vec<DatabaseFeeCollector>) -> Result<()> {
 		let connection = self.get_connection();
 
-		let chunks = get_chunks(transactions.len(), DatabaseTransaction::field_count());
+		let chunks = get_chunks(fee_collector_events.len(), DatabaseFeeCollector::field_count());
 
 		for (start, end) in chunks {
 			let mut query_builder = QueryBuilder::new("INSERT INTO feecollectors (token_address, transaction_hash, address, amount, timestamp, is_withdrawn) ");
 
-			query_builder.push_values(&transactions[start..end], |mut row, transaction| {
+			query_builder.push_values(&fee_collector_events[start..end], |mut row, transaction| {
 				row.push_bind(transaction.token_address.clone())
 					.push_bind(transaction.transaction_hash)
 					.push_bind(transaction.address.clone())
