@@ -22,8 +22,6 @@ async fn fetch_cryptocurrency_data(api_key: &str) -> Result<String, reqwest::Err
 	
     let mut query_params = HashMap::new();
     query_params.insert("symbol", "ETH");
-    // query_params.insert("limit", "5000");
-    // query_params.insert("convert", "USD");
 
     url.set_query(Some(&query_params.iter().map(|(k, v)| format!("{}={}", k, v)).collect::<Vec<_>>().join("&")));
 
@@ -54,27 +52,13 @@ struct Cryptocurrency {
 async fn main() {
 	dotenv().ok();
 
-	// let data = fetch_cryptocurrency_data(API_KEY).await;
-	// println!("{:?}", data);
-	// let str_cmc_data = data.unwrap();
-	// let data: serde_json::Value = serde_json::from_str(&str_cmc_data).unwrap();
-	// let x = &data["data"]["ETH"][0]["quote"]["USD"]["price"];
-	// println!("{:?}", x);
-	// if let Some(price) = data["data"]["ETH"][0]["quote"]["USD"]["price"].as_f64() {
-    //     println!("The price is: {}", price);
-    // } else {
-    //     println!("Price not found");
-    // }
-	
 	let mut eth_price = Cryptocurrency {
 		name: "ETH".to_string(),
 		price: price_from_cmc_data().await.unwrap(),
 		last_timestamp: Utc::now().timestamp(),
 	};
+
 	println!("{:?}", eth_price);
-
-	
-
 
 	let log = SimpleLogger::new().with_level(LevelFilter::Info);
 
@@ -115,14 +99,7 @@ async fn main() {
 			if eth_price.last_timestamp < Utc::now().timestamp() - 60 * 60 {
 				eth_price.price = price_from_cmc_data().await.unwrap();
 				eth_price.last_timestamp = Utc::now().timestamp();
-				println!("___________________________________________________________");
-				println!("___________________________________________________________");
-				println!("___________________________________________________________");
-				println!("{:?}", eth_price);
-				println!("___________________________________________________________");
-				println!("___________________________________________________________");
-				println!("___________________________________________________________");
-
+				println!("new eth price {:?}", eth_price);
 			}
 			indexer::sync_chain(&rpc, &db, &mut config, &mut indexed_blocks, from_block, eth_price.price).await;
 			sleep(Duration::from_millis(50)).await;

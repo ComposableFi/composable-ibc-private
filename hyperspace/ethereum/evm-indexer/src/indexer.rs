@@ -263,15 +263,6 @@ async fn fetch_ibc_events(
 			_ => {},
 		}
 	}
-	// match receipts_data {
-	// 	Some((mut receipts, mut logs, mut contracts, mut ibc_events)) => {
-	// 		db_receipts.append(&mut receipts);
-	// 		db_logs.append(&mut logs);
-	// 		db_contracts.append(&mut contracts);
-	// 		db_ibc_events.append(&mut ibc_events);
-	// 	},
-	// 	None => return None,
-	// }
 	return Some((events, event_send_packets, txs))
 }
 
@@ -311,15 +302,6 @@ async fn fetch_fee_withdrawn_from_collector_events(
 			_ => {},
 		}
 	}
-	// match receipts_data {
-	// 	Some((mut receipts, mut logs, mut contracts, mut ibc_events)) => {
-	// 		db_receipts.append(&mut receipts);
-	// 		db_logs.append(&mut logs);
-	// 		db_contracts.append(&mut contracts);
-	// 		db_ibc_events.append(&mut ibc_events);
-	// 	},
-	// 	None => return None,
-	// }
 	return Some(events)
 }
 
@@ -359,15 +341,6 @@ async fn fetch_fee_collected_events_from_cs20_transfer_bank(
 			_ => {},
 		}
 	}
-	// match receipts_data {
-	// 	Some((mut receipts, mut logs, mut contracts, mut ibc_events)) => {
-	// 		db_receipts.append(&mut receipts);
-	// 		db_logs.append(&mut logs);
-	// 		db_contracts.append(&mut contracts);
-	// 		db_ibc_events.append(&mut ibc_events);
-	// 	},
-	// 	None => return None,
-	// }
 	return Some(events)
 }
 
