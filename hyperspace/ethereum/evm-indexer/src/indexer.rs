@@ -95,6 +95,8 @@ pub async fn sync_chain(
 		let db_contracts: Vec<DatabaseContract> = Vec::new();
 		let mut db_ibc_events: Vec<DatabaseIBCEventData> = Vec::new();
 
+		let mut db_send_packet_events: Vec<DatabaseSendPacketEvent> = Vec::new();
+
 		let mut txs_hash_set = HashSet::new();
 		for result in results {
 			match result {
@@ -112,6 +114,7 @@ pub async fn sync_chain(
 					// db_logs.append(&mut logs);
 					// db_contracts.append(&mut contracts);
 					db_ibc_events.append(&mut ibc_events.0);
+					db_send_packet_events.append(&mut ibc_events.1);
 					txs_hash_set = ibc_events.2;
 				},
 				None => continue,
