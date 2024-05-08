@@ -208,6 +208,55 @@ impl DatabaseTransaction {
 }
 
 #[derive(Debug, Clone, FieldCount)]
+pub struct RelayerTransaction {
+	pub block_hash: String,
+	pub block_number: i64,
+	pub chain: String,
+	pub from_address: String,
+	pub gas: String,
+	pub gas_price: String,
+	pub fee_usd: String,
+	pub max_priority_fee_per_gas: String,
+	pub max_fee_per_gas: String,
+	pub hash: String,
+	pub input: String,
+	pub method: String,
+	pub nonce: String,
+	pub timestamp: String,
+	pub to_address: String,
+	pub transaction_index: i64,
+	pub transaction_type: i64,
+	pub value: String,
+}
+
+impl RelayerTransaction{
+	pub fn new(db_tx: DatabaseTransaction, eth_price: f64) -> Self{
+		let fee_usd = (db_tx.gas_price.parse::<f64>().unwrap_or_default() * db_tx.gas.parse::<f64>().unwrap_or_default() / 1e18) * eth_price;
+		Self{
+			block_hash: db_tx.block_hash,
+			block_number: db_tx.block_number,
+			chain: db_tx.chain,
+			from_address: db_tx.from_address,
+			gas: db_tx.gas,
+			gas_price: db_tx.gas_price,
+			fee_usd: fee_usd.to_string(),
+			max_priority_fee_per_gas: db_tx.max_priority_fee_per_gas,
+			max_fee_per_gas: db_tx.max_fee_per_gas,
+			hash: db_tx.hash,
+			input: db_tx.input,
+			method: db_tx.method,
+			nonce: db_tx.nonce,
+			timestamp: db_tx.timestamp,
+			to_address: db_tx.to_address,
+			transaction_index: db_tx.transaction_index,
+			transaction_type: db_tx.transaction_type,
+			value: db_tx.value,
+		}
+
+	}
+}
+
+#[derive(Debug, Clone, FieldCount)]
 pub struct DatabaseReceipt {
 	pub contract_address: Option<String>,
 	pub cumulative_gas_used: String,

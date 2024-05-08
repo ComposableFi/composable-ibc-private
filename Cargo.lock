@@ -4065,6 +4065,7 @@ dependencies = [
  "anyhow",
  "array-bytes 6.1.0",
  "async-trait",
+ "chrono",
  "clap 4.4.3",
  "dotenv",
  "ethabi",
