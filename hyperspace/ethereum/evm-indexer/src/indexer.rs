@@ -4,7 +4,7 @@ use crate::{
 	db::{
 		db::Database,
 		models::models::{
-			DatabaseBlock, DatabaseChainIndexedState, DatabaseContract, DatabaseFeeCollector, DatabaseIBCEventData, DatabaseLog, DatabaseReceipt, DatabaseTransaction
+			DatabaseBlock, DatabaseChainIndexedState, DatabaseContract, DatabaseFeeCollector, DatabaseIBCEventData, DatabaseLog, DatabaseReceipt, DatabaseSendPacketEvent, DatabaseTransaction
 		},
 	},
 	rpc::rpc::Rpc,
@@ -108,7 +108,7 @@ pub async fn sync_chain(
 					// db_receipts.append(&mut receipts);
 					// db_logs.append(&mut logs);
 					// db_contracts.append(&mut contracts);
-					db_ibc_events.append(&mut ibc_events);
+					db_ibc_events.append(&mut ibc_events.0);
 				},
 				None => continue,
 			}
@@ -155,7 +155,7 @@ async fn fetch_ibc_events(
 	rpc: &Rpc,
 	block_numbers: &[i64],
 	contract_addresses: &[Address],
-) -> Option<Vec<DatabaseIBCEventData>> {
+) -> Option<(Vec<DatabaseIBCEventData>, Vec<DatabaseSendPacketEvent>)> {
 	//  `from_tos` is `block_numbers` shrinked to pairs of `(from_block, to_block)`
 	// e.g. block numbers = [1, 2, 3, 5, 6, 7, 8, 10], from_tos = [(1,3), (5,8), (10, 10)]
 	let from_tos: Vec<(i64, i64)> = block_numbers.iter().fold(vec![], |mut acc, block_number| {
@@ -176,10 +176,14 @@ async fn fetch_ibc_events(
 	});
 	// dbg!(&from_tos);
 	let mut events = vec![];
+	let mut event_send_packets = vec![];
 	for (from, to) in from_tos {
 		let result = rpc.get_ibc_logs(from, to, contract_addresses).await;
 		match result {
-			Ok(Some(r)) => events.extend(r),
+			Ok(Some(r)) => {
+				events.extend(r.0);
+				event_send_packets.extend(r.1);
+			},
 			Err(e) => {
 				error!("Error fetching IBC events: {:?}", e);
 				return None
@@ -196,7 +200,7 @@ async fn fetch_ibc_events(
 	// 	},
 	// 	None => return None,
 	// }
-	return Some(events)
+	return Some((events, event_send_packets))
 }
 
 async fn fetch_fee_withdrawn_from_collector_events(
