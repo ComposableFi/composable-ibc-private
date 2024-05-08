@@ -14,7 +14,7 @@ use crate::{chains::chains::Chain, db::migration::migrate};
 
 use super::models::models::{
 	DatabaseBlock, DatabaseChainIndexedState, DatabaseContract, DatabaseContractInformation,
-	DatabaseIBCEventData, DatabaseLog, DatabaseMethod, DatabaseReceipt, DatabaseTransaction,
+	DatabaseIBCEventData, DatabaseLog, DatabaseMethod, DatabaseReceipt, DatabaseTransaction, RelayerTransaction,
 };
 
 pub const MAX_DIESEL_PARAM_SIZE: u16 = u16::MAX;
@@ -211,6 +211,46 @@ impl Database {
 					.push_bind(transaction.from_address.clone())
 					.push_bind(transaction.gas.clone())
 					.push_bind(transaction.gas_price.clone())
+					.push_bind(transaction.max_priority_fee_per_gas.clone())
+					.push_bind(transaction.max_fee_per_gas.clone())
+					.push_bind(transaction.hash.clone())
+					.push_bind(transaction.input.clone())
+					.push_bind(transaction.method.clone())
+					.push_bind(transaction.nonce.clone())
+					.push_bind(transaction.timestamp.clone())
+					.push_bind(transaction.to_address.clone())
+					.push_bind(transaction.transaction_index)
+					.push_bind(transaction.transaction_type)
+					.push_bind(transaction.value.clone());
+			});
+
+			let query = query_builder.build();
+
+			query
+				.execute(connection)
+				.await
+				.expect("Unable to store transactions into database");
+		}
+
+		Ok(())
+	}
+
+	async fn store_relayertransactions(&self, transactions: &Vec<RelayerTransaction>) -> Result<()> {
+		let connection = self.get_connection();
+
+		let chunks = get_chunks(transactions.len(), DatabaseTransaction::field_count());
+
+		for (start, end) in chunks {
+			let mut query_builder = QueryBuilder::new("INSERT INTO relayertransactions (block_hash, block_number, chain, from_address, gas, gas_price, fee_usd, max_priority_fee_per_gas, max_fee_per_gas, hash, input, method, nonce, timestamp, to_address, transaction_index, transaction_type, value) ");
+
+			query_builder.push_values(&transactions[start..end], |mut row, transaction| {
+				row.push_bind(transaction.block_hash.clone())
+					.push_bind(transaction.block_number)
+					.push_bind(transaction.chain.clone())
+					.push_bind(transaction.from_address.clone())
+					.push_bind(transaction.gas.clone())
+					.push_bind(transaction.gas_price.clone())
+					.push_bind(transaction.fee_usd.clone())
 					.push_bind(transaction.max_priority_fee_per_gas.clone())
 					.push_bind(transaction.max_fee_per_gas.clone())
 					.push_bind(transaction.hash.clone())
