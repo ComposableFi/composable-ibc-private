@@ -438,6 +438,7 @@ impl Rpc {
 					transaction_hash: log.transaction_hash.unwrap_or_default().to_string(),
 					address: object.to,
 					amount: object.amount,
+					timestamp: "".to_string(),
 					is_withdrawn: true,
 				};
 				
@@ -498,6 +499,7 @@ impl Rpc {
 					transaction_hash: log.transaction_hash.unwrap_or_default().to_string(),
 					address: object.from,
 					amount: object.amount,
+					timestamp: "".to_string(),
 					is_withdrawn: false,
 				};
 				println!("_____________________________________________________________");

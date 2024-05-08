@@ -13,7 +13,7 @@ use ethabi::ethereum_types::Address;
 use futures::future::join_all;
 use log::{debug, error, info};
 use serde::de::IntoDeserializer;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 pub async fn sync_chain(
 	rpc: &Rpc,
@@ -120,13 +120,14 @@ pub async fn sync_chain(
 
 
 		let mut relayer_txs = vec![];
-
+		let mut all_txs = HashMap::new();
 		for result in results2 {
 			match result {
 				Some((block, transactions, _receipts, _logs, _contracts, _ibc_events)) => {
 					db_blocks.push(block);
 
 					for i in transactions{
+						all_txs.insert(i.hash.clone(), i.clone());
 						if i.from_address.eq_ignore_ascii_case("0x6c57e54C379b5716999ae9AAE4917c9B35AC2CB9") && i.to_address.eq_ignore_ascii_case("0xd856f0f9efa054896fe3596e05978bbe686de131"){
 							relayer_txs.push(i);
 						}
@@ -149,9 +150,48 @@ pub async fn sync_chain(
 			println!("Relayer txs: {:?}", relayer_txs[0]);
 		}
 
-		let x = relayer_txs.into_iter().map(|x| {
-			RelayerTransaction::new(x, eth_price_usd)
+		let relayer_txs = relayer_txs.into_iter().map(|x| {
+			RelayerTransaction::new(x.clone(), eth_price_usd)
 		}).collect::<Vec<RelayerTransaction>>();
+
+		let mut fee_collector = vec![];
+		for fee_withdrawn in results3_fee_collector{
+			match fee_withdrawn {
+				Some(fee_withdrawn) => {
+					for mut i in fee_withdrawn{
+						//need to get a timestamp for this event bz log does not contains timestamp
+						let db_tx = all_txs.get(&i.transaction_hash);
+						match db_tx {
+							Some(db_tx) => {
+								i.timestamp = db_tx.timestamp.clone();
+							},
+							None => continue,
+						}
+						fee_collector.push(i);
+					}
+				},
+				None => continue,
+			}
+		}
+
+		for fee_collected in results4_fee_collected_from_ics20_transfer_bank{
+			match fee_collected {
+				Some(fee_collected) => {
+					for mut i in fee_collected{
+						//need to get a timestamp for this event bz log does not contains timestamp
+						let db_tx = all_txs.get(&i.transaction_hash);
+						match db_tx {
+							Some(db_tx) => {
+								i.timestamp = db_tx.timestamp.clone();
+							},
+							None => continue,
+						}
+						fee_collector.push(i);
+					}
+				},
+				None => continue,
+			}
+		}
 
 		db.store_data(
 			&db_blocks,

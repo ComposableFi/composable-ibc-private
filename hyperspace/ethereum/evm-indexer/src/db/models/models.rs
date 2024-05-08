@@ -416,6 +416,7 @@ pub struct DatabaseFeeCollector {
 	pub transaction_hash: String,
 	pub address: String, //this address is the address of who paid the fee or who withdraw the fee depends on the is_withdrawn field
 	pub amount : String,
+	pub timestamp: String,
 	pub is_withdrawn: bool, //if true, the address is the one who withdraw the fee, if false, the address is the one who paid the fee
 }
 

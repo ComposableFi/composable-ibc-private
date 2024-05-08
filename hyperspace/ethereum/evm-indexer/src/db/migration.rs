@@ -11,6 +11,7 @@ const MIGRATION_PATHS: &[&str] = &[
 const MIGRATIONS: &[&str] = &[
 	include_str!("../../migrations/20230227201309_create_tables.sql"),
 	include_str!("../../migrations/20240325142500_token_prices.sql"),
+	include_str!("../../migrations/20240508201309_create_tables.sql"),
 ];
 
 pub async fn migrate(db_conn: &Pool<Postgres>) -> Result<(), sqlx::Error> {
