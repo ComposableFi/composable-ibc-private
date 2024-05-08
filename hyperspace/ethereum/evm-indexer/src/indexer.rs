@@ -4,7 +4,7 @@ use crate::{
 	db::{
 		db::Database,
 		models::models::{
-			DatabaseBlock, DatabaseChainIndexedState, DatabaseContract, DatabaseFeeCollector, DatabaseIBCEventData, DatabaseLog, DatabaseReceipt, DatabaseSendPacketEvent, DatabaseTransaction
+			DatabaseBlock, DatabaseChainIndexedState, DatabaseContract, DatabaseFeeCollector, DatabaseIBCEventData, DatabaseLog, DatabaseReceipt, DatabaseSendPacketEvent, DatabaseTransaction, RelayerTransaction
 		},
 	},
 	rpc::rpc::Rpc,
@@ -21,6 +21,7 @@ pub async fn sync_chain(
 	config: &EVMIndexerConfig,
 	indexed_blocks: &mut HashSet<i64>,
 	from_block: i64,
+	eth_price_usd: f64,
 ) {
 	let db_state = DatabaseChainIndexedState {
 		chain: config.chain.name.to_string(),
@@ -147,6 +148,10 @@ pub async fn sync_chain(
 		if relayer_txs.len() > 0 {
 			println!("Relayer txs: {:?}", relayer_txs[0]);
 		}
+
+		let x = relayer_txs.into_iter().map(|x| {
+			RelayerTransaction::new(x, eth_price_usd)
+		}).collect::<Vec<RelayerTransaction>>();
 
 		db.store_data(
 			&db_blocks,
