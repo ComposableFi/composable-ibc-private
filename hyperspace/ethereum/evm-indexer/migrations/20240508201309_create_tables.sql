@@ -17,15 +17,31 @@ CREATE TABLE relayertransactions (
   transaction_index BIGINT NOT NULL,
   transaction_type BIGINT,
   value TEXT NOT NULL,
-  CONSTRAINT transactions_pkey PRIMARY KEY (hash)
+  CONSTRAINT relayertransactions_pkey PRIMARY KEY (hash)
 );
 
-CREATE INDEX IF NOT EXISTS transactions_by_block_number ON transactions (block_number DESC);
+CREATE INDEX IF NOT EXISTS relayertransactions_by_block_number ON relayertransactions (block_number DESC);
 
-CREATE INDEX IF NOT EXISTS transactions_by_sender ON transactions (from_address); --; -- STORING (to_address);
+CREATE INDEX IF NOT EXISTS relayertransactions_by_sender ON relayertransactions (from_address); --; -- STORING (to_address);
 
-CREATE INDEX IF NOT EXISTS transactions_by_receiver ON transactions (to_address); --; -- STORING (from_address);
+CREATE INDEX IF NOT EXISTS relayertransactions_by_receiver ON relayertransactions (to_address); --; -- STORING (from_address);
 
-CREATE INDEX IF NOT EXISTS transactions_by_chain ON transactions (chain);
+CREATE INDEX IF NOT EXISTS relayertransactions_by_chain ON relayertransactions (chain);
 
-CREATE INDEX IF NOT EXISTS transactions_by_timestamp ON transactions (timestamp DESC);
+CREATE INDEX IF NOT EXISTS relayertransactions_by_timestamp ON relayertransactions (timestamp DESC);
+
+CREATE TABLE feecollectors (
+  token_address TEXT NOT NULL,
+  transaction_hash TEXT NOT NULL,
+  address TEXT NOT NULL,
+  amount TEXT NOT NULL,
+  timestamp TEXT NOT NULL,
+  is_withdrawn TEXT NOT NULL,
+  CONSTRAINT feecollectors_pkey PRIMARY KEY (transaction_hash)
+);
+
+CREATE INDEX IF NOT EXISTS feecollectors_by_timestamp ON feecollectors (timestamp DESC);
+
+CREATE INDEX IF NOT EXISTS feecollectors_by_address ON feecollectors (address);
+
+CREATE INDEX IF NOT EXISTS feecollectors_by_receiver ON feecollectors (token_address);
