@@ -13,8 +13,7 @@ use sqlx::{
 use crate::{chains::chains::Chain, db::migration::migrate};
 
 use super::models::models::{
-	DatabaseBlock, DatabaseChainIndexedState, DatabaseContract, DatabaseContractInformation,
-	DatabaseIBCEventData, DatabaseLog, DatabaseMethod, DatabaseReceipt, DatabaseTransaction, RelayerTransaction,
+	DatabaseBlock, DatabaseChainIndexedState, DatabaseContract, DatabaseContractInformation, DatabaseFeeCollector, DatabaseIBCEventData, DatabaseLog, DatabaseMethod, DatabaseReceipt, DatabaseTransaction, RelayerTransaction
 };
 
 pub const MAX_DIESEL_PARAM_SIZE: u16 = u16::MAX;
@@ -269,7 +268,35 @@ impl Database {
 			query
 				.execute(connection)
 				.await
-				.expect("Unable to store transactions into database");
+				.expect("Unable to store relayertransactions into database");
+		}
+
+		Ok(())
+	}
+
+	async fn store_feecollectors(&self, transactions: &Vec<DatabaseFeeCollector>) -> Result<()> {
+		let connection = self.get_connection();
+
+		let chunks = get_chunks(transactions.len(), DatabaseTransaction::field_count());
+
+		for (start, end) in chunks {
+			let mut query_builder = QueryBuilder::new("INSERT INTO feecollectors (token_address, transaction_hash, address, amount, timestamp, is_withdrawn) ");
+
+			query_builder.push_values(&transactions[start..end], |mut row, transaction| {
+				row.push_bind(transaction.token_address.clone())
+					.push_bind(transaction.transaction_hash)
+					.push_bind(transaction.address.clone())
+					.push_bind(transaction.amount.clone())
+					.push_bind(transaction.timestamp.clone())
+					.push_bind(transaction.is_withdrawn);
+			});
+
+			let query = query_builder.build();
+
+			query
+				.execute(connection)
+				.await
+				.expect("Unable to store relayertransactions into database");
 		}
 
 		Ok(())
