@@ -13,7 +13,7 @@ use sqlx::{
 use crate::{chains::chains::Chain, db::migration::migrate};
 
 use super::models::models::{
-	DatabaseBlock, DatabaseChainIndexedState, DatabaseContract, DatabaseContractInformation, DatabaseFeeCollector, DatabaseIBCEventData, DatabaseLog, DatabaseMethod, DatabaseReceipt, DatabaseTransaction, RelayerTransaction
+	DatabaseBlock, DatabaseChainIndexedState, DatabaseContract, DatabaseContractInformation, DatabaseFeeCollector, DatabaseIBCEventData, DatabaseLog, DatabaseMethod, DatabaseReceipt, DatabaseSendPacketEvent, DatabaseTransaction, RelayerTransaction
 };
 
 pub const MAX_DIESEL_PARAM_SIZE: u16 = u16::MAX;
@@ -289,6 +289,43 @@ impl Database {
 					.push_bind(transaction.amount.clone())
 					.push_bind(transaction.timestamp.clone())
 					.push_bind(transaction.is_withdrawn);
+			});
+
+			let query = query_builder.build();
+
+			query
+				.execute(connection)
+				.await
+				.expect("Unable to store relayertransactions into database");
+		}
+
+		Ok(())
+	}
+
+	async fn store_sendpacketevents(&self, sendpacketevents: &Vec<DatabaseSendPacketEvent>) -> Result<()> {
+		let connection = self.get_connection();
+
+		let chunks = get_chunks(sendpacketevents.len(), DatabaseSendPacketEvent::field_count());
+
+		for (start, end) in chunks {
+			let mut query_builder = QueryBuilder::new("INSERT INTO feecollectors (transaction_hash, sequence, source_port, source_channel, source_port_indexed, source_channel_indexed, timeout_revision_number, timeout_revision_height, timeout_timestamp, data, amount, denom, receiver, sender, memo) ");
+
+			query_builder.push_values(&sendpacketevents[start..end], |mut row, transaction| {
+				row.push_bind(transaction.transaction_hash.clone())
+					.push_bind(transaction.sequence)
+					.push_bind(transaction.source_port.clone())
+					.push_bind(transaction.source_channel.clone())
+					.push_bind(transaction.source_port_indexed.clone())
+					.push_bind(transaction.source_channel_indexed.clone())
+					.push_bind(transaction.timeout_revision_number)
+					.push_bind(transaction.timeout_revision_height)
+					.push_bind(transaction.timeout_timestamp)
+					.push_bind(transaction.data.clone())
+					.push_bind(transaction.amount.clone())
+					.push_bind(transaction.denom.clone())
+					.push_bind(transaction.receiver.clone())
+					.push_bind(transaction.sender.clone())
+					.push_bind(transaction.memo);
 			});
 
 			let query = query_builder.build();
