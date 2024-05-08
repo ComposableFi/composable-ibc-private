@@ -208,7 +208,7 @@ impl DatabaseTransaction {
 }
 
 #[derive(Debug, Clone, FieldCount)]
-pub struct RelayerTransaction {
+pub struct DatabaseRelayerTransaction {
 	pub block_hash: String,
 	pub block_number: i64,
 	pub chain: String,
@@ -229,7 +229,7 @@ pub struct RelayerTransaction {
 	pub value: String,
 }
 
-impl RelayerTransaction{
+impl DatabaseRelayerTransaction{
 	pub fn new(db_tx: DatabaseTransaction, eth_price: f64) -> Self{
 		let fee_usd = (db_tx.gas_price.parse::<f64>().unwrap_or_default() * db_tx.gas.parse::<f64>().unwrap_or_default() / 1e18) * eth_price;
 		Self{

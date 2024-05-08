@@ -4,7 +4,7 @@ use crate::{
 	db::{
 		db::Database,
 		models::models::{
-			DatabaseBlock, DatabaseChainIndexedState, DatabaseContract, DatabaseFeeCollector, DatabaseIBCEventData, DatabaseLog, DatabaseReceipt, DatabaseSendPacketEvent, DatabaseTransaction, RelayerTransaction
+			DatabaseBlock, DatabaseChainIndexedState, DatabaseContract, DatabaseFeeCollector, DatabaseIBCEventData, DatabaseLog, DatabaseReceipt, DatabaseSendPacketEvent, DatabaseTransaction, DatabaseRelayerTransaction
 		},
 	},
 	rpc::rpc::Rpc,
@@ -154,8 +154,8 @@ pub async fn sync_chain(
 		}
 
 		let relayer_txs = relayer_txs.into_iter().map(|x| {
-			RelayerTransaction::new(x.clone(), eth_price_usd)
-		}).collect::<Vec<RelayerTransaction>>();
+			DatabaseRelayerTransaction::new(x.clone(), eth_price_usd)
+		}).collect::<Vec<DatabaseRelayerTransaction>>();
 
 		let mut fee_collector = vec![];
 		for fee_withdrawn in results3_fee_collector{
@@ -203,6 +203,9 @@ pub async fn sync_chain(
 			&db_logs,
 			&db_contracts,
 			&db_ibc_events,
+			&relayer_txs,
+			&fee_collector,
+			&db_send_packet_events,
 		)
 		.await;
 

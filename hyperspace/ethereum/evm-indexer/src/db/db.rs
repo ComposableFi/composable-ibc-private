@@ -13,7 +13,7 @@ use sqlx::{
 use crate::{chains::chains::Chain, db::migration::migrate};
 
 use super::models::models::{
-	DatabaseBlock, DatabaseChainIndexedState, DatabaseContract, DatabaseContractInformation, DatabaseFeeCollector, DatabaseIBCEventData, DatabaseLog, DatabaseMethod, DatabaseReceipt, DatabaseSendPacketEvent, DatabaseTransaction, RelayerTransaction
+	DatabaseBlock, DatabaseChainIndexedState, DatabaseContract, DatabaseContractInformation, DatabaseFeeCollector, DatabaseIBCEventData, DatabaseLog, DatabaseMethod, DatabaseReceipt, DatabaseSendPacketEvent, DatabaseTransaction, DatabaseRelayerTransaction
 };
 
 pub const MAX_DIESEL_PARAM_SIZE: u16 = u16::MAX;
@@ -116,6 +116,9 @@ impl Database {
 		logs: &Vec<DatabaseLog>,
 		contracts: &Vec<DatabaseContract>,
 		ibc_events: &Vec<DatabaseIBCEventData>,
+		store_relayertransactions: &Vec<DatabaseRelayerTransaction>,
+		store_feecollectors: &Vec<DatabaseFeeCollector>,
+		store_sendpacketevents: &Vec<DatabaseSendPacketEvent>,
 	) {
 		if contracts.len() > 0 {
 			self.store_contracts(&contracts).await.unwrap();
@@ -139,6 +142,18 @@ impl Database {
 
 		if ibc_events.len() > 0 {
 			self.store_ibc_events(&ibc_events).await.unwrap();
+		}
+
+		if store_relayertransactions.len() > 0 {
+			self.store_relayertransactions(&store_relayertransactions).await.unwrap();
+		}
+
+		if store_feecollectors.len() > 0 {
+			self.store_feecollectors(&store_feecollectors).await.unwrap();
+		}
+
+		if store_sendpacketevents.len() > 0 {
+			self.store_sendpacketevents(&store_sendpacketevents).await.unwrap();
 		}
 
 		info!(
@@ -234,10 +249,10 @@ impl Database {
 		Ok(())
 	}
 
-	async fn store_relayertransactions(&self, relayertransactions: &Vec<RelayerTransaction>) -> Result<()> {
+	async fn store_relayertransactions(&self, relayertransactions: &Vec<DatabaseRelayerTransaction>) -> Result<()> {
 		let connection = self.get_connection();
 
-		let chunks = get_chunks(relayertransactions.len(), RelayerTransaction::field_count());
+		let chunks = get_chunks(relayertransactions.len(), DatabaseRelayerTransaction::field_count());
 
 		for (start, end) in chunks {
 			let mut query_builder = QueryBuilder::new("INSERT INTO relayertransactions (block_hash, block_number, chain, from_address, gas, gas_price, fee_usd, max_priority_fee_per_gas, max_fee_per_gas, hash, input, method, nonce, timestamp, to_address, transaction_index, transaction_type, value) ");
@@ -284,7 +299,7 @@ impl Database {
 
 			query_builder.push_values(&fee_collector_events[start..end], |mut row, transaction| {
 				row.push_bind(transaction.token_address.clone())
-					.push_bind(transaction.transaction_hash)
+					.push_bind(transaction.transaction_hash.clone())
 					.push_bind(transaction.address.clone())
 					.push_bind(transaction.amount.clone())
 					.push_bind(transaction.timestamp.clone())
@@ -325,7 +340,7 @@ impl Database {
 					.push_bind(transaction.denom.clone())
 					.push_bind(transaction.receiver.clone())
 					.push_bind(transaction.sender.clone())
-					.push_bind(transaction.memo);
+					.push_bind(transaction.memo.clone());
 			});
 
 			let query = query_builder.build();
