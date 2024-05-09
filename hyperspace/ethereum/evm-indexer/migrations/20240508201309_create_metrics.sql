@@ -11,6 +11,7 @@ CREATE TABLE relayertransactions (
   max_fee_per_gas TEXT,
   max_priority_fee_per_gas TEXT,
   method TEXT NOT NULL,
+  call_batch_methods TEXT NOT NULL,
   nonce TEXT NOT NULL,
   timestamp TEXT NOT NULL,
   to_address TEXT NOT NULL,
@@ -37,7 +38,7 @@ CREATE TABLE feecollectors (
   amount TEXT NOT NULL,
   timestamp TEXT NOT NULL,
   is_withdrawn TEXT NOT NULL,
-  CONSTRAINT feecollectors_pkey PRIMARY KEY (transaction_hash)
+  CONSTRAINT feecollectors_pkey PRIMARY KEY (token_address, transaction_hash, address)
 );
 
 CREATE INDEX IF NOT EXISTS feecollectors_by_timestamp ON feecollectors (timestamp DESC);

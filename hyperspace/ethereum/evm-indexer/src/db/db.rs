@@ -255,7 +255,7 @@ impl Database {
 		let chunks = get_chunks(relayertransactions.len(), DatabaseRelayerTransaction::field_count());
 
 		for (start, end) in chunks {
-			let mut query_builder = QueryBuilder::new("INSERT INTO relayertransactions (block_hash, block_number, chain, from_address, gas, gas_price, fee_usd, max_priority_fee_per_gas, max_fee_per_gas, hash, input, method, nonce, timestamp, to_address, transaction_index, transaction_type, value) ");
+			let mut query_builder = QueryBuilder::new("INSERT INTO relayertransactions (block_hash, block_number, chain, from_address, gas, gas_price, fee_usd, max_priority_fee_per_gas, max_fee_per_gas, hash, input, method, call_batch_methods, nonce, timestamp, to_address, transaction_index, transaction_type, value) ");
 
 			query_builder.push_values(&relayertransactions[start..end], |mut row, transaction| {
 				row.push_bind(transaction.block_hash.clone())
@@ -270,6 +270,7 @@ impl Database {
 					.push_bind(transaction.hash.clone())
 					.push_bind(transaction.input.clone())
 					.push_bind(transaction.method.clone())
+					.push_bind(transaction.call_batch_methods.clone())
 					.push_bind(transaction.nonce.clone())
 					.push_bind(transaction.timestamp.clone())
 					.push_bind(transaction.to_address.clone())
@@ -311,7 +312,7 @@ impl Database {
 			query
 				.execute(connection)
 				.await
-				.expect("Unable to store relayertransactions into database");
+				.expect("Unable to store feecollectors into database");
 		}
 
 		Ok(())
@@ -348,7 +349,7 @@ impl Database {
 			query
 				.execute(connection)
 				.await
-				.expect("Unable to store relayertransactions into database");
+				.expect("Unable to store sendpacketevents into database");
 		}
 
 		Ok(())

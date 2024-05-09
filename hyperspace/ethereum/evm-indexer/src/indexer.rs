@@ -9,6 +9,8 @@ use crate::{
 	},
 	rpc::rpc::Rpc,
 };
+use crate::utils::CALLBATCHFACETABI_ABI;
+
 use ethabi::ethereum_types::Address;
 use futures::future::join_all;
 use log::{debug, error, info};
@@ -131,7 +133,12 @@ pub async fn sync_chain(
 
 					for i in transactions{
 						all_txs.insert(i.hash.clone(), i.clone());
-						if i.from_address.eq_ignore_ascii_case("0x6c57e54C379b5716999ae9AAE4917c9B35AC2CB9") && i.to_address.eq_ignore_ascii_case("0xd856f0f9efa054896fe3596e05978bbe686de131"){
+						let relayer_address : ethabi::Address = "0x6c57e54C379b5716999ae9AAE4917c9B35AC2CB9".parse().unwrap();
+						let contract_address : ethabi::Address = "0xd856f0f9efa054896fe3596e05978bbe686de131".parse().unwrap();
+						let from_address : ethabi::Address = i.from_address.parse().unwrap();
+						let to_address : ethabi::Address = i.to_address.parse().unwrap();
+						if from_address == relayer_address && to_address == contract_address {
+						// if i.from_address.eq_ignore_ascii_case("0x6c57e54C379b5716999ae9AAE4917c9B35AC2CB9") && i.to_address.eq_ignore_ascii_case("0xd856f0f9efa054896fe3596e05978bbe686de131"){
 							relayer_txs.push(i);
 						}
 					}
@@ -147,14 +154,18 @@ pub async fn sync_chain(
 		}
 
 		// relayer_txs.retain(|x| x.from_address.eq_ignore_ascii_case("0x6c57e54C379b5716999ae9AAE4917c9B35AC2CB9"));
-		relayer_txs.sort_by(|a, b| a.block_number.cmp(&b.block_number));
+		relayer_txs.sort_by_key(|x| x.block_number);
 		println!("Relayer txs len: {:?}", relayer_txs.len());
 		if relayer_txs.len() > 0 {
-			println!("Relayer txs: {:?}", relayer_txs[0]);
+			// println!("Relayer txs: {:?}", relayer_txs[0]);
 		}
+		// return;
 
 		let relayer_txs = relayer_txs.into_iter().map(|x| {
-			DatabaseRelayerTransaction::new(x.clone(), eth_price_usd)
+			let methods = get_batch_calls_methods_json(x.input.clone());
+			// println!("Methods: {:?}", methods);
+			let fee_usd = (x.gas_price.parse::<f64>().unwrap_or_default() * x.gas.parse::<f64>().unwrap_or_default() / 1e18) * eth_price_usd;
+			return DatabaseRelayerTransaction::new(x.clone(), fee_usd.to_string(), methods);
 		}).collect::<Vec<DatabaseRelayerTransaction>>();
 
 		let mut fee_collector = vec![];
@@ -168,7 +179,7 @@ pub async fn sync_chain(
 							Some(db_tx) => {
 								i.timestamp = db_tx.timestamp.clone();
 							},
-							None => continue,
+							None => {},
 						}
 						fee_collector.push(i);
 					}
@@ -187,7 +198,7 @@ pub async fn sync_chain(
 							Some(db_tx) => {
 								i.timestamp = db_tx.timestamp.clone();
 							},
-							None => continue,
+							None => {},
 						}
 						fee_collector.push(i);
 					}
@@ -222,6 +233,55 @@ pub async fn sync_chain(
 	}
 }
 
+fn get_batch_calls_methods_json(input: String) -> String{
+	let methods = get_batch_calls_methods(input).unwrap_or(vec![]);
+	let string_json = serde_json::to_string(&methods);
+	match string_json {
+		Ok(string_json) => {
+			return string_json;
+		},
+		Err(e) => {
+			error!("Error converting batch calls methods to json: {:?}", e);
+			return "[]".to_string();
+		},
+	}
+}
+
+fn get_batch_calls_methods(input: String) -> Result<Vec<String>, ()>{
+	//remove 0x from beginning
+	let input = input.trim_start_matches("0x");
+	let bytes = hex::decode(input).unwrap();
+	let batch_func = &CALLBATCHFACETABI_ABI.function("callBatch");
+	let Ok(batch_func) = batch_func else {
+		return Err(());
+	};
+	let ethers::abi::Token::Array(batch_calldata) =
+					batch_func
+						.decode_input(&bytes[4..]).map_err(|e| {
+							error!("Error decoding input: {:?}", e);
+						})?
+						.pop()
+						.ok_or_else(|| {
+							error!("No input data found in callBatch.");
+						})?
+	else{
+		error!("Error decoding input is not a Token::Array");
+		return Err(());
+	};
+
+	let mut ret = vec![];
+	for calldata in batch_calldata {
+		let ethers::abi::Token::Bytes(input) = calldata else {
+			error!("Parsing error in batch call data. Skipping.");
+			continue;
+		};
+		let method = input[..4].to_vec();
+		let method = hex::encode(method);
+		ret.push(method);
+	}
+	Ok(ret)
+}
+
 async fn fetch_ibc_events(
 	rpc: &Rpc,
 	block_numbers: &[i64],
@@ -229,22 +289,7 @@ async fn fetch_ibc_events(
 ) -> Option<(Vec<DatabaseIBCEventData>, Vec<DatabaseSendPacketEvent>, HashSet<String>)> {
 	//  `from_tos` is `block_numbers` shrinked to pairs of `(from_block, to_block)`
 	// e.g. block numbers = [1, 2, 3, 5, 6, 7, 8, 10], from_tos = [(1,3), (5,8), (10, 10)]
-	let from_tos: Vec<(i64, i64)> = block_numbers.iter().fold(vec![], |mut acc, block_number| {
-		if acc.is_empty() {
-			acc.push((*block_number, *block_number));
-			return acc
-		}
-
-		let last_from_to = acc.last_mut().unwrap();
-
-		if last_from_to.1 + 1 == *block_number {
-			last_from_to.1 = *block_number;
-		} else {
-			acc.push((*block_number, *block_number));
-		}
-
-		acc
-	});
+	let from_tos: Vec<(i64, i64)> = get_from_to_block_range(block_numbers);
 	// dbg!(&from_tos);
 	let mut events = vec![];
 	let mut event_send_packets = vec![];
@@ -273,22 +318,7 @@ async fn fetch_fee_withdrawn_from_collector_events(
 ) -> Option<Vec<DatabaseFeeCollector>> {
 	//  `from_tos` is `block_numbers` shrinked to pairs of `(from_block, to_block)`
 	// e.g. block numbers = [1, 2, 3, 5, 6, 7, 8, 10], from_tos = [(1,3), (5,8), (10, 10)]
-	let from_tos: Vec<(i64, i64)> = block_numbers.iter().fold(vec![], |mut acc, block_number| {
-		if acc.is_empty() {
-			acc.push((*block_number, *block_number));
-			return acc
-		}
-
-		let last_from_to = acc.last_mut().unwrap();
-
-		if last_from_to.1 + 1 == *block_number {
-			last_from_to.1 = *block_number;
-		} else {
-			acc.push((*block_number, *block_number));
-		}
-
-		acc
-	});
+	let from_tos: Vec<(i64, i64)> = get_from_to_block_range(block_numbers);
 	// dbg!(&from_tos);
 	let mut events = vec![];
 	for (from, to) in from_tos {
@@ -312,22 +342,7 @@ async fn fetch_fee_collected_events_from_cs20_transfer_bank(
 ) -> Option<Vec<DatabaseFeeCollector>> {
 	//  `from_tos` is `block_numbers` shrinked to pairs of `(from_block, to_block)`
 	// e.g. block numbers = [1, 2, 3, 5, 6, 7, 8, 10], from_tos = [(1,3), (5,8), (10, 10)]
-	let from_tos: Vec<(i64, i64)> = block_numbers.iter().fold(vec![], |mut acc, block_number| {
-		if acc.is_empty() {
-			acc.push((*block_number, *block_number));
-			return acc
-		}
-
-		let last_from_to = acc.last_mut().unwrap();
-
-		if last_from_to.1 + 1 == *block_number {
-			last_from_to.1 = *block_number;
-		} else {
-			acc.push((*block_number, *block_number));
-		}
-
-		acc
-	});
+	let from_tos = get_from_to_block_range(block_numbers);
 	// dbg!(&from_tos);
 	let mut events = vec![];
 	for (from, to) in from_tos {
@@ -342,6 +357,26 @@ async fn fetch_fee_collected_events_from_cs20_transfer_bank(
 		}
 	}
 	return Some(events)
+}
+
+fn get_from_to_block_range(block_numbers: &[i64]) -> Vec<(i64, i64)> {
+	let from_tos: Vec<(i64, i64)> = block_numbers.iter().fold(vec![], |mut acc, block_number| {
+			if acc.is_empty() {
+				acc.push((*block_number, *block_number));
+				return acc
+			}
+
+			let last_from_to = acc.last_mut().unwrap();
+
+			if last_from_to.1 + 1 == *block_number {
+				last_from_to.1 = *block_number;
+			} else {
+				acc.push((*block_number, *block_number));
+			}
+
+			acc
+		});
+	from_tos
 }
 
 async fn fetch_block(

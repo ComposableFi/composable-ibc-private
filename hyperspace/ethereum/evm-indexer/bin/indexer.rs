@@ -3,6 +3,7 @@ use evm_indexer::{
 	configs::indexer_config::EVMIndexerConfig, db::db::Database, indexer, rpc::rpc::Rpc,
 };
 use log::*;
+use serde::Deserialize;
 use simple_logger::SimpleLogger;
 use std::time::Duration;
 use tokio::time::sleep;
