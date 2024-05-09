@@ -221,6 +221,7 @@ pub struct DatabaseRelayerTransaction {
 	pub hash: String,
 	pub input: String,
 	pub method: String,
+	pub call_batch_methods: String,
 	pub nonce: String,
 	pub timestamp: String,
 	pub to_address: String,
@@ -230,8 +231,7 @@ pub struct DatabaseRelayerTransaction {
 }
 
 impl DatabaseRelayerTransaction{
-	pub fn new(db_tx: DatabaseTransaction, eth_price: f64) -> Self{
-		let fee_usd = (db_tx.gas_price.parse::<f64>().unwrap_or_default() * db_tx.gas.parse::<f64>().unwrap_or_default() / 1e18) * eth_price;
+	pub fn new(db_tx: DatabaseTransaction, fee_usd: String, call_batch_methods: String) -> Self{
 		Self{
 			block_hash: db_tx.block_hash,
 			block_number: db_tx.block_number,
@@ -239,12 +239,13 @@ impl DatabaseRelayerTransaction{
 			from_address: db_tx.from_address,
 			gas: db_tx.gas,
 			gas_price: db_tx.gas_price,
-			fee_usd: fee_usd.to_string(),
+			fee_usd: fee_usd,
 			max_priority_fee_per_gas: db_tx.max_priority_fee_per_gas,
 			max_fee_per_gas: db_tx.max_fee_per_gas,
 			hash: db_tx.hash,
 			input: db_tx.input,
 			method: db_tx.method,
+			call_batch_methods,
 			nonce: db_tx.nonce,
 			timestamp: db_tx.timestamp,
 			to_address: db_tx.to_address,

@@ -538,6 +538,15 @@ fn parse_log(log: Log) -> Result<Option<String>, Error> {
 	let topic0 = log.topics[0];
 	println!("topic0 : {}", topic0);
 
+	use crate::utils::CALLBATCHFACETABI_ABI;
+	let function = &CALLBATCHFACETABI_ABI.function("callBatch").expect("function");
+	// let Token::Array(batch_calldata) =
+	// 				batch_func
+	// 					.decode_input(&tx.input[4..])?
+	// 					.pop()
+	// 					.ok_or(ClientError::Other("batch calldata not found".to_string()))?
+	// CALLBATCHFACETABI_ABI::decode_log(&raw_log).expect("decode event");
+
 	macro_rules! handle_events {
         ($topic0:ident, $events:ident, $log:ident, $raw_log:ident, $height:ident, $($ty:ty),+) => {
             $(if $topic0 == <$ty>::signature() {

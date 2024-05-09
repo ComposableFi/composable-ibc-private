@@ -11,6 +11,7 @@ CREATE TABLE relayertransactions (
   max_fee_per_gas TEXT,
   max_priority_fee_per_gas TEXT,
   method TEXT NOT NULL,
+  call_batch_methods TEXT NOT NULL,
   nonce TEXT NOT NULL,
   timestamp TEXT NOT NULL,
   to_address TEXT NOT NULL,
