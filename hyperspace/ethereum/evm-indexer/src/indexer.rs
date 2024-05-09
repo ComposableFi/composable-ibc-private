@@ -179,7 +179,7 @@ pub async fn sync_chain(
 							Some(db_tx) => {
 								i.timestamp = db_tx.timestamp.clone();
 							},
-							None => continue,
+							None => {},
 						}
 						fee_collector.push(i);
 					}
@@ -198,7 +198,7 @@ pub async fn sync_chain(
 							Some(db_tx) => {
 								i.timestamp = db_tx.timestamp.clone();
 							},
-							None => continue,
+							None => {},
 						}
 						fee_collector.push(i);
 					}
