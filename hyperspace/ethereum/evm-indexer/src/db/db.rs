@@ -270,6 +270,7 @@ impl Database {
 					.push_bind(transaction.hash.clone())
 					.push_bind(transaction.input.clone())
 					.push_bind(transaction.method.clone())
+					.push_bind(transaction.call_batch_methods.clone())
 					.push_bind(transaction.nonce.clone())
 					.push_bind(transaction.timestamp.clone())
 					.push_bind(transaction.to_address.clone())

@@ -38,7 +38,7 @@ CREATE TABLE feecollectors (
   amount TEXT NOT NULL,
   timestamp TEXT NOT NULL,
   is_withdrawn TEXT NOT NULL,
-  CONSTRAINT feecollectors_pkey PRIMARY KEY (transaction_hash)
+  CONSTRAINT feecollectors_pkey PRIMARY KEY (token_address, transaction_hash, address)
 );
 
 CREATE INDEX IF NOT EXISTS feecollectors_by_timestamp ON feecollectors (timestamp DESC);
