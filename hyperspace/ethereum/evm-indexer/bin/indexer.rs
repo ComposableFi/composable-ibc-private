@@ -13,8 +13,6 @@ use reqwest::{Client, Url};
 use chrono::Utc;
 
 
-const API_KEY: &str = "449a42d7-b66f-4b85-b957-cc6599b8c1e6";
-
 async fn fetch_cryptocurrency_data(api_key: &str) -> Result<String, reqwest::Error> {
 	//price-performance-stats is not allowed for free plan 
     // let mut url = Url::parse("https://pro-api.coinmarketcap.com/v2/cryptocurrency/price-performance-stats/latest").unwrap();
@@ -36,8 +34,8 @@ async fn fetch_cryptocurrency_data(api_key: &str) -> Result<String, reqwest::Err
     Ok(resp)
 }
 
-async fn price_from_cmc_data() -> Option<f64> {
-	let str_cmc_data = fetch_cryptocurrency_data(API_KEY).await.unwrap();
+async fn price_from_cmc_data(cmc_api_key : &str) -> Option<f64> {
+	let str_cmc_data = fetch_cryptocurrency_data(cmc_api_key).await.unwrap();
 	let data: serde_json::Value = serde_json::from_str(&str_cmc_data).unwrap();
 	data["data"]["ETH"][0]["quote"]["USD"]["price"].as_f64()
 }
@@ -53,17 +51,19 @@ struct Cryptocurrency {
 async fn main() {
 	dotenv().ok();
 
-	let mut eth_price = Cryptocurrency {
-		name: "ETH".to_string(),
-		price: price_from_cmc_data().await.unwrap(),
-		last_timestamp: Utc::now().timestamp(),
-	};
-
-	println!("{:?}", eth_price);
+	
 
 	let log = SimpleLogger::new().with_level(LevelFilter::Info);
 
 	let mut config = EVMIndexerConfig::new();
+
+	let mut eth_price = Cryptocurrency {
+		name: "ETH".to_string(),
+		price: price_from_cmc_data(&config.coinmarketcap_api_key).await.unwrap(),
+		last_timestamp: Utc::now().timestamp(),
+	};
+
+	println!("{:?}", eth_price);
 
 	if config.debug {
 		log.with_level(LevelFilter::Debug).init().unwrap();
@@ -98,7 +98,7 @@ async fn main() {
 		loop {
 			//check that timestamp is not older than 60 mins
 			if eth_price.last_timestamp < Utc::now().timestamp() - 60 * 60 {
-				eth_price.price = price_from_cmc_data().await.unwrap();
+				eth_price.price = price_from_cmc_data(&config.coinmarketcap_api_key).await.unwrap();
 				eth_price.last_timestamp = Utc::now().timestamp();
 				println!("new eth price {:?}", eth_price);
 			}

@@ -75,12 +75,14 @@ pub async fn sync_chain(
 
 		work.push(fetch_ibc_events(&rpc, &missing_blocks_chunk, &config.contract_addresses));
 
-		let fee_collector_address : ethabi::Address = "0x6f11fb4d4178c5d5e3ee4bc7820d8cfed0b59ce7".parse().unwrap();
+		// let fee_collector_address : ethabi::Address = "0x6f11fb4d4178c5d5e3ee4bc7820d8cfed0b59ce7".parse().unwrap();
+		let fee_collector_address : ethabi::Address = config.fee_collector_address;
 		let fee_collector_address_vec = Box::new(vec![fee_collector_address]);
 		let f: &'static mut Vec<ethabi::Address> = Box::leak(fee_collector_address_vec);
 		work3_fee_withdrawn_event.push(fetch_fee_withdrawn_from_collector_events(&rpc, &missing_blocks_chunk, f));
 
-		let ics20_transfer_bank_address : ethabi::Address = "0x148acd3cd4d6a17cd2abbecd0745b09b62c64f84".parse().unwrap();
+		// let ics20_transfer_bank_address : ethabi::Address = "0x148acd3cd4d6a17cd2abbecd0745b09b62c64f84".parse().unwrap();
+		let ics20_transfer_bank_address : ethabi::Address = config.ics20_transfer_bank_address;
 		let ics20_transfer_bank_address_vec = Box::new(vec![ics20_transfer_bank_address]);
 		let f: &'static mut Vec<ethabi::Address> = Box::leak(ics20_transfer_bank_address_vec);
 		work4_fee_collected_event_from_ics20_transfer_bank.push(fetch_fee_collected_events_from_cs20_transfer_bank(&rpc, &missing_blocks_chunk, f));
@@ -133,8 +135,10 @@ pub async fn sync_chain(
 
 					for i in transactions{
 						all_txs.insert(i.hash.clone(), i.clone());
-						let relayer_address : ethabi::Address = "0x6c57e54C379b5716999ae9AAE4917c9B35AC2CB9".parse().unwrap();
-						let contract_address : ethabi::Address = "0xd856f0f9efa054896fe3596e05978bbe686de131".parse().unwrap();
+						// let relayer_address : ethabi::Address = "0x6c57e54C379b5716999ae9AAE4917c9B35AC2CB9".parse().unwrap();
+						let relayer_address : ethabi::Address = config.relayer_address;
+						// let contract_address : ethabi::Address = "0xd856f0f9efa054896fe3596e05978bbe686de131".parse().unwrap();
+						let contract_address : ethabi::Address = config.ibc_core_address;
 						let from_address : ethabi::Address = i.from_address.parse().unwrap();
 						let to_address : ethabi::Address = i.to_address.parse().unwrap();
 						if from_address == relayer_address && to_address == contract_address {
@@ -155,15 +159,9 @@ pub async fn sync_chain(
 
 		// relayer_txs.retain(|x| x.from_address.eq_ignore_ascii_case("0x6c57e54C379b5716999ae9AAE4917c9B35AC2CB9"));
 		relayer_txs.sort_by_key(|x| x.block_number);
-		println!("Relayer txs len: {:?}", relayer_txs.len());
-		if relayer_txs.len() > 0 {
-			// println!("Relayer txs: {:?}", relayer_txs[0]);
-		}
-		// return;
 
 		let relayer_txs = relayer_txs.into_iter().map(|x| {
 			let methods = get_batch_calls_methods_json(x.input.clone());
-			// println!("Methods: {:?}", methods);
 			let fee_usd = (x.gas_price.parse::<f64>().unwrap_or_default() * x.gas.parse::<f64>().unwrap_or_default() / 1e18) * eth_price_usd;
 			return DatabaseRelayerTransaction::new(x.clone(), fee_usd.to_string(), methods);
 		}).collect::<Vec<DatabaseRelayerTransaction>>();
@@ -206,6 +204,11 @@ pub async fn sync_chain(
 				None => continue,
 			}
 		}
+
+		info!("Relayer txs len: {:?}", relayer_txs.len());
+		info!("Fee collector len: {:?}", fee_collector.len());
+		info!("send packet events len: {:?}", db_send_packet_events.len());
+
 
 		db.store_data(
 			&db_blocks,
