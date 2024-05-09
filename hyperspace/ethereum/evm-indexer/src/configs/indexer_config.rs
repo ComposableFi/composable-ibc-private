@@ -28,6 +28,21 @@ pub struct EVMIndexerArgs {
 
 	#[arg(long, help = "Comma separated list of contract addresses to index.")]
 	pub contract_addresses: Vec<Address>,
+
+	#[arg(long, help = "Relayer address to track and index his transactions.")]
+	pub relayer_address: Address,
+
+	#[arg(long, help = "Fee Collector Address")]
+	pub fee_collector_address: Address,
+
+	#[arg(long, help = "Ics20 Transfer Bank Address")]
+	pub ics20_transfer_bank_address: Address,
+
+	#[arg(long, help = "Ibc Core Address")]
+	pub ibc_core_address: Address,
+
+	#[arg(long, help = "Coinmarketcap Api Key to fetch a currency price and store into database.")]
+	pub coinmarketcap_api_key: String,
 }
 
 #[derive(Debug, Clone)]
@@ -43,6 +58,11 @@ pub struct EVMIndexerConfig {
 	pub recalc_blocks_indexer: bool,
 	pub contract_addresses: Vec<Address>,
 	pub block_confirmation_length: usize,
+	pub relayer_address: Address,
+	pub fee_collector_address: Address,
+	pub ics20_transfer_bank_address: Address,
+	pub ibc_core_address: Address,
+	pub coinmarketcap_api_key: String,
 }
 
 impl EVMIndexerConfig {
@@ -71,6 +91,11 @@ impl EVMIndexerConfig {
 			recalc_blocks_indexer: args.recalculate_indexed_blocks,
 			contract_addresses: args.contract_addresses,
 			block_confirmation_length: 14,
+			relayer_address: args.relayer_address,
+			fee_collector_address: args.fee_collector_address,
+			ics20_transfer_bank_address: args.ics20_transfer_bank_address,
+			ibc_core_address: args.ibc_core_address,
+			coinmarketcap_api_key: args.coinmarketcap_api_key,
 		}
 	}
 }
