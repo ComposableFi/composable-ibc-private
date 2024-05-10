@@ -35,6 +35,7 @@ CREATE TABLE feecollectors (
   token_address TEXT NOT NULL,
   transaction_hash TEXT NOT NULL,
   address TEXT NOT NULL,
+  block_number BIGINT NOT NULL,
   amount TEXT NOT NULL,
   timestamp TEXT NOT NULL,
   is_withdrawn TEXT NOT NULL,

@@ -13,7 +13,7 @@ use crate::utils::CALLBATCHFACETABI_ABI;
 
 use ethabi::ethereum_types::Address;
 use futures::future::join_all;
-use log::{debug, error, info};
+use log::{debug, error, info, warn};
 use serde::de::IntoDeserializer;
 use std::collections::{HashMap, HashSet};
 
@@ -134,7 +134,7 @@ pub async fn sync_chain(
 					db_blocks.push(block);
 
 					for i in transactions{
-						all_txs.insert(i.hash.clone(), i.clone());
+						all_txs.insert(i.hash.clone().to_lowercase(), i.clone());
 						// let relayer_address : ethabi::Address = "0x6c57e54C379b5716999ae9AAE4917c9B35AC2CB9".parse().unwrap();
 						let relayer_address : ethabi::Address = config.relayer_address;
 						// let contract_address : ethabi::Address = "0xd856f0f9efa054896fe3596e05978bbe686de131".parse().unwrap();
@@ -167,43 +167,8 @@ pub async fn sync_chain(
 		}).collect::<Vec<DatabaseRelayerTransaction>>();
 
 		let mut fee_collector = vec![];
-		for fee_withdrawn in results3_fee_collector{
-			match fee_withdrawn {
-				Some(fee_withdrawn) => {
-					for mut i in fee_withdrawn{
-						//need to get a timestamp for this event bz log does not contains timestamp
-						let db_tx = all_txs.get(&i.transaction_hash);
-						match db_tx {
-							Some(db_tx) => {
-								i.timestamp = db_tx.timestamp.clone();
-							},
-							None => {},
-						}
-						fee_collector.push(i);
-					}
-				},
-				None => continue,
-			}
-		}
-
-		for fee_collected in results4_fee_collected_from_ics20_transfer_bank{
-			match fee_collected {
-				Some(fee_collected) => {
-					for mut i in fee_collected{
-						//need to get a timestamp for this event bz log does not contains timestamp
-						let db_tx = all_txs.get(&i.transaction_hash);
-						match db_tx {
-							Some(db_tx) => {
-								i.timestamp = db_tx.timestamp.clone();
-							},
-							None => {},
-						}
-						fee_collector.push(i);
-					}
-				},
-				None => continue,
-			}
-		}
+		push_fee_collector_event_to_vec(results3_fee_collector, &all_txs, &mut fee_collector);
+		push_fee_collector_event_to_vec(results4_fee_collected_from_ics20_transfer_bank, &all_txs, &mut fee_collector);
 
 		info!("Relayer txs len: {:?}", relayer_txs.len());
 		info!("Fee collector len: {:?}", fee_collector.len());
@@ -234,6 +199,29 @@ pub async fn sync_chain(
 
 		db.store_indexed_blocks(&indexed_blocks_vector).await.unwrap();
 	}
+}
+
+fn push_fee_collector_event_to_vec(results3_fee_collector: Vec<Option<Vec<DatabaseFeeCollector>>>, all_txs: &HashMap<String, DatabaseTransaction>, fee_collector: &mut Vec<DatabaseFeeCollector>) {
+	for fee_withdrawn in results3_fee_collector{
+	match fee_withdrawn {
+		Some(fee_withdrawn) => {
+			for mut i in fee_withdrawn{
+				//need to get a timestamp for this event bz log does not contains timestamp
+				let db_tx = all_txs.get(&i.transaction_hash.to_lowercase());
+				match db_tx {
+					Some(db_tx) => {
+						i.timestamp = db_tx.timestamp.clone();
+					},
+					None => {
+						warn!("No tx found for fee withdrawn event: {:?}", i);
+					},
+				}
+				fee_collector.push(i);
+			}
+		},
+		None => continue,
+	}
+}
 }
 
 fn get_batch_calls_methods_json(input: String) -> String{

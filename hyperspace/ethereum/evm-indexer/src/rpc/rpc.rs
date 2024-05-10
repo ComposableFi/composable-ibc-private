@@ -437,6 +437,7 @@ impl Rpc {
 					token_address: object.token,
 					transaction_hash: log.transaction_hash.unwrap_or_default().to_string(),
 					address: object.to,
+					block_number: log.block_number.unwrap().as_u64() as i64,
 					amount: object.amount,
 					timestamp: "".to_string(),
 					is_withdrawn: true,
@@ -498,6 +499,7 @@ impl Rpc {
 					token_address: object.token,
 					transaction_hash: log.transaction_hash.unwrap_or_default().to_string(),
 					address: object.from,
+					block_number: log.block_number.unwrap().as_u64() as i64,
 					amount: object.amount,
 					timestamp: "".to_string(),
 					is_withdrawn: false,
@@ -609,11 +611,21 @@ fn parse_log_fee_withdrawn(log: Log) -> Result<Option<String>, Error> {
 	macro_rules! handle_events {
         ($topic0:ident, $events:ident, $log:ident, $raw_log:ident, $height:ident, $($ty:ty),+) => {
             $(if $topic0 == <$ty>::signature() {
-				println!("signature enter {}", <$ty>::signature());
-                 let ev = <$ty>::decode_log(&$raw_log).expect("decode event");
-                //  log::debug!(target: "hyperspace_ethereum", "encountered event: {:?} at {}", ev.event_type(), ev.height());
-					println!("data : {}", serde_json::to_string(&ev)?);
-                    return Ok(Some(serde_json::to_string(&ev)?));
+                 let ev = <$ty>::decode_log(&$raw_log);
+				 match ev {
+					 Ok(ev) => {
+						return Ok(Some(serde_json::to_string(&ev)?));
+					 },
+					 Err(e) => {
+						 log::warn!(
+							 target: "hyperspace_ethereum", "failed to decode event: {}, topic0: {}, signature: {}",
+							   e,
+							   $topic0,
+							   <$ty>::signature()
+						 );
+						 return Ok(None)
+					 }
+				}
             } else )+ {
 				// println!("signature did not {}", <$ty>::signature());
                  log::warn!(
