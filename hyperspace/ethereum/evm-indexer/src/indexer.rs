@@ -167,8 +167,8 @@ pub async fn sync_chain(
 		}).collect::<Vec<DatabaseRelayerTransaction>>();
 
 		let mut fee_collector = vec![];
-		push_fee_collector_event_to_vec(results3_fee_collector, &all_txs, &mut fee_collector);
-		push_fee_collector_event_to_vec(results4_fee_collected_from_ics20_transfer_bank, &all_txs, &mut fee_collector);
+		push_fee_collector_event_to_vec(results3_fee_collector, &all_txs, &mut fee_collector, eth_price_usd);
+		push_fee_collector_event_to_vec(results4_fee_collected_from_ics20_transfer_bank, &all_txs, &mut fee_collector, eth_price_usd);
 
 		info!("Relayer txs len: {:?}", relayer_txs.len());
 		info!("Fee collector len: {:?}", fee_collector.len());
@@ -201,7 +201,7 @@ pub async fn sync_chain(
 	}
 }
 
-fn push_fee_collector_event_to_vec(results3_fee_collector: Vec<Option<Vec<DatabaseFeeCollector>>>, all_txs: &HashMap<String, DatabaseTransaction>, fee_collector: &mut Vec<DatabaseFeeCollector>) {
+fn push_fee_collector_event_to_vec(results3_fee_collector: Vec<Option<Vec<DatabaseFeeCollector>>>, all_txs: &HashMap<String, DatabaseTransaction>, fee_collector: &mut Vec<DatabaseFeeCollector>, eth_price_usd: f64) {
 	for fee_withdrawn in results3_fee_collector{
 	match fee_withdrawn {
 		Some(fee_withdrawn) => {
@@ -216,6 +216,21 @@ fn push_fee_collector_event_to_vec(results3_fee_collector: Vec<Option<Vec<Databa
 						warn!("No tx found for fee withdrawn event: {:?}", i);
 					},
 				}
+				if i.token_address == "0x0000000000000000000000000000000000000000"{
+					// i.amount is a hex string
+					let hex_string = i.amount.trim_start_matches("0x");
+					let hex_value = u64::from_str_radix(hex_string, 16);
+					match hex_value {
+						Ok(hex_value) => {
+							let float_amount = hex_value as f64 / 1e18;
+							i.fee_usd = (float_amount * eth_price_usd).to_string();
+						},
+						Err(e) => {
+							error!("Error converting hex string to u64: {:?}", e);
+						},
+					}
+				}
+				
 				fee_collector.push(i);
 			}
 		},

@@ -296,7 +296,7 @@ impl Database {
 		let chunks = get_chunks(fee_collector_events.len(), DatabaseFeeCollector::field_count());
 
 		for (start, end) in chunks {
-			let mut query_builder = QueryBuilder::new("INSERT INTO feecollectors (token_address, transaction_hash, address, block_number, amount, timestamp, is_withdrawn) ");
+			let mut query_builder = QueryBuilder::new("INSERT INTO feecollectors (token_address, transaction_hash, address, block_number, amount, fee_usd, timestamp, is_withdrawn) ");
 
 			query_builder.push_values(&fee_collector_events[start..end], |mut row, transaction| {
 				row.push_bind(transaction.token_address.clone())
@@ -304,6 +304,7 @@ impl Database {
 					.push_bind(transaction.address.clone())
 					.push_bind(transaction.block_number)
 					.push_bind(transaction.amount.clone())
+					.push_bind(transaction.fee_usd.clone())
 					.push_bind(transaction.timestamp.clone())
 					.push_bind(transaction.is_withdrawn);
 			});

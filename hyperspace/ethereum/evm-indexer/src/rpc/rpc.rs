@@ -434,11 +434,13 @@ impl Rpc {
 				let object : FeeWithdrawnEvent = serde_json::from_str(s.as_str()).unwrap();
 				println!("FeeWithdrawnEvent : {:?}", object);
 				let db_fee_collected = DatabaseFeeCollector{
+					id: 0,
 					token_address: object.token,
 					transaction_hash: log.transaction_hash.unwrap_or_default().to_string(),
 					address: object.to,
 					block_number: log.block_number.unwrap().as_u64() as i64,
 					amount: object.amount,
+					fee_usd: "".to_string(),
 					timestamp: "".to_string(),
 					is_withdrawn: true,
 				};
@@ -496,11 +498,13 @@ impl Rpc {
 				let object : FeeCollectedEvent = serde_json::from_str(s.as_str()).unwrap();
 				println!("FeeCollectedEvent : {:?}", object);
 				let db_fee_collected = DatabaseFeeCollector{
+					id: 0,
 					token_address: object.token,
 					transaction_hash: log.transaction_hash.unwrap_or_default().to_string(),
 					address: object.from,
 					block_number: log.block_number.unwrap().as_u64() as i64,
 					amount: object.amount,
+					fee_usd: "".to_string(),
 					timestamp: "".to_string(),
 					is_withdrawn: false,
 				};

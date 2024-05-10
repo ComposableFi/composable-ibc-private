@@ -31,15 +31,19 @@ CREATE INDEX IF NOT EXISTS relayertransactions_by_chain ON relayertransactions (
 
 CREATE INDEX IF NOT EXISTS relayertransactions_by_timestamp ON relayertransactions (timestamp DESC);
 
+CREATE SEQUENCE feecollectors_id;
+
 CREATE TABLE feecollectors (
+  id BIGINT DEFAULT nextval('feecollectors_id') NOT NULL,
   token_address TEXT NOT NULL,
   transaction_hash TEXT NOT NULL,
   address TEXT NOT NULL,
   block_number BIGINT NOT NULL,
   amount TEXT NOT NULL,
+  fee_usd TEXT NOT NULL,
   timestamp TEXT NOT NULL,
   is_withdrawn TEXT NOT NULL,
-  CONSTRAINT feecollectors_pkey PRIMARY KEY (token_address, transaction_hash, address)
+  CONSTRAINT feecollectors_pkey PRIMARY KEY (id)
 );
 
 CREATE INDEX IF NOT EXISTS feecollectors_by_timestamp ON feecollectors (timestamp DESC);
