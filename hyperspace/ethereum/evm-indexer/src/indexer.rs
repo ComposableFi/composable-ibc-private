@@ -34,7 +34,7 @@ impl BinanceClient {
 		}
 	}
 
-	async fn get_historical_price(&mut self, timestamp_ms: u64, api_key: &str, api_secret: &str) -> Result<Option<f64>, binance_spot_connector_rust::hyper::Error>{
+	async fn get_historical_price(&mut self, timestamp_ms: u64) -> Result<Option<f64>, binance_spot_connector_rust::hyper::Error>{
 		let timestamp_start = timestamp_ms - (timestamp_ms % 86400000);
 		let timestamp_end = timestamp_start + 86400000;
 		// println!("Timestamp start: {:?}", timestamp_start);
@@ -75,6 +75,10 @@ async fn get_historical_price(timestamp_ms_start: u64, timestamp_ms_end: u64, ap
             elements.push(s);
         }
     }
+	//1 is open price
+	//2 is high price
+	//3 is low price
+	//4 is close price
 	if elements.len() >=3 {
 		let s = elements[3].parse::<f64>().unwrap();
 		return Ok(Some(s));
@@ -90,7 +94,6 @@ pub async fn sync_chain(
 	config: &EVMIndexerConfig,
 	indexed_blocks: &mut HashSet<i64>,
 	from_block: i64,
-	eth_price_usd: f64,
 	binance_client: &mut BinanceClient,
 ) { 
 	let db_state = DatabaseChainIndexedState {
@@ -232,16 +235,24 @@ pub async fn sync_chain(
 
 		for x in relayer_txs{
 			let timestamp_ms = x.timestamp.parse::<u64>().unwrap() * 1000;
-			let price = binance_client.get_historical_price(timestamp_ms, &config.binance_api_key, &config.binance_secret_key).await;
+			let price = binance_client.get_historical_price(timestamp_ms).await;
+			let eth_price = price.unwrap_or(None);
+			let mut fee_usd_str = "".to_string();
+			if eth_price.is_none(){
+				error!("Error fetching eth price for timestamp: {:?}", timestamp_ms);
+			}
+			else{
+				let fee_usd = (x.gas_price.parse::<f64>().unwrap_or_default() * x.gas.parse::<f64>().unwrap_or_default() / 1e18) * eth_price.unwrap();
+				fee_usd_str = fee_usd.to_string();
+			}
 			let methods = get_batch_calls_methods_json(x.input.clone());
-			let fee_usd = (x.gas_price.parse::<f64>().unwrap_or_default() * x.gas.parse::<f64>().unwrap_or_default() / 1e18) * eth_price_usd;
-			let db_relayer = DatabaseRelayerTransaction::new(x.clone(), fee_usd.to_string(), methods);
+			let db_relayer = DatabaseRelayerTransaction::new(x.clone(), fee_usd_str, methods);
 			db_relayer_tx.push(db_relayer);
 		}
 
 		let mut fee_collector = vec![];
-		push_fee_collector_event_to_vec(results3_fee_collector, &all_txs, &mut fee_collector, eth_price_usd);
-		push_fee_collector_event_to_vec(results4_fee_collected_from_ics20_transfer_bank, &all_txs, &mut fee_collector, eth_price_usd);
+		push_fee_collector_event_to_vec(results3_fee_collector, &all_txs, &mut fee_collector, binance_client).await;
+		push_fee_collector_event_to_vec(results4_fee_collected_from_ics20_transfer_bank, &all_txs, &mut fee_collector, binance_client).await;
 
 		info!("Relayer txs len: {:?}", db_relayer_tx.len());
 		info!("Fee collector len: {:?}", fee_collector.len());
@@ -274,7 +285,7 @@ pub async fn sync_chain(
 	}
 }
 
-fn push_fee_collector_event_to_vec(results3_fee_collector: Vec<Option<Vec<DatabaseFeeCollector>>>, all_txs: &HashMap<String, DatabaseTransaction>, fee_collector: &mut Vec<DatabaseFeeCollector>, eth_price_usd: f64) {
+async fn push_fee_collector_event_to_vec(results3_fee_collector: Vec<Option<Vec<DatabaseFeeCollector>>>, all_txs: &HashMap<String, DatabaseTransaction>, fee_collector: &mut Vec<DatabaseFeeCollector>, binance_client: &mut BinanceClient) {
 	for fee_withdrawn in results3_fee_collector{
 	match fee_withdrawn {
 		Some(fee_withdrawn) => {
@@ -289,14 +300,20 @@ fn push_fee_collector_event_to_vec(results3_fee_collector: Vec<Option<Vec<Databa
 						warn!("No tx found for fee withdrawn event: {:?}", i);
 					},
 				}
-				if i.token_address == "0x0000000000000000000000000000000000000000"{
+				if i.token_address == "0x0000000000000000000000000000000000000000" && !i.timestamp.is_empty(){
 					// i.amount is a hex string
 					let hex_string = i.amount.trim_start_matches("0x");
 					let hex_value = u64::from_str_radix(hex_string, 16);
 					match hex_value {
 						Ok(hex_value) => {
 							let float_amount = hex_value as f64 / 1e18;
-							i.fee_usd = (float_amount * eth_price_usd).to_string();
+							let price = binance_client.get_historical_price(i.timestamp.parse::<u64>().unwrap() * 1000).await.unwrap_or(None);
+							if price.is_none(){
+								error!("Error fetching eth price for timestamp: {:?}", i.timestamp);
+							}
+							else{
+								i.fee_usd = (float_amount * price.unwrap()).to_string();
+							}
 						},
 						Err(e) => {
 							error!("Error converting hex string to u64: {:?}", e);
