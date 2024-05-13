@@ -11,11 +11,78 @@ use crate::{
 };
 use crate::utils::CALLBATCHFACETABI_ABI;
 
+use binance_spot_connector_rust::{http::Credentials, hyper::BinanceHttpClient, market::klines::KlineInterval};
 use ethabi::ethereum_types::Address;
-use futures::future::join_all;
+use futures::{future::join_all, Future};
 use log::{debug, error, info, warn};
 use serde::de::IntoDeserializer;
 use std::collections::{HashMap, HashSet};
+
+pub struct BinanceClient {
+	api_key: String,
+	secret_key: String,
+	//store the historical price data for all requested timelines
+	historical_price_data: HashMap<u64, Option<f64>>,
+}
+
+impl BinanceClient {
+	pub fn new(api_key: String, secret_key: String) -> Self {
+		Self {
+			api_key,
+			secret_key,
+			historical_price_data: HashMap::new(),
+		}
+	}
+
+	async fn get_historical_price(&mut self, timestamp_ms: u64, api_key: &str, api_secret: &str) -> Result<Option<f64>, binance_spot_connector_rust::hyper::Error>{
+		let timestamp_start = timestamp_ms - (timestamp_ms % 86400000);
+		let timestamp_end = timestamp_start + 86400000;
+		// println!("Timestamp start: {:?}", timestamp_start);
+		// println!("Timestamp end: {:?}", timestamp_end);
+		if let Some(price) = self.historical_price_data.get(&timestamp_start) {
+			// println!("Price from cache: {:?}", price);
+			return Ok(*price);
+		}
+
+		let price = get_historical_price(timestamp_start, timestamp_end, &self.api_key, &self.secret_key).await?;
+		self.historical_price_data.insert(timestamp_start, price);
+		Ok(price)
+	}
+}
+
+async fn get_historical_price(timestamp_ms_start: u64, timestamp_ms_end: u64, api_key: &str, api_secret: &str) -> Result<Option<f64>, binance_spot_connector_rust::hyper::Error>{
+	let credentials = Credentials::from_hmac(
+		api_key.to_owned(),
+		api_secret.to_owned(),
+    );
+    let client = BinanceHttpClient::default().credentials(credentials);
+
+    use binance_spot_connector_rust::market;
+    let mut klines = market::klines("ETHUSDT", KlineInterval::Days1);
+    let request = market::time();
+    klines = klines.limit(1);  
+	
+    klines = klines.start_time(timestamp_ms_start);
+    klines = klines.end_time(timestamp_ms_end);
+    let data = client.send(request).await?.into_body_str().await?;
+    println!("{}", data);
+    let data_klines = client.send(klines).await?.into_body_str().await?;
+    println!("{}", data_klines.clone());
+    let data1: Vec<serde_json::Value> = serde_json::from_str(&data_klines).expect("Failed to parse JSON");
+    let mut elements = vec![];;
+    for element in data1.iter().flat_map(|v| v.as_array()).flat_map(|v| v.iter()) {
+        if let Some(s) = element.as_str() {
+            elements.push(s);
+        }
+    }
+	if elements.len() >=3 {
+		let s = elements[3].parse::<f64>().unwrap();
+		return Ok(Some(s));
+	} else {
+		return Ok(None);
+	}
+	return Ok(None);
+}
 
 pub async fn sync_chain(
 	rpc: &Rpc,
@@ -24,7 +91,8 @@ pub async fn sync_chain(
 	indexed_blocks: &mut HashSet<i64>,
 	from_block: i64,
 	eth_price_usd: f64,
-) {
+	binance_client: &mut BinanceClient,
+) { 
 	let db_state = DatabaseChainIndexedState {
 		chain: config.chain.name.to_string(),
 		indexed_blocks_amount: indexed_blocks.len() as i64,
@@ -160,17 +228,22 @@ pub async fn sync_chain(
 		// relayer_txs.retain(|x| x.from_address.eq_ignore_ascii_case("0x6c57e54C379b5716999ae9AAE4917c9B35AC2CB9"));
 		relayer_txs.sort_by_key(|x| x.block_number);
 
-		let relayer_txs = relayer_txs.into_iter().map(|x| {
+		let mut db_relayer_tx = vec![];
+
+		for x in relayer_txs{
+			let timestamp_ms = x.timestamp.parse::<u64>().unwrap() * 1000;
+			let price = binance_client.get_historical_price(timestamp_ms, &config.binance_api_key, &config.binance_secret_key).await;
 			let methods = get_batch_calls_methods_json(x.input.clone());
 			let fee_usd = (x.gas_price.parse::<f64>().unwrap_or_default() * x.gas.parse::<f64>().unwrap_or_default() / 1e18) * eth_price_usd;
-			return DatabaseRelayerTransaction::new(x.clone(), fee_usd.to_string(), methods);
-		}).collect::<Vec<DatabaseRelayerTransaction>>();
+			let db_relayer = DatabaseRelayerTransaction::new(x.clone(), fee_usd.to_string(), methods);
+			db_relayer_tx.push(db_relayer);
+		}
 
 		let mut fee_collector = vec![];
 		push_fee_collector_event_to_vec(results3_fee_collector, &all_txs, &mut fee_collector, eth_price_usd);
 		push_fee_collector_event_to_vec(results4_fee_collected_from_ics20_transfer_bank, &all_txs, &mut fee_collector, eth_price_usd);
 
-		info!("Relayer txs len: {:?}", relayer_txs.len());
+		info!("Relayer txs len: {:?}", db_relayer_tx.len());
 		info!("Fee collector len: {:?}", fee_collector.len());
 		info!("send packet events len: {:?}", db_send_packet_events.len());
 
@@ -182,7 +255,7 @@ pub async fn sync_chain(
 			&db_logs,
 			&db_contracts,
 			&db_ibc_events,
-			&relayer_txs,
+			&db_relayer_tx,
 			&fee_collector,
 			&db_send_packet_events,
 		)

@@ -1,6 +1,6 @@
 use dotenv::dotenv;
 use evm_indexer::{
-	configs::indexer_config::EVMIndexerConfig, db::db::Database, indexer, rpc::rpc::Rpc,
+	configs::indexer_config::EVMIndexerConfig, db::db::Database, indexer::{self, BinanceClient}, rpc::rpc::Rpc,
 };
 use log::*;
 use serde::Deserialize;
@@ -11,6 +11,7 @@ use tokio::time::sleep;
 use std::collections::HashMap;
 use reqwest::{Client, Url};
 use chrono::Utc;
+use serde_json::Value;
 
 
 async fn fetch_cryptocurrency_data(api_key: &str) -> Result<String, reqwest::Error> {
@@ -71,6 +72,10 @@ async fn main() {
 		log.init().unwrap();
 	}
 
+	let mut binance_client = BinanceClient::new(config.binance_api_key.clone(), config.binance_secret_key.clone());
+
+	
+
 	info!("Starting EVM Indexer.");
 
 	if !config.reset {
@@ -102,7 +107,8 @@ async fn main() {
 				eth_price.last_timestamp = Utc::now().timestamp();
 				println!("new eth price {:?}", eth_price);
 			}
-			indexer::sync_chain(&rpc, &db, &mut config, &mut indexed_blocks, from_block, eth_price.price).await;
+			indexer::sync_chain(&rpc, &db, &mut config, &mut indexed_blocks, from_block, eth_price.price, &mut binance_client
+			).await;
 			sleep(Duration::from_millis(50)).await;
 		}
 	} else {
