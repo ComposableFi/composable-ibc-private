@@ -326,11 +326,11 @@ impl Database {
 		let chunks = get_chunks(sendpacketevents.len(), DatabaseSendPacketEvent::field_count());
 
 		for (start, end) in chunks {
-			let mut query_builder = QueryBuilder::new("INSERT INTO sendpacketevents (transaction_hash, sequence, source_port, source_channel, source_port_indexed, source_channel_indexed, timeout_revision_number, timeout_revision_height, timeout_timestamp, data, amount, denom, receiver, sender, memo) ");
+			let mut query_builder = QueryBuilder::new("INSERT INTO sendpacketevents (sequence, transaction_hash, source_port, source_channel, source_port_indexed, source_channel_indexed, timeout_revision_number, timeout_revision_height, timeout_timestamp, data, amount, denom, receiver, sender, memo) ");
 
 			query_builder.push_values(&sendpacketevents[start..end], |mut row, transaction| {
-				row.push_bind(transaction.transaction_hash.clone())
-					.push_bind(transaction.sequence)
+				row.push_bind(transaction.sequence)
+					.push_bind(transaction.transaction_hash.clone())
 					.push_bind(transaction.source_port.clone())
 					.push_bind(transaction.source_channel.clone())
 					.push_bind(transaction.source_port_indexed.clone())
