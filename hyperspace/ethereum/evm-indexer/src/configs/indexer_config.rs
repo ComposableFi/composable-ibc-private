@@ -41,8 +41,8 @@ pub struct EVMIndexerArgs {
 	#[arg(long, help = "Ibc Core Address")]
 	pub ibc_core_address: Address,
 
-	#[arg(long, help = "Coinmarketcap Api Key to fetch a currency price and store into database.")]
-	pub coinmarketcap_api_key: String,
+	// #[arg(long, help = "Coinmarketcap Api Key to fetch a currency price and store into database.")]
+	// pub coinmarketcap_api_key: String,
 
 	#[arg(long, help = "Binance Api Key to fetch a currency price and store into database.")]
 	pub binance_api_key: String,
@@ -68,7 +68,7 @@ pub struct EVMIndexerConfig {
 	pub fee_collector_address: Address,
 	pub ics20_transfer_bank_address: Address,
 	pub ibc_core_address: Address,
-	pub coinmarketcap_api_key: String,
+	// pub coinmarketcap_api_key: String,
 	pub binance_api_key: String, 
 	pub binance_secret_key: String
 }
@@ -103,7 +103,7 @@ impl EVMIndexerConfig {
 			fee_collector_address: args.fee_collector_address,
 			ics20_transfer_bank_address: args.ics20_transfer_bank_address,
 			ibc_core_address: args.ibc_core_address,
-			coinmarketcap_api_key: args.coinmarketcap_api_key,
+			// coinmarketcap_api_key: args.coinmarketcap_api_key,
 			binance_api_key: args.binance_api_key,
 			binance_secret_key: args.binance_secret_key
 		}

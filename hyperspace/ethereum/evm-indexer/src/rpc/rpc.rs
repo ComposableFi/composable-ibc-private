@@ -354,20 +354,13 @@ impl Rpc {
 			}
 			//todo return from method and store to db as a send packet event
 			if let Ok(Some(sent_packet)) = parse_log_as_send_packet(cloned_log.clone()){	
-				println!("_____________________________________________________________");
-				println!("sent_packet : {}", sent_packet);
+				debug!("sent_packet : {}", sent_packet);
 				let object : SendPacketEvent = serde_json::from_str(sent_packet.as_str()).unwrap();
-				println!("object : {:?}", object);
-
 				let hex_string = &object.data[2..];
-
 				let bytes = hex::decode(hex_string).unwrap();
-				// Convert bytes to a string
 				let json_string = String::from_utf8_lossy(&bytes);
-
 				let data: SendPacketData = serde_json::from_str(json_string.as_ref()).unwrap();
-				println!("SendPacketData : {:?}", data);
-				println!("_____________________________________________________________");
+				debug!("SendPacketData : {:?}", data);
 				let db_send_packet_event = DatabaseSendPacketEvent{
 					transaction_hash: cloned_log.transaction_hash.unwrap_or_default().to_string(),
 					sequence: object.sequence,
@@ -492,11 +485,9 @@ impl Rpc {
 			}
 
 			if let Ok(Some(s)) = parse_log_fee_collected_from_transfer_bank(log.clone()) {
-				println!("Fee collected log from ics20 transfer bank: {}", s);
-				println!("_____________________________________________________________");
-				println!("FeeCollectedEvent : {}", s);
+				debug!("FeeCollectedEvent : {}", s);
 				let object : FeeCollectedEvent = serde_json::from_str(s.as_str()).unwrap();
-				println!("FeeCollectedEvent : {:?}", object);
+				debug!("FeeCollectedEvent object: {:?}", object);
 				let db_fee_collected = DatabaseFeeCollector{
 					id: 0,
 					token_address: object.token,
@@ -508,20 +499,6 @@ impl Rpc {
 					timestamp: "".to_string(),
 					is_withdrawn: false,
 				};
-				println!("_____________________________________________________________");
-				
-
-				// db_ibc_events.push(DatabaseIBCEventData {
-				// 	block_number: log.block_number.unwrap().as_u64() as i64,
-				// 	event_data: serde_json::from_str(s.as_str()).unwrap(),
-				// 	address: log.address.0.to_vec(),
-				// 	topic0: log.topics[0].0.to_vec(),
-				// 	topics: log.topics.iter().map(|x| x.0.to_vec()).collect(),
-				// 	data: log.data.0.to_vec(),
-				// 	tx_index: log.transaction_index.unwrap().as_u64() as i64,
-				// 	event_index: log.log_index.unwrap().as_u64() as i64,
-				// 	raw_log: Json(log),
-				// })
 				db_database_fee_collected.push(db_fee_collected)
 			} else {
 				warn!("failed to parse a log at {}", log.block_number.unwrap().as_u64());
@@ -542,7 +519,6 @@ fn parse_log(log: Log) -> Result<Option<String>, Error> {
 
 	let raw_log = RawLog::from(log.clone());
 	let topic0 = log.topics[0];
-	println!("topic0 : {}", topic0);
 
 	macro_rules! handle_events {
         ($topic0:ident, $events:ident, $log:ident, $raw_log:ident, $height:ident, $($ty:ty),+) => {
@@ -550,7 +526,6 @@ fn parse_log(log: Log) -> Result<Option<String>, Error> {
 				println!("signature enter {}", <$ty>::signature());
                  let ev = <$ty>::decode_log(&$raw_log).expect("decode event");
                 //  log::debug!(target: "hyperspace_ethereum", "encountered event: {:?} at {}", ev.event_type(), ev.height());
-					println!("data : {}", serde_json::to_string(&ev)?);
                     return Ok(Some(serde_json::to_string(&ev)?));
             } else )+ {
 				// println!("signature did not {}", <$ty>::signature());
