@@ -15,7 +15,7 @@ use binance_spot_connector_rust::{http::Credentials, hyper::BinanceHttpClient, m
 use ethabi::ethereum_types::Address;
 use futures::{future::join_all, Future};
 use log::{debug, error, info, warn};
-use serde::de::IntoDeserializer;
+use serde::de::{self, IntoDeserializer};
 use std::collections::{HashMap, HashSet};
 
 pub struct BinanceClient {
@@ -45,6 +45,7 @@ impl BinanceClient {
 
 		let price = get_historical_price(timestamp_start, timestamp_end, &self.api_key, &self.secret_key).await?;
 		self.historical_price_data.insert(timestamp_start, price);
+		debug!("Price from Binance: {:?}", price);
 		Ok(price)
 	}
 }
