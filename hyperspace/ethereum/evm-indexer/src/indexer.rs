@@ -45,7 +45,7 @@ impl BinanceClient {
 
 		let price = get_historical_price(timestamp_start, timestamp_end, &self.api_key, &self.secret_key).await?;
 		self.historical_price_data.insert(timestamp_start, price);
-		debug!("Price from Binance: {:?}", price);
+		info!("Price from Binance fetched: {:?}", price);
 		Ok(price)
 	}
 }
@@ -206,7 +206,8 @@ pub async fn sync_chain(
 						let contract_address : ethabi::Address = config.ibc_core_address;
 						let from_address : ethabi::Address = i.from_address.parse().unwrap();
 						let to_address : ethabi::Address = i.to_address.parse().unwrap();
-						if from_address == relayer_address && to_address == contract_address {
+						// if from_address == relayer_address && to_address == contract_address {
+							if from_address == relayer_address {
 							relayer_txs.push(i);
 						}
 					}
