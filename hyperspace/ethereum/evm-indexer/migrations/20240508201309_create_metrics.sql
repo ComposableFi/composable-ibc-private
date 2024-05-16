@@ -69,7 +69,7 @@ CREATE TABLE sendpacketevents (
   receiver TEXT NOT NULL,
   sender TEXT NOT NULL,
   memo TEXT NOT NULL,
-  CONSTRAINT sendpacketevents_pkey PRIMARY KEY (sequence)
+  CONSTRAINT sendpacketevents_pkey PRIMARY KEY (sequence, transaction_hash, sender, receiver)
 );
 
 CREATE INDEX IF NOT EXISTS sendpacketevents_by_sequence ON sendpacketevents (sequence);
