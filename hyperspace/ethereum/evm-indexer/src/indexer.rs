@@ -249,6 +249,9 @@ pub async fn sync_chain(
 			if h.insert(i.sequence.clone()) {
 				new_db_send_packet_events.push(i.clone());
 			}
+			else{
+				warn!("Dublicate entity found in db_send_packet_events: {:?}", i);
+			}
 		}
 		db_send_packet_events = new_db_send_packet_events;
 		
