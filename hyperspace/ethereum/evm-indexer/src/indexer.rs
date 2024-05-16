@@ -241,6 +241,18 @@ pub async fn sync_chain(
 		push_fee_collector_event_to_vec(results3_fee_collector, &all_txs, &mut fee_collector, binance_client).await;
 		push_fee_collector_event_to_vec(results4_fee_collected_from_ics20_transfer_bank, &all_txs, &mut fee_collector, binance_client).await;
 
+
+		//remove dublicate entity with same sequence in db_send_packet_events
+		let mut h = HashSet::new();
+		let mut new_db_send_packet_events = vec![];
+		for i in db_send_packet_events.iter() {
+			if h.insert(i.sequence.clone()) {
+				new_db_send_packet_events.push(i.clone());
+			}
+		}
+		db_send_packet_events = new_db_send_packet_events;
+		
+
 		info!("Relayer txs len: {:?}", db_relayer_tx.len());
 		info!("Fee collector len: {:?}", fee_collector.len());
 		info!("send packet events len: {:?}", db_send_packet_events.len());
