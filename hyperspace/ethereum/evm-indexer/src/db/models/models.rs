@@ -427,6 +427,7 @@ pub struct DatabaseFeeCollector {
 
 #[derive(Debug, Clone, FieldCount)]
 pub struct DatabaseSendPacketEvent {
+	pub id: i64,
 	pub sequence: i64,
 	pub transaction_hash: String,
 	pub source_port: String,

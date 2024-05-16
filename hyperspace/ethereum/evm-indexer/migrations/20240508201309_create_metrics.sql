@@ -52,8 +52,10 @@ CREATE INDEX IF NOT EXISTS feecollectors_by_address ON feecollectors (address);
 
 CREATE INDEX IF NOT EXISTS feecollectors_by_receiver ON feecollectors (token_address);
 
+CREATE SEQUENCE sendpacketevents_id;
 
 CREATE TABLE sendpacketevents (
+  id BIGINT DEFAULT nextval('sendpacketevents_id') NOT NULL,
   sequence BIGINT NOT NULL,
   transaction_hash TEXT NOT NULL,
   source_port TEXT NOT NULL,
@@ -69,7 +71,7 @@ CREATE TABLE sendpacketevents (
   receiver TEXT NOT NULL,
   sender TEXT NOT NULL,
   memo TEXT NOT NULL,
-  CONSTRAINT sendpacketevents_pkey PRIMARY KEY (sequence)
+  CONSTRAINT sendpacketevents_pkey PRIMARY KEY (id)
 );
 
 CREATE INDEX IF NOT EXISTS sendpacketevents_by_sequence ON sendpacketevents (sequence);

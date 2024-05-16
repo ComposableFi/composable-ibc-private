@@ -362,6 +362,7 @@ impl Rpc {
 				let data: SendPacketData = serde_json::from_str(json_string.as_ref()).unwrap();
 				debug!("SendPacketData : {:?}", data);
 				let db_send_packet_event = DatabaseSendPacketEvent{
+					id: 0,
 					transaction_hash: cloned_log.transaction_hash.unwrap_or_default().to_string(),
 					sequence: object.sequence,
 					source_port: object.source_port,
