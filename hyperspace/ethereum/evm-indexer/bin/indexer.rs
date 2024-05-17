@@ -12,15 +12,17 @@ use std::collections::HashMap;
 use reqwest::{Client, Url};
 use chrono::Utc;
 
-
 async fn fetch_cryptocurrency_data(api_key: &str) -> Result<String, reqwest::Error> {
 	//price-performance-stats is not allowed for free plan 
     // let mut url = Url::parse("https://pro-api.coinmarketcap.com/v2/cryptocurrency/price-performance-stats/latest").unwrap();
 	//only quotes/latest is allowed for free plan
-    let mut url = Url::parse("https://pro-api.coinmarketcap.com/v2/cryptocurrency/quotes/latest").unwrap();
+	// https://pro-api.coinmarketcap.com/v2/cryptocurrency/quotes/historical
+    // let mut url = Url::parse("https://pro-api.coinmarketcap.com/v2/cryptocurrency/quotes/latest").unwrap();
+    let mut url = Url::parse("https://pro-api.coinmarketcap.com/v2/cryptocurrency/quotes/historical").unwrap();
 	
     let mut query_params = HashMap::new();
     query_params.insert("symbol", "ETH");
+	query_params.insert("count", "1");
 
     url.set_query(Some(&query_params.iter().map(|(k, v)| format!("{}={}", k, v)).collect::<Vec<_>>().join("&")));
 
@@ -37,7 +39,8 @@ async fn fetch_cryptocurrency_data(api_key: &str) -> Result<String, reqwest::Err
 async fn price_from_cmc_data(cmc_api_key : &str) -> Option<f64> {
 	let str_cmc_data = fetch_cryptocurrency_data(cmc_api_key).await.unwrap();
 	let data: serde_json::Value = serde_json::from_str(&str_cmc_data).unwrap();
-	data["data"]["ETH"][0]["quote"]["USD"]["price"].as_f64()
+	// data["data"]["ETH"][0]["quote"]["USD"]["price"].as_f64()
+	data["data"]["ETH"][0]["quotes"][0]["quote"]["USD"]["price"].as_f64()
 }
 
 #[derive(Debug)]
@@ -64,6 +67,8 @@ async fn main() {
 	};
 
 	println!("{:?}", eth_price);
+	return;
+
 
 	if config.debug {
 		log.with_level(LevelFilter::Debug).init().unwrap();
