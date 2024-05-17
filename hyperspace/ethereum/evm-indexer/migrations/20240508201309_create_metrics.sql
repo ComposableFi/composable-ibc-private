@@ -1,4 +1,7 @@
+CREATE SEQUENCE relayertransactions_id;
+
 CREATE TABLE relayertransactions (
+  id BIGINT DEFAULT nextval('relayertransactions_id') NOT NULL,
   block_hash TEXT NOT NULL,
   block_number BIGINT NOT NULL,
   chain TEXT NOT NULL,
@@ -18,7 +21,7 @@ CREATE TABLE relayertransactions (
   transaction_index BIGINT NOT NULL,
   transaction_type BIGINT,
   value TEXT NOT NULL,
-  CONSTRAINT relayertransactions_pkey PRIMARY KEY (hash)
+  CONSTRAINT relayertransactions_pkey PRIMARY KEY (id)
 );
 
 CREATE INDEX IF NOT EXISTS relayertransactions_by_block_number ON relayertransactions (block_number DESC);

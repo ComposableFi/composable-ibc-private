@@ -21,7 +21,7 @@ pub const MAX_DIESEL_PARAM_SIZE: u16 = u16::MAX;
 #[derive(Debug, Clone)]
 pub struct Database {
 	pub chain: Chain,
-	pub redis: redis::Client,
+	pub redis: Option<redis::Client>,
 	pub db_conn: sqlx::Pool<sqlx::Postgres>,
 }
 
@@ -40,9 +40,12 @@ impl Database {
 			.await
 			.expect("Unable to connect to the database");
 
+		if redis_url.is_empty() {
+			return Ok(Self { chain, redis: None, db_conn });
+		}
 		let redis = redis::Client::open(redis_url).expect("Unable to connect with Redis server");
 		migrate(&db_conn).await?;
-		Ok(Self { chain, redis, db_conn })
+		Ok(Self { chain, redis: Some(redis), db_conn })
 	}
 
 	pub fn get_connection(&self) -> &sqlx::Pool<sqlx::Postgres> {
@@ -86,7 +89,7 @@ impl Database {
 	}
 
 	pub async fn get_indexed_blocks(&self) -> Result<HashSet<i64>> {
-		let mut connection = self.redis.get_connection().unwrap();
+		let mut connection = self.redis.clone().expect("Redis connection not found").get_connection().unwrap();
 
 		let keys: Vec<String> =
 			connection.keys(format!("{}*", self.chain.name.to_string())).unwrap();
@@ -528,7 +531,7 @@ impl Database {
 	}
 
 	pub async fn store_indexed_blocks(&self, blocks: &Vec<i64>) -> Result<()> {
-		let mut connection = self.redis.get_connection().unwrap();
+		let mut connection = self.redis.clone().expect("Redis connection not found").get_connection().unwrap();
 
 		let chunks = blocks.chunks(30_000_000);
 
@@ -605,7 +608,7 @@ impl Database {
 	}
 
 	pub async fn delete_indexed_blocks(&self) -> Result<()> {
-		let mut connection = self.redis.get_connection().unwrap();
+		let mut connection = self.redis.clone().expect("Redis connection not found").get_connection().unwrap();
 
 		let _: () = connection.del(self.chain.name.to_string()).unwrap();
 
