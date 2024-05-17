@@ -7,7 +7,7 @@ on:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_NAME: composablefi/composable-ibc-private/bridge-stats
+  IMAGE_NAME: composablefi/composable-ibc-private/evm-indexer
 
 jobs:
 
