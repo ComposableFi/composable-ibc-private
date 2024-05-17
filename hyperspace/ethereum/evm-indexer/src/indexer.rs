@@ -11,84 +11,82 @@ use crate::{
 };
 use crate::utils::CALLBATCHFACETABI_ABI;
 
-use binance_spot_connector_rust::{http::Credentials, hyper::BinanceHttpClient, market::klines::KlineInterval};
 use ethabi::{ethereum_types::Address, Hash};
 use futures::{future::join_all, Future};
 use log::{debug, error, info, warn};
 use serde::de::{self, IntoDeserializer};
 use std::collections::{HashMap, HashSet};
 
-pub struct BinanceClient {
+pub struct RemoteApiPriceClient {
 	api_key: String,
-	secret_key: String,
+	// secret_key: String,
 	historical_price_data: HashMap<u64, Option<f64>>,
 }
 
-impl BinanceClient {
-	pub fn new(api_key: String, secret_key: String) -> Self {
+impl RemoteApiPriceClient {
+	pub fn new(api_key: String) -> Self {
 		Self {
 			api_key,
-			secret_key,
+			// secret_key,
 			historical_price_data: HashMap::new(),
 		}
 	}
 
-	async fn get_historical_price(&mut self, timestamp_ms: u64) -> Result<Option<f64>, binance_spot_connector_rust::hyper::Error>{
+	async fn get_historical_price(&mut self, timestamp_ms: u64) -> Result<Option<f64>, ()>{
 		let timestamp_start = timestamp_ms - (timestamp_ms % 86400000);
 		let timestamp_end = timestamp_start + 86400000;
-		debug!("Timestamp start: {:?}", timestamp_start);
-		debug!("Timestamp end: {:?}", timestamp_end);
+		info!("Timestamp start: {:?}", timestamp_start);
+		info!("Timestamp end: {:?}", timestamp_end);
 		if let Some(price) = self.historical_price_data.get(&timestamp_start) {
-			debug!("Price from cache: {:?}", price);
+			info!("Price from cache: {:?}", price);
 			return Ok(*price);
 		}
 
-		let price = get_historical_price(timestamp_start, timestamp_end, &self.api_key, &self.secret_key).await?;
-		self.historical_price_data.insert(timestamp_start, price);
+		let price = price_from_cmc_data(&self.api_key, timestamp_start, timestamp_end).await.unwrap();
+
+		// let price = get_historical_price(timestamp_start, timestamp_end, &self.api_key, &self.secret_key).await?;
+		self.historical_price_data.insert(timestamp_start, Some(price));
 		info!("Price from Binance fetched: {:?}", price);
-		Ok(price)
+		// Ok(price)
+		Ok(Some(price))
 	}
 }
+use reqwest::{Client, Url};
+async fn fetch_cryptocurrency_data(api_key: &str, timestamp_start: u64, timestamp_end: u64) -> Result<String, reqwest::Error> {
+	//price-performance-stats is not allowed for free plan 
+    // let mut url = Url::parse("https://pro-api.coinmarketcap.com/v2/cryptocurrency/price-performance-stats/latest").unwrap();
+	//only quotes/latest is allowed for free plan
+	// https://pro-api.coinmarketcap.com/v2/cryptocurrency/quotes/historical
+    // let mut url = Url::parse("https://pro-api.coinmarketcap.com/v2/cryptocurrency/quotes/latest").unwrap();
+    let mut url = Url::parse("https://pro-api.coinmarketcap.com/v2/cryptocurrency/quotes/historical").unwrap();
+	
+    let mut query_params = HashMap::new();
+    query_params.insert("symbol", "ETH".to_string());
+	query_params.insert("count", "1".to_string());
+	query_params.insert("time_start", timestamp_start.to_string());
+	query_params.insert("time_end", timestamp_end.to_string());
+	query_params.insert("interval", "1d".to_string());
 
-async fn get_historical_price(timestamp_ms_start: u64, timestamp_ms_end: u64, api_key: &str, api_secret: &str) -> Result<Option<f64>, binance_spot_connector_rust::hyper::Error>{
-	let credentials = Credentials::from_hmac(
-		api_key.to_owned(),
-		api_secret.to_owned(),
-    );
-    let client = BinanceHttpClient::default().credentials(credentials);
 
-    use binance_spot_connector_rust::market;
-    let mut klines = market::klines("ETHUSDT", KlineInterval::Days1);
-    let request = market::time();
-    klines = klines.limit(1);  
-    klines = klines.start_time(timestamp_ms_start);
-    klines = klines.end_time(timestamp_ms_end);
-    let data = client.send(request).await?.into_body_str().await?;
-    debug!("Timestamp start: {:?}, timestamp end: {:?} limit: {:?}, data: {:?}", timestamp_ms_start, timestamp_ms_end, 1, data);
-    let data_klines = client.send(klines).await?.into_body_str().await?;
-    let data1: Vec<serde_json::Value> = match serde_json::from_str(&data_klines){
-		Ok(json_data) => json_data,
-		Err(e) => {
-			error!("Error parsing klines data: {:?}", e);
-			return Ok(None);
-		}
-	};
-    let mut elements = vec![];;
-    for element in data1.iter().flat_map(|v| v.as_array()).flat_map(|v| v.iter()) {
-        if let Some(s) = element.as_str() {
-            elements.push(s);
-        }
-    }
-	//1 is open price
-	//2 is high price
-	//3 is low price
-	//4 is close price
-	if elements.len() >=3 {
-		let s = elements[3].parse::<f64>().unwrap();
-		return Ok(Some(s));
-	}
-	warn!("No data found for timestamp that fetched from Binance: {:?}", timestamp_ms_start);
-	return Ok(None);
+    url.set_query(Some(&query_params.iter().map(|(k, v)| format!("{}={}", k, v)).collect::<Vec<_>>().join("&")));
+
+    let client = Client::new();
+    let resp = client.get(url)
+        .header("X-CMC_PRO_API_KEY", api_key)
+        .header("Accepts", "application/json")
+        .send().await.expect("Failed to send request")
+        .text().await?;
+
+	info!("Response from coinmarketcap: {:?}", resp);
+    
+    Ok(resp)
+}
+
+async fn price_from_cmc_data(cmc_api_key : &str, timestamp_start: u64, timestamp_end: u64) -> Option<f64> {
+	let str_cmc_data = fetch_cryptocurrency_data(cmc_api_key, timestamp_start, timestamp_end).await.unwrap();
+	let data: serde_json::Value = serde_json::from_str(&str_cmc_data).unwrap();
+	// data["data"]["ETH"][0]["quote"]["USD"]["price"].as_f64()
+	data["data"]["ETH"][0]["quotes"][0]["quote"]["USD"]["price"].as_f64()
 }
 
 pub async fn sync_chain(
@@ -97,7 +95,7 @@ pub async fn sync_chain(
 	config: &EVMIndexerConfig,
 	indexed_blocks: &mut HashSet<i64>,
 	from_block: i64,
-	binance_client: &mut BinanceClient,
+	binance_client: &mut RemoteApiPriceClient,
 ) { 
 	let db_state = DatabaseChainIndexedState {
 		chain: config.chain.name.to_string(),
@@ -289,7 +287,7 @@ pub async fn sync_chain(
 	}
 }
 
-async fn push_fee_collector_event_to_vec(results3_fee_collector: Vec<Option<Vec<DatabaseFeeCollector>>>, all_txs: &HashMap<String, DatabaseTransaction>, fee_collector: &mut Vec<DatabaseFeeCollector>, binance_client: &mut BinanceClient, hash_set_blocks: &HashMap<i64, String>) {
+async fn push_fee_collector_event_to_vec(results3_fee_collector: Vec<Option<Vec<DatabaseFeeCollector>>>, all_txs: &HashMap<String, DatabaseTransaction>, fee_collector: &mut Vec<DatabaseFeeCollector>, binance_client: &mut RemoteApiPriceClient, hash_set_blocks: &HashMap<i64, String>) {
 	for fee_withdrawn in results3_fee_collector{
 	match fee_withdrawn {
 		Some(fee_withdrawn) => {
