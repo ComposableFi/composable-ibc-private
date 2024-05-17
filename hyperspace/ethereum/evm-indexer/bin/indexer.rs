@@ -60,7 +60,7 @@ async fn main() {
 		log.init().unwrap();
 	}
 
-	let mut binance_client = RemoteApiPriceClient::new(config.binance_api_key.clone(), config.binance_secret_key.clone());
+	let mut binance_client = RemoteApiPriceClient::new(config.coinmarketcap_api_key.clone());
 
 	info!("Starting EVM Indexer.");
 
