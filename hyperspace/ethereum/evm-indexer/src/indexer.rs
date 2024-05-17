@@ -12,7 +12,7 @@ use crate::{
 use crate::utils::CALLBATCHFACETABI_ABI;
 
 use binance_spot_connector_rust::{http::Credentials, hyper::BinanceHttpClient, market::klines::KlineInterval};
-use ethabi::ethereum_types::Address;
+use ethabi::{ethereum_types::Address, Hash};
 use futures::{future::join_all, Future};
 use log::{debug, error, info, warn};
 use serde::de::{self, IntoDeserializer};
@@ -237,9 +237,14 @@ pub async fn sync_chain(
 			db_relayer_tx.push(db_relayer);
 		}
 
+		let mut hash_set_blocks = HashMap::new();
+		for i in db_blocks.iter() {
+			hash_set_blocks.insert(i.number, i.timestamp.clone());
+		}
+
 		let mut fee_collector = vec![];
-		push_fee_collector_event_to_vec(results3_fee_collector, &all_txs, &mut fee_collector, binance_client).await;
-		push_fee_collector_event_to_vec(results4_fee_collected_from_ics20_transfer_bank, &all_txs, &mut fee_collector, binance_client).await;
+		push_fee_collector_event_to_vec(results3_fee_collector, &all_txs, &mut fee_collector, binance_client, &hash_set_blocks).await;
+		push_fee_collector_event_to_vec(results4_fee_collected_from_ics20_transfer_bank, &all_txs, &mut fee_collector, binance_client, &hash_set_blocks).await;
 
 
 		//remove dublicate entity with same sequence in db_send_packet_events
@@ -284,7 +289,7 @@ pub async fn sync_chain(
 	}
 }
 
-async fn push_fee_collector_event_to_vec(results3_fee_collector: Vec<Option<Vec<DatabaseFeeCollector>>>, all_txs: &HashMap<String, DatabaseTransaction>, fee_collector: &mut Vec<DatabaseFeeCollector>, binance_client: &mut BinanceClient) {
+async fn push_fee_collector_event_to_vec(results3_fee_collector: Vec<Option<Vec<DatabaseFeeCollector>>>, all_txs: &HashMap<String, DatabaseTransaction>, fee_collector: &mut Vec<DatabaseFeeCollector>, binance_client: &mut BinanceClient, hash_set_blocks: &HashMap<i64, String>) {
 	for fee_withdrawn in results3_fee_collector{
 	match fee_withdrawn {
 		Some(fee_withdrawn) => {
@@ -297,6 +302,15 @@ async fn push_fee_collector_event_to_vec(results3_fee_collector: Vec<Option<Vec<
 					},
 					None => {
 						warn!("No tx found for fee withdrawn event: {:?}", i);
+						let t = hash_set_blocks.get(&i.block_number);
+						match t {
+							Some(t) => {
+								i.timestamp = t.clone();
+							},
+							None => {
+								warn!("No Block found for fee withdrawn event: {:?}", i);
+							},
+						}
 					},
 				}
 				if i.token_address == "0x0000000000000000000000000000000000000000" && !i.timestamp.is_empty(){
