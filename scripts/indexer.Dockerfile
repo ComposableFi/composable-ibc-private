@@ -1,4 +1,4 @@
-FROM paritytech/ci-unified:bullseye-1.73.0-2023-05-23 as builder
+FROM paritytech/ci-unified:bullseye-1.77.0-2024-04-10 as builder
 
 WORKDIR /code
 
