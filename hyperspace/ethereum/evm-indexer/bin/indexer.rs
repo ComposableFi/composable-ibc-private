@@ -1,6 +1,6 @@
 use dotenv::dotenv;
 use evm_indexer::{
-	configs::indexer_config::EVMIndexerConfig, db::db::Database, indexer::{self, BinanceClient}, rpc::rpc::Rpc,
+	configs::indexer_config::EVMIndexerConfig, db::db::Database, indexer::{self, RemoteApiPriceClient}, rpc::rpc::Rpc,
 };
 use log::*;
 use serde::Deserialize;
@@ -60,7 +60,7 @@ async fn main() {
 		log.init().unwrap();
 	}
 
-	let mut binance_client = BinanceClient::new(config.binance_api_key.clone(), config.binance_secret_key.clone());
+	let mut binance_client = RemoteApiPriceClient::new(config.binance_api_key.clone(), config.binance_secret_key.clone());
 
 	info!("Starting EVM Indexer.");
 
