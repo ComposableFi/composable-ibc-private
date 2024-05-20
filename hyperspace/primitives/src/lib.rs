@@ -1130,7 +1130,7 @@ pub fn filter_events_by_ids_strict(
 		false
 	};
 
-	let v = match ev {
+	let v = match ev.clone() {
 		IbcEvent::SendPacket(e) => filter_packet(&e.packet),
 		IbcEvent::WriteAcknowledgement(e) => filter_packet(&e.packet),
 		IbcEvent::TimeoutPacket(e) => filter_packet(&e.packet),
@@ -1164,7 +1164,17 @@ pub fn filter_events_by_ids_strict(
 		IbcEvent::ChainError(_) => false,
 	};
 	if !v {
-		log::debug!(target: "hyperspace", "Filtered out event: {:?}", ev);
+		log::debug!(target: "hyperspace_cosmos", "Filtered out event (strict): {:?}", ev);
+	} else {
+		if matches!(
+			ev,
+			IbcEvent::SendPacket(_) |
+				IbcEvent::WriteAcknowledgement(_) |
+				IbcEvent::ReceivePacket(_) |
+				IbcEvent::AcknowledgePacket(_)
+		) {
+			log::debug!(target: "hyperspace_cosmos", "Filtered in event (strict): {:?}", ev);
+		}
 	}
 	v
 }
