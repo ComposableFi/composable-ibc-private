@@ -406,8 +406,10 @@ where
 			let mock_zk_prover = self.is_mock_zk;
 
 			if Some(height) == force_update_at {
-				update_type = UpdateType::Mandatory;
-				log::info!(target: "hyperspace_cosmos", "Forcing update to mandatory at height: {:?}", height);
+				if max_event_height == height {
+					update_type = UpdateType::Mandatory;
+					log::info!(target: "hyperspace_cosmos", "Forcing update to mandatory at height: {:?}", height);
+				}
 			}
 
 			if update_type == UpdateType::Mandatory || height == max_event_height {
