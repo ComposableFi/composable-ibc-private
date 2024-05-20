@@ -1115,7 +1115,7 @@ pub fn filter_events_by_ids_strict(
 		else {
 			return false
 		};
-		(packet.source_channel == *source_channel_id && packet.source_port == *source_port_id) ||
+		(packet.source_channel == *source_channel_id && packet.source_port == *source_port_id) &&
 			(packet.destination_channel == *destination_channel_id &&
 				packet.destination_port == *destination_port_id)
 	};
