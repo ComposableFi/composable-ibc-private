@@ -1226,7 +1226,7 @@ impl IbcProvider for EthereumClient {
 			.get_block(BlockId::Number(number.into()))
 			.await
 			.map_err(|err| ClientError::MiddlewareError(err))?
-			.ok_or_else(|| ClientError::Other("block not found".to_string()))?;
+			.ok_or_else(|| ClientError::Other(format!("block not found: {number}")))?;
 
 		let nanoseconds = Duration::from_secs(block.timestamp.as_u64()).as_nanos() as u64;
 		let timestamp = Timestamp::from_nanoseconds(nanoseconds).map_err(|e| {
@@ -1698,7 +1698,9 @@ impl IbcProvider for EthereumClient {
 			.get_block(BlockId::Number(BlockNumber::Number(block_number.into())))
 			.await
 			.map_err(|err| ClientError::MiddlewareError(err))?
-			.ok_or_else(|| ClientError::Other("block not found".to_string()))?;
+			.ok_or_else(|| {
+				ClientError::Other(format!("[query_timestamp_at] block not found: {block_number}"))
+			})?;
 
 		Ok(Duration::from_secs(block.timestamp.as_u64()).as_nanos() as u64)
 	}
