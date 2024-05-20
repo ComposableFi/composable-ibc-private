@@ -1093,3 +1093,82 @@ pub fn filter_events_by_ids(
 	}
 	v
 }
+
+/// Filters events by the given IDs and direction (source -> destination).
+pub fn filter_events_by_ids_strict(
+	ev: &IbcEvent,
+	client_ids: (ClientId, ClientId),
+	_connection_ids: (Option<ConnectionId>, Option<ConnectionId>),
+	channel_and_port_ids: (Option<(ChannelId, PortId)>, Option<(ChannelId, PortId)>),
+) -> bool {
+	use ibc::core::{
+		ics02_client::events::Attributes as ClientAttributes,
+		ics03_connection::events::Attributes as ConnectionAttributes,
+		ics04_channel::events::Attributes as ChannelAttributes,
+	};
+	let _channel_ids = channel_and_port_ids
+		.iter()
+		.map(|(channel_id, _)| channel_id)
+		.collect::<Vec<_>>();
+
+	let filter_packet = |packet: &Packet| {
+		let (
+			Some((source_channel_id, source_port_id)),
+			Some((destination_channel_id, destination_port_id)),
+		) = (channel_and_port_ids.0.as_ref(), channel_and_port_ids.1.as_ref())
+		else {
+			return false
+		};
+		(packet.source_channel == *source_channel_id && packet.source_port == *source_port_id) ||
+			(packet.destination_channel == *destination_channel_id &&
+				packet.destination_port == *destination_port_id)
+	};
+	let filter_client_attributes =
+		|attrs: &ClientAttributes| [&client_ids.0, &client_ids.1].contains(&attrs.client_id);
+	let filter_connection_attributes = |packet: &ConnectionAttributes| {
+		// TODO: implement filter_connection_attributes
+		false
+	};
+	let filter_channel_attributes = |packet: &ChannelAttributes| {
+		// TODO: implement filter_channel_attributes
+		false
+	};
+
+	let v = match ev {
+		IbcEvent::SendPacket(e) => filter_packet(&e.packet),
+		IbcEvent::WriteAcknowledgement(e) => filter_packet(&e.packet),
+		IbcEvent::TimeoutPacket(e) => filter_packet(&e.packet),
+		IbcEvent::ReceivePacket(e) => filter_packet(&e.packet),
+		IbcEvent::AcknowledgePacket(e) => filter_packet(&e.packet),
+		IbcEvent::TimeoutOnClosePacket(e) => filter_packet(&e.packet),
+		IbcEvent::CreateClient(e) => filter_client_attributes(&e.0),
+		IbcEvent::UpdateClient(e) => filter_client_attributes(&e.common),
+		IbcEvent::UpgradeClient(e) => filter_client_attributes(&e.0),
+		IbcEvent::ClientMisbehaviour(e) => filter_client_attributes(&e.0),
+		IbcEvent::OpenInitConnection(e) => filter_connection_attributes(&e.0),
+		IbcEvent::OpenTryConnection(e) => filter_connection_attributes(&e.0),
+		IbcEvent::OpenAckConnection(e) => filter_connection_attributes(&e.0),
+		IbcEvent::OpenConfirmConnection(e) => filter_connection_attributes(&e.0),
+		IbcEvent::OpenInitChannel(e) =>
+			filter_channel_attributes(&ChannelAttributes::from(e.clone())),
+		IbcEvent::OpenTryChannel(e) =>
+			filter_channel_attributes(&ChannelAttributes::from(e.clone())),
+		IbcEvent::OpenAckChannel(e) =>
+			filter_channel_attributes(&ChannelAttributes::from(e.clone())),
+		IbcEvent::OpenConfirmChannel(e) =>
+			filter_channel_attributes(&ChannelAttributes::from(e.clone())),
+		IbcEvent::CloseInitChannel(e) =>
+			filter_channel_attributes(&ChannelAttributes::from(e.clone())),
+		IbcEvent::CloseConfirmChannel(e) =>
+			filter_channel_attributes(&ChannelAttributes::from(e.clone())),
+		IbcEvent::PushWasmCode(_) => false,
+		IbcEvent::NewBlock(_) |
+		IbcEvent::AppModule(_) |
+		IbcEvent::Empty(_) |
+		IbcEvent::ChainError(_) => false,
+	};
+	if !v {
+		log::debug!(target: "hyperspace", "Filtered out event: {:?}", ev);
+	}
+	v
+}

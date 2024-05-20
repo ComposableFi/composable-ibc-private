@@ -62,8 +62,8 @@ use pallet_ibc::light_clients::{
 	AnyClientMessage, AnyClientState, AnyConsensusState, HostFunctionsManager,
 };
 use primitives::{
-	filter_events_by_ids, mock::LocalClientTypes, query_maximum_height_for_timeout_proofs, Chain,
-	IbcProvider, KeyProvider, UpdateType,
+	filter_events_by_ids, filter_events_by_ids_strict, mock::LocalClientTypes,
+	query_maximum_height_for_timeout_proofs, Chain, IbcProvider, KeyProvider, UpdateType,
 };
 use prost::Message;
 use rand::Rng;
@@ -297,20 +297,31 @@ where
 								&IbcEventType::OpenInitChannel | &IbcEventType::OpenTryConnection |
 								&IbcEventType::OpenTryChannel | &IbcEventType::OpenAckChannel |
 								&IbcEventType::OpenAckConnection | &IbcEventType::CloseInitChannel |
-								&IbcEventType::SendPacket | &IbcEventType::ReceivePacket |
-								&IbcEventType::WriteAck | &IbcEventType::Timeout |
-								&IbcEventType::TimeoutOnClose
+								&IbcEventType::SendPacket | &IbcEventType::WriteAck
 						)
 					})
 					.filter(|ev| {
-						filter_events_by_ids(
+						let source_channels =
+							self.channel_whitelist().into_iter().collect::<Vec<_>>();
+						let take_channel = |channels| {
+							if channels.len() == 1 {
+								channels.first().cloned()
+							} else {
+								if !channels.is_empty() {
+									log::warn!(target: "hyperspace_cosmos", "Multiple channels are not supported yet");
+								}
+								None
+							}
+						};
+						let maybe_source_channel = take_channel(source_channels);
+						let dest_channels =
+							counterparty.channel_whitelist().into_iter().collect::<Vec<_>>();
+						let maybe_dest_channel = take_channel(dest_channels);
+						filter_events_by_ids_strict(
 							ev,
-							&[self.client_id(), counterparty.client_id()],
-							&[self.connection_id(), counterparty.connection_id()]
-								.into_iter()
-								.flatten()
-								.collect::<Vec<_>>(),
-							&channel_and_port_ids,
+							(self.client_id(), counterparty.client_id()),
+							(self.connection_id(), counterparty.connection_id()),
+							(maybe_source_channel, maybe_dest_channel),
 						)
 					})
 					.map(|ev| ev.height())
