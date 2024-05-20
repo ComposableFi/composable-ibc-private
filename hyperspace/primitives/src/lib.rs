@@ -1106,10 +1106,6 @@ pub fn filter_events_by_ids_strict(
 		ics03_connection::events::Attributes as ConnectionAttributes,
 		ics04_channel::events::Attributes as ChannelAttributes,
 	};
-	let _channel_ids = channel_and_port_ids
-		.iter()
-		.map(|(channel_id, _)| channel_id)
-		.collect::<Vec<_>>();
 
 	let filter_packet = |packet: &Packet| {
 		let (
@@ -1124,7 +1120,7 @@ pub fn filter_events_by_ids_strict(
 				packet.destination_port == *destination_port_id)
 	};
 	let filter_client_attributes =
-		|attrs: &ClientAttributes| [&client_ids.0, &client_ids.1].contains(&attrs.client_id);
+		|attrs: &ClientAttributes| [&client_ids.0, &client_ids.1].contains(&&attrs.client_id);
 	let filter_connection_attributes = |packet: &ConnectionAttributes| {
 		// TODO: implement filter_connection_attributes
 		false

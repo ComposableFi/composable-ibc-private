@@ -303,7 +303,7 @@ where
 					.filter(|ev| {
 						let source_channels =
 							self.channel_whitelist().into_iter().collect::<Vec<_>>();
-						let take_channel = |channels| {
+						let take_channel = |channels: Vec<(ChannelId, PortId)>| {
 							if channels.len() == 1 {
 								channels.first().cloned()
 							} else {
@@ -567,27 +567,6 @@ where
 
 			if !updates.is_empty() {
 				break;
-			}
-		}
-
-		let max_unreqeusted_height = local_proofs
-			.iter()
-			.filter_map(
-				|(height, maybe_proof)| {
-					if maybe_proof.is_none() {
-						Some(*height)
-					} else {
-						None
-					}
-				},
-			)
-			.max()
-			.unwrap_or_else(|| Height::zero());
-		for (height, maybe_proof) in local_proofs {
-			if let Some(proof) = maybe_proof {
-				updates.push(Header { proof });
-			} else {
-				zk.create_proof();
 			}
 		}
 
