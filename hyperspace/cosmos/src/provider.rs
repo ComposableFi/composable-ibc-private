@@ -191,7 +191,7 @@ where
 		}
 
 		// TODO: make a config parameter
-		let proof_time = Duration::from_secs(15 * 60); // proof generation should not take longer that this time
+		let proof_time = Duration::from_secs(30 * 60); // proof generation should not take longer that this time
 		let proof_time_in_blocks = proof_time.as_secs() / self.expected_block_time().as_secs();
 
 		let time_passed_since_last_update = latest_cp_time.duration_since(&last_update_time).unwrap_or_else(|| {
@@ -567,6 +567,27 @@ where
 
 			if !updates.is_empty() {
 				break;
+			}
+		}
+
+		let max_unreqeusted_height = local_proofs
+			.iter()
+			.filter_map(
+				|(height, maybe_proof)| {
+					if maybe_proof.is_none() {
+						Some(*height)
+					} else {
+						None
+					}
+				},
+			)
+			.max()
+			.unwrap_or_else(|| Height::zero());
+		for (height, maybe_proof) in local_proofs {
+			if let Some(proof) = maybe_proof {
+				updates.push(Header { proof });
+			} else {
+				zk.create_proof();
 			}
 		}
 
