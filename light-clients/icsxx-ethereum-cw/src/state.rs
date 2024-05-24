@@ -13,9 +13,15 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::{context::Context, ics23::ReadonlyClientStates};
+use crate::{
+	context::Context,
+	ics23::{ReadonlyClientStates, ReadonlyConsensusStates},
+};
 use cosmwasm_std::Deps;
-use ibc::core::{ics02_client::error::Error, ics24_host::identifier::ClientId};
+use ibc::{
+	core::{ics02_client::error::Error, ics24_host::identifier::ClientId},
+	Height,
+};
 use icsxx_ethereum::client_state::ClientState;
 
 /// Retrieves raw bytes from storage and deserializes them into [`ClientState`]
@@ -26,4 +32,14 @@ pub fn get_client_state<H: Clone>(
 	let client_states = ReadonlyClientStates::new(deps.storage);
 	let data = client_states.get().ok_or_else(|| Error::client_not_found(client_id))?;
 	Context::<H>::decode_client_state(&data)
+}
+
+pub fn get_consensus_state<H: Clone>(
+	client_id: ClientId,
+	height: Height,
+	deps: Deps,
+) -> Result<icsxx_ethereum::consensus_state::ConsensusState, Error> {
+	let client_states = ReadonlyConsensusStates::new(deps.storage);
+	let data = client_states.get(height).ok_or_else(|| Error::client_not_found(client_id))?;
+	Context::<H>::decode_consensus_state(&data)
 }

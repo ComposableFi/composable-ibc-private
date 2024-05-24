@@ -13,7 +13,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::context::Context;
+use crate::{
+	context::Context,
+	contract::{CLIENT_UPDATE_HEIGHT, CLIENT_UPDATE_TIME},
+};
+use cosmwasm_std::Storage;
 use ibc::{
 	core::{
 		ics04_channel::{
@@ -105,24 +109,12 @@ impl<'a, H> ChannelReader for Context<'a, H> {
 		hasher.finalize().to_vec()
 	}
 
-	fn client_update_time(
-		&self,
-		_client_id: &ClientId,
-		_height: Height,
-	) -> Result<Timestamp, Error> {
-		Err(Error::implementation_specific(
-			"'client_update_time' is unavailable from the client".to_string(),
-		))
+	fn client_update_time(&self, client_id: &ClientId, height: Height) -> Result<Timestamp, Error> {
+		load_client_update_time(self.storage(), client_id, height)
 	}
 
-	fn client_update_height(
-		&self,
-		_client_id: &ClientId,
-		_height: Height,
-	) -> Result<Height, Error> {
-		Err(Error::implementation_specific(
-			"'client_update_height' is unavailable from the client".to_string(),
-		))
+	fn client_update_height(&self, client_id: &ClientId, height: Height) -> Result<Height, Error> {
+		load_client_update_height(self.storage(), client_id, height)
 	}
 
 	/// Returns a counter on the number of channel ids have been created thus far.
@@ -137,4 +129,36 @@ impl<'a, H> ChannelReader for Context<'a, H> {
 	fn max_expected_time_per_block(&self) -> Duration {
 		unimplemented!("'max_expected_time_per_block' is unavailable from the client")
 	}
+}
+
+pub(crate) fn load_client_update_time(
+	storage: &dyn Storage,
+	client_id: &ClientId,
+	height: Height,
+) -> Result<Timestamp, Error> {
+	let time = CLIENT_UPDATE_TIME
+		.load(storage, (client_id.to_string(), (height.revision_number, height.revision_height)))
+		.map_err(|e| {
+			Error::implementation_specific(format!(
+				"failed to load client update time: {}",
+				e.to_string()
+			))
+		})?;
+	Ok(time)
+}
+
+fn load_client_update_height(
+	storage: &dyn Storage,
+	client_id: &ClientId,
+	height: Height,
+) -> Result<Height, Error> {
+	let height = CLIENT_UPDATE_HEIGHT
+		.load(storage, (client_id.to_string(), (height.revision_number, height.revision_height)))
+		.map_err(|e| {
+			Error::implementation_specific(format!(
+				"failed to load client update height: {}",
+				e.to_string()
+			))
+		})?;
+	Ok(height)
 }

@@ -47,6 +47,8 @@ use icsxx_ethereum::{
 	client_def::EthereumClient, client_state::ClientState, consensus_state::ConsensusState,
 };
 // use light_client_common::{verify_membership, verify_non_membership};
+use crate::state::get_consensus_state;
+use ibc::timestamp::Timestamp;
 use icsxx_ethereum::verify::{verify_ibc_proof, Verified};
 use std::{collections::BTreeSet, str::FromStr};
 
@@ -57,8 +59,9 @@ const CONTRACT_VERSION: &str = env!("CARGO_PKG_VERSION");
 */
 
 pub const CHANNELS_CONNECTION: Map<Bytes, Vec<(Bytes, Bytes)>> = Map::new("channels_connection");
-pub const CLIENT_UPDATE_TIME: Map<(Bytes, Bytes), u64> = Map::new("client_update_time");
-pub const CLIENT_UPDATE_HEIGHT: Map<(Bytes, Bytes), Bytes> = Map::new("client_update_height");
+pub const CLIENT_UPDATE_TIME: Map<(String, (u64, u64)), Timestamp> = Map::new("client_update_time");
+pub const CLIENT_UPDATE_HEIGHT: Map<(String, (u64, u64)), Height> =
+	Map::new("client_update_height");
 pub const CHANNEL_COUNTER: Item<u32> = Item::new("channel_counter");
 pub const EXPECTED_BLOCK_TIME: Item<u64> = Item::new("expected_block_time");
 pub const CONNECTION_PREFIX: Item<Vec<u8>> = Item::new("connection_prefix");
@@ -245,7 +248,7 @@ fn process_message(
 }
 
 #[cfg_attr(not(feature = "library"), entry_point)]
-pub fn query(deps: Deps, _env: Env, msg: QueryMsg) -> StdResult<Binary> {
+pub fn query(deps: Deps, env: Env, msg: QueryMsg) -> StdResult<Binary> {
 	let _client_id = ClientId::from_str("08-wasm-0").expect("client id is valid");
 	match msg {
 		QueryMsg::ClientTypeMsg(_) => unimplemented!("ClientTypeMsg"),
@@ -253,10 +256,8 @@ pub fn query(deps: Deps, _env: Env, msg: QueryMsg) -> StdResult<Binary> {
 		QueryMsg::ExportMetadata(ExportMetadataMsg {}) =>
 			to_binary(&QueryResponse::genesis_metadata(None)),
 		QueryMsg::Status(StatusMsg {}) => {
-			let client_state = match get_client_state::<HostFunctions>(
-				ClientId::from_str("00-unknown-0").unwrap(),
-				deps,
-			) {
+			let client_id = ClientId::from_str("00-unknown-0").unwrap();
+			let client_state = match get_client_state::<HostFunctions>(client_id.clone(), deps) {
 				Ok(client_state) => client_state,
 				Err(_) => return to_binary(&QueryResponse::status("Unknown".to_string())),
 			};
@@ -265,12 +266,52 @@ pub fn query(deps: Deps, _env: Env, msg: QueryMsg) -> StdResult<Binary> {
 				to_binary(&QueryResponse::status("Frozen".to_string()))
 			} else {
 				let height = client_state.latest_height();
-				deps.api.debug(&format!("Querying consensus state at: {:?}", height));
-				// match get_consensus_state(deps, &client_id, height) {
-				// 	Ok(_) => to_binary(&QueryResponse::status("Active".to_string())),
-				// 	Err(_) => to_binary(&QueryResponse::status("Expired".to_string())),
-				// }
-				to_binary(&QueryResponse::status("Active".to_string()))
+
+				let last_update_time =
+					match crate::channel::load_client_update_time(deps.storage, &client_id, height)
+					{
+						Ok(time) => time,
+						Err(_) => {
+							// In the old versions of the contract the update time was not stored.
+							// In this case, we use the timestamp of the last consensus state.
+							let consensus_state = match get_consensus_state::<HostFunctions>(
+								client_id.clone(),
+								height,
+								deps,
+							) {
+								Ok(state) => state,
+								Err(_) => {
+									(|| {
+										deps.api.debug(&format!(
+											"Failed to load consensus state for client {client_id} at height {height}"
+										))
+									})();
+									return to_binary(&QueryResponse::status("Expired".to_string()))
+								},
+							};
+
+							Timestamp::from(consensus_state.timestamp)
+						},
+					};
+
+				let host_timestamp =
+					Timestamp::from_nanoseconds(env.block.time.nanos()).expect("invalid timestamp");
+
+				let Some(duration_since_last_update) =
+					host_timestamp.duration_since(&last_update_time)
+				else {
+					(|| {
+						deps.api.debug(&format!(
+							"Failed to calculate duration since last update for client {client_id} at height {height}"
+						))
+					})();
+					return to_binary(&QueryResponse::status("Expired".to_string()))
+				};
+				if client_state.expired(duration_since_last_update) {
+					to_binary(&QueryResponse::status("Expired".to_string()))
+				} else {
+					to_binary(&QueryResponse::status("Active".to_string()))
+				}
 			}
 		},
 	}
@@ -286,21 +327,27 @@ where
 	H: Clone + Eq + Send + Sync + Debug + Default + 'static,
 {
 	let height = client_state.latest_height();
-	match consensus_update {
+	let consensus_states = match consensus_update {
 		ConsensusUpdateResult::Single(cs) => {
-			log!(ctx, "Storing consensus state: {:?}", height);
-			ctx.store_consensus_state(client_id.clone(), height, cs)
-				.map_err(|e| ContractError::Client(e.to_string()))?;
+			vec![(height, cs)]
 		},
-		ConsensusUpdateResult::Batch(css) =>
-			for (height, cs) in css {
-				log!(ctx, "Storing consensus state: {:?}", height);
-				ctx.store_consensus_state(client_id.clone(), height, cs)
-					.map_err(|e| ContractError::Client(e.to_string()))?;
-			},
+		ConsensusUpdateResult::Batch(css) => css,
+	};
+
+	for (height, cs) in consensus_states {
+		log!(ctx, "Storing consensus state: {:?}", height);
+		ctx.store_consensus_state(client_id.clone(), height, cs)
+			.map_err(|e| ContractError::Client(e.to_string()))?;
 	}
+
 	log!(ctx, "Storing client state with height: {:?}", height);
-	ctx.store_client_state(client_id, client_state)
+	ctx.store_client_state(client_id.clone(), client_state)
 		.map_err(|e| ContractError::Client(e.to_string()))?;
+
+	ctx.store_update_time(client_id.clone(), height, ctx.host_timestamp())
+		.map_err(|e| ContractError::Client(e.to_string()))?;
+	ctx.store_update_height(client_id.clone(), height, ctx.host_height())
+		.map_err(|e| ContractError::Client(e.to_string()))?;
+
 	Ok(to_binary(&ContractResult::success()))
 }

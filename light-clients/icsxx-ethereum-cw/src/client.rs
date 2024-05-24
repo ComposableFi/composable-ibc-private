@@ -15,7 +15,10 @@
 
 use crate::{
 	context::Context,
-	contract::{CLIENT_COUNTER, CONSENSUS_STATES_HEIGHTS, HOST_CONSENSUS_STATE},
+	contract::{
+		CLIENT_COUNTER, CLIENT_UPDATE_HEIGHT, CLIENT_UPDATE_TIME, CONSENSUS_STATES_HEIGHTS,
+		HOST_CONSENSUS_STATE,
+	},
 	ics23::{
 		ClientStates, ConsensusStates, FakeInner, ReadonlyClientStates, ReadonlyClients,
 		ReadonlyConsensusStates,
@@ -31,7 +34,7 @@ use ibc::{
 			context::{ClientKeeper, ClientReader, ClientTypes},
 			error::Error,
 		},
-		ics24_host::identifier::ClientId,
+		ics24_host::identifier::{ChainId, ClientId},
 	},
 	protobuf::Protobuf,
 	timestamp::Timestamp,
@@ -157,7 +160,8 @@ where
 
 	fn host_height(&self) -> Height {
 		log!(self, "in client: [host_height]");
-		Height::new(self.env.block.height, 0)
+		let chain_id = ChainId::from_str(&self.env.block.chain_id).expect("invalid chain id");
+		Height::new(chain_id.version(), self.env.block.height)
 	}
 
 	fn host_timestamp(&self) -> Timestamp {
@@ -249,20 +253,42 @@ where
 
 	fn store_update_time(
 		&mut self,
-		_client_id: ClientId,
-		_height: Height,
-		_timestamp: Timestamp,
+		client_id: ClientId,
+		height: Height,
+		timestamp: Timestamp,
 	) -> Result<(), Error> {
-		unimplemented!()
+		CLIENT_UPDATE_TIME
+			.save(
+				self.storage_mut(),
+				(client_id.to_string(), (height.revision_number, height.revision_height)),
+				&timestamp,
+			)
+			.map_err(|_| {
+				Error::implementation_specific(format!(
+					"[store_update_time]: error storing update time for client {client_id}"
+				))
+			})?;
+		Ok(())
 	}
 
 	fn store_update_height(
 		&mut self,
-		_client_id: ClientId,
-		_height: Height,
-		_host_height: Height,
+		client_id: ClientId,
+		height: Height,
+		host_height: Height,
 	) -> Result<(), Error> {
-		unimplemented!()
+		CLIENT_UPDATE_HEIGHT
+			.save(
+				self.storage_mut(),
+				(client_id.to_string(), (height.revision_number, height.revision_height)),
+				&host_height,
+			)
+			.map_err(|_| {
+				Error::implementation_specific(format!(
+					"[store_update_height]: error storing update height for client {client_id}"
+				))
+			})?;
+		Ok(())
 	}
 
 	fn validate_self_client(&self, _client_state: &Self::AnyClientState) -> Result<(), Error> {
