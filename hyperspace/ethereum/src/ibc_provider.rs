@@ -663,8 +663,15 @@ impl IbcProvider for EthereumClient {
 			));
 		}
 
+		let updates_for_3_days = 3 * 24 * 60 * 60 / 5;
 		let updates = self
-			.fetch_next_updates(counterparty, client_id, &client_state, latest_revision, 1000)
+			.fetch_next_updates(
+				counterparty,
+				client_id,
+				&client_state,
+				latest_revision,
+				updates_for_3_days,
+			)
 			.await?;
 
 		Ok(updates)
