@@ -2,8 +2,8 @@ use elliptic_curve::PrimeField;
 use ethers::{
 	abi,
 	abi::{
-		encode, encode_packed, ethabi, Abi, AbiEncode, Detokenize, InvalidOutputType, ParamType,
-		RawLog, Token, Tokenizable,
+		encode, encode_packed, ethabi, Abi, AbiEncode, Address, Bytes, Detokenize, Function,
+		InvalidOutputType, ParamType, RawLog, Token, Tokenizable, Uint,
 	},
 	contract::{abigen, EthEvent},
 	middleware::contract::Contract,
@@ -189,6 +189,9 @@ abigen!(
 
 	IBCTestHelperAbi,
 	"hyperspace/ethereum/src/abi/ibc-test-helper-abi.json";
+
+	SecureMultiWalletAbi,
+	"hyperspace/ethereum/src/abi/secure-multi-wallet-abi.json";
 );
 
 impl From<HeightData> for Height {
@@ -323,11 +326,32 @@ impl EthereumClient {
 					.ok_or_else(|| {
 						ClientError::Other(format!("transaction not found: {}", tx_hash))
 					})?;
-				let Token::Array(batch_calldata) =
-					batch_func
+				let run_tx_func: &Function = SECUREMULTIWALLETABI_ABI.function("runTransaction")?;
+				let tx_input = if tx.input[..4] == run_tx_func.short_signature() {
+					let calldata = run_tx_func
 						.decode_input(&tx.input[4..])?
 						.pop()
-						.ok_or(ClientError::Other("batch calldata not found".to_string()))?
+						.ok_or(ClientError::Other("calldata not found".to_string()))?;
+					let Token::Uint(tx_id) = calldata else {
+						return Err(ClientError::Other("calldata should be uint".to_string()))
+					};
+					let fetch_tx_method = self
+						.secure_multi_wallet
+						.as_ref()
+						.ok_or(ClientError::Other("secure multi wallet not found".to_string()))?
+						.method::<_, (Address, Uint, Bytes, bool, Uint)>(
+							"fetchTransaction",
+							tx_id,
+						)?;
+					let tx = fetch_tx_method.call().await?.2;
+					tx[4..].to_vec()
+				} else {
+					tx.input[4..].to_vec()
+				};
+				let Token::Array(batch_calldata) = batch_func
+					.decode_input(&tx_input)?
+					.pop()
+					.ok_or(ClientError::Other("batch calldata not found".to_string()))?
 				else {
 					return Err(ClientError::Other("batch calldata not found".to_string()))
 				};
@@ -464,11 +488,32 @@ impl EthereumClient {
 					.ok_or_else(|| {
 						ClientError::Other(format!("transaction not found: {}", tx_hash))
 					})?;
-				let Token::Array(batch_calldata) =
-					batch_func
+				let run_tx_func: &Function = SECUREMULTIWALLETABI_ABI.function("runTransaction")?;
+				let tx_input = if tx.input[..4] == run_tx_func.short_signature() {
+					let calldata = run_tx_func
 						.decode_input(&tx.input[4..])?
 						.pop()
-						.ok_or(ClientError::Other("batch calldata not found".to_string()))?
+						.ok_or(ClientError::Other("calldata not found".to_string()))?;
+					let Token::Uint(tx_id) = calldata else {
+						return Err(ClientError::Other("calldata should be uint".to_string()))
+					};
+					let fetch_tx_method = self
+						.secure_multi_wallet
+						.as_ref()
+						.ok_or(ClientError::Other("secure multi wallet not found".to_string()))?
+						.method::<_, (Address, Uint, Bytes, bool, Uint)>(
+							"fetchTransaction",
+							tx_id,
+						)?;
+					let tx = fetch_tx_method.call().await?.2;
+					tx[4..].to_vec()
+				} else {
+					tx.input[4..].to_vec()
+				};
+				let Token::Array(batch_calldata) = batch_func
+					.decode_input(&tx_input)?
+					.pop()
+					.ok_or(ClientError::Other("batch calldata not found".to_string()))?
 				else {
 					return Err(ClientError::Other("batch calldata not found".to_string()))
 				};
@@ -730,8 +775,30 @@ impl IbcProvider for EthereumClient {
 				let tx = self.client().get_transaction(tx_hash).await.ok().flatten().ok_or_else(
 					|| ClientError::Other(format!("transaction not found: {}", tx_hash)),
 				)?;
+				let run_tx_func: &Function = SECUREMULTIWALLETABI_ABI.function("runTransaction")?;
+				let tx_input = if tx.input[..4] == run_tx_func.short_signature() {
+					let calldata = run_tx_func
+						.decode_input(&tx.input[4..])?
+						.pop()
+						.ok_or(ClientError::Other("calldata not found".to_string()))?;
+					let Token::Uint(tx_id) = calldata else {
+						return Err(ClientError::Other("calldata should be uint".to_string()))
+					};
+					let fetch_tx_method = self
+						.secure_multi_wallet
+						.as_ref()
+						.ok_or(ClientError::Other("secure multi wallet not found".to_string()))?
+						.method::<_, (Address, Uint, Bytes, bool, Uint)>(
+							"fetchTransaction",
+							tx_id,
+						)?;
+					let tx = fetch_tx_method.call().await?.2;
+					tx[4..].to_vec()
+				} else {
+					tx.input[4..].to_vec()
+				};
 				let Token::Array(batch_calldata) =
-					batch_func.decode_input(&tx.input[4..])?.pop().unwrap()
+					batch_func.decode_input(&tx_input)?.pop().unwrap()
 				else {
 					return Err(ClientError::Other("batch calldata not found".to_string()))
 				};
@@ -882,11 +949,32 @@ impl IbcProvider for EthereumClient {
 					.ok_or_else(|| {
 						ClientError::Other(format!("transaction not found: {}", tx_hash))
 					})?;
-				let Token::Array(batch_calldata) =
-					batch_func
+				let run_tx_func: &Function = SECUREMULTIWALLETABI_ABI.function("runTransaction")?;
+				let tx_input = if tx.input[..4] == run_tx_func.short_signature() {
+					let calldata = run_tx_func
 						.decode_input(&tx.input[4..])?
 						.pop()
-						.ok_or(ClientError::Other("batch calldata not found".to_string()))?
+						.ok_or(ClientError::Other("calldata not found".to_string()))?;
+					let Token::Uint(tx_id) = calldata else {
+						return Err(ClientError::Other("calldata should be uint".to_string()))
+					};
+					let fetch_tx_method = self
+						.secure_multi_wallet
+						.as_ref()
+						.ok_or(ClientError::Other("secure multi wallet not found".to_string()))?
+						.method::<_, (Address, Uint, Bytes, bool, Uint)>(
+							"fetchTransaction",
+							tx_id,
+						)?;
+					let tx = fetch_tx_method.call().await?.2;
+					tx[4..].to_vec()
+				} else {
+					tx.input[4..].to_vec()
+				};
+				let Token::Array(batch_calldata) = batch_func
+					.decode_input(&tx_input)?
+					.pop()
+					.ok_or(ClientError::Other("batch calldata not found".to_string()))?
 				else {
 					return Err(ClientError::Other("batch calldata not found".to_string()))
 				};

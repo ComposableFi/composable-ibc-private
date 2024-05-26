@@ -205,5 +205,6 @@ pub async fn hyperspace_ethereum_client_fixture(
 			min_transfer_price_usd: 10.0,
 			..Default::default()
 		},
+		secure_multi_wallet_address: None,
 	}
 }

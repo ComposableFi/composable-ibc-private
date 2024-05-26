@@ -148,6 +148,10 @@ pub struct EthereumClientConfig {
 	/// Diamond facets (ABI file name, contract address)
 	#[serde(default)]
 	pub bank_facets: Vec<(ContractName, Address)>,
+	/// Secure Multi Wallet address
+	#[serde(deserialize_with = "address_de_opt")]
+	#[serde(default)]
+	pub secure_multi_wallet_address: Option<Address>,
 	/// Government proxy contract address
 	#[serde(deserialize_with = "address_de_opt")]
 	#[serde(default)]

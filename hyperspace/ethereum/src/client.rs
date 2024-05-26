@@ -2,7 +2,7 @@ use crate::{
 	chain::consensus_state_abi_token,
 	config::{ContractName, EthereumClientConfig},
 	contract::UnwrapContractError,
-	ibc_provider::{u256_to_bytes, ERC20TOKENABI_ABI},
+	ibc_provider::{u256_to_bytes, ERC20TOKENABI_ABI, SECUREMULTIWALLETABI_ABI},
 	jwt::{JwtAuth, JwtKey},
 	prove::{prove, EventResponse},
 	utils::{handle_gas_usage, send_retrying, DeployYuiIbc, ProviderImpl},
@@ -80,6 +80,8 @@ pub struct EthereumClient {
 	/// Common relayer data
 	pub common_state: CommonClientState,
 	pub yui: DeployYuiIbc<Arc<ProviderImpl>, ProviderImpl>,
+	/// Secure multi wallet contract
+	pub secure_multi_wallet: Option<ContractInstance<Arc<ProviderImpl>, ProviderImpl>>,
 	/// Light client id on counterparty chain
 	pub client_id: Arc<Mutex<Option<ClientId>>>,
 	/// Light client id on the current chain
@@ -312,10 +314,13 @@ impl EthereumClient {
 		let updates_fetcher_handle = tokio::spawn(async move {});
 
 		Ok(Self {
-			http_rpc: client,
 			ws_uri: config.ws_rpc_url.clone(),
 			common_state: CommonClientState { ..common_state },
 			yui,
+			secure_multi_wallet: config.secure_multi_wallet_address.clone().map(|address| {
+				ContractInstance::new(address, SECUREMULTIWALLETABI_ABI.clone(), client.clone())
+			}),
+			http_rpc: client,
 			client_id: Arc::new(Mutex::new(config.client_id.clone())),
 			counterparty_client_id: Arc::new(Mutex::new(None)),
 			connection_id: Arc::new(Mutex::new(config.connection_id.clone())),
