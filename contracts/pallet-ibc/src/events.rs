@@ -43,6 +43,8 @@ pub enum IbcEvent {
 		consensus_height: u64,
 		consensus_revision_number: u64,
 	},
+	/// Client update proposal passed
+	UpdateClientProposal { client_id: Vec<u8>, client_type: Vec<u8> },
 	/// Client upgraded
 	UpgradeClient {
 		client_id: Vec<u8>,
@@ -235,6 +237,10 @@ impl From<RawIbcEvent> for IbcEvent {
 				revision_number: ev.height().revision_number,
 				consensus_height: ev.0.consensus_height.revision_height,
 				consensus_revision_number: ev.0.consensus_height.revision_number,
+			},
+			RawIbcEvent::UpdateClientProposal(ev) => IbcEvent::UpdateClientProposal {
+				client_id: ev.client_id().as_bytes().to_vec(),
+				client_type: ev.client_type().as_bytes().to_vec(),
 			},
 			RawIbcEvent::UpdateClient(ev) => IbcEvent::UpdateClient {
 				client_id: ev.client_id().as_bytes().to_vec(),
@@ -509,6 +515,14 @@ impl TryFrom<IbcEvent> for RawIbcEvent {
 				},
 				header: None,
 			})),
+			IbcEvent::UpdateClientProposal { client_id, client_type } =>
+				Ok(RawIbcEvent::UpdateClientProposal(ClientEvents::UpdateClientProposal {
+					client_id: ClientId::from_str(
+						&String::from_utf8(client_id).map_err(|_| ERROR_STR)?,
+					)
+					.map_err(|_| ERROR_STR)?,
+					client_type: String::from_utf8(client_type).map_err(|_| ERROR_STR)?,
+				})),
 			IbcEvent::UpgradeClient {
 				client_id,
 				client_type,

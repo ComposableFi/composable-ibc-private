@@ -1064,6 +1064,7 @@ pub fn filter_events_by_ids(
 		IbcEvent::TimeoutOnClosePacket(e) => filter_packet(&e.packet),
 		IbcEvent::CreateClient(e) => filter_client_attributes(&e.0),
 		IbcEvent::UpdateClient(e) => filter_client_attributes(&e.common),
+		IbcEvent::UpdateClientProposal(e) => client_ids.contains(&e.client_id),
 		IbcEvent::UpgradeClient(e) => filter_client_attributes(&e.0),
 		IbcEvent::ClientMisbehaviour(e) => filter_client_attributes(&e.0),
 		IbcEvent::OpenInitConnection(e) => filter_connection_attributes(&e.0),
@@ -1139,6 +1140,8 @@ pub fn filter_events_by_ids_strict(
 		IbcEvent::TimeoutOnClosePacket(e) => filter_packet(&e.packet),
 		IbcEvent::CreateClient(e) => filter_client_attributes(&e.0),
 		IbcEvent::UpdateClient(e) => filter_client_attributes(&e.common),
+		IbcEvent::UpdateClientProposal(e) =>
+			e.client_id == client_ids.0 || e.client_id == client_ids.1,
 		IbcEvent::UpgradeClient(e) => filter_client_attributes(&e.0),
 		IbcEvent::ClientMisbehaviour(e) => filter_client_attributes(&e.0),
 		IbcEvent::OpenInitConnection(e) => filter_connection_attributes(&e.0),

@@ -1203,7 +1203,9 @@ where
 			.and_eq("update_client.consensus_height", client_height.to_string());
 		let query_create = Query::eq("create_client.client_id", client_id.to_string())
 			.and_eq("create_client.consensus_height", client_height.to_string());
-		for query_str in [query_update, query_create] {
+		let query_update_proposal =
+			Query::eq("update_client_proposal.subject_client_id", client_id.to_string());
+		for query_str in [query_update, query_create, query_update_proposal] {
 			let response = self
 				.rpc_http_client
 				.tx_search(
@@ -1232,6 +1234,11 @@ where
 								Timestamp::from_nanoseconds(timestamp)?,
 							)),
 						Ok(IbcEvent::CreateClient(e)) if e.client_id() == &client_id =>
+							return Ok((
+								Height::new(self.chain_id.version(), height),
+								Timestamp::from_nanoseconds(timestamp)?,
+							)),
+						Ok(IbcEvent::UpdateClientProposal(e)) if e.client_id() == &client_id =>
 							return Ok((
 								Height::new(self.chain_id.version(), height),
 								Timestamp::from_nanoseconds(timestamp)?,

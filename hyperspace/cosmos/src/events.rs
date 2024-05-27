@@ -19,6 +19,7 @@ use ibc::{
 			events::{self as channel_events, Attributes as ChannelAttributes},
 			packet::Packet,
 		},
+		ics24_host::identifier::ClientId,
 	},
 	events::{Error as IbcEventError, IbcEvent, IbcEventType},
 	protobuf::Protobuf,
@@ -106,6 +107,10 @@ pub fn ibc_event_try_from_abci_event(
 		Ok(IbcEventType::UpdateClient) => Ok(IbcEvent::UpdateClient(
 			update_client_try_from_abci_event(abci_event, height).map_err(IbcEventError::client)?,
 		)),
+		Ok(IbcEventType::UpdateClientProposal) => Ok(IbcEvent::UpdateClientProposal(
+			update_client_proposal_try_from_abci_event(abci_event, height)
+				.map_err(IbcEventError::client)?,
+		)),
 		Ok(IbcEventType::UpgradeClient) => Ok(IbcEvent::UpgradeClient(
 			upgrade_client_try_from_abci_event(abci_event, height)
 				.map_err(IbcEventError::client)?,
@@ -192,6 +197,25 @@ pub fn update_client_try_from_abci_event(
 				.map(|h| h.encode_vec().expect("header should encode")),
 		}
 	})
+}
+
+pub fn update_client_proposal_try_from_abci_event(
+	abci_event: &AbciEvent,
+	_height: Height,
+) -> Result<client_events::UpdateClientProposal, ClientError> {
+	let mut client_id = ClientId::default();
+	let mut client_type = String::default();
+	for tag in &abci_event.attributes {
+		let key = tag.key.as_str();
+		let value = tag.value.as_str();
+		match key {
+			client_events::SUBJECT_CLIENT_ID_ATTRIBUTE_KEY =>
+				client_id = value.parse().map_err(ClientError::invalid_client_identifier)?,
+			client_events::CLIENT_TYPE_ATTRIBUTE_KEY => client_type = value.to_owned(),
+			_ => {},
+		}
+	}
+	Ok(client_events::UpdateClientProposal { client_id, client_type })
 }
 
 pub fn upgrade_client_try_from_abci_event(
