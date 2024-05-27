@@ -312,9 +312,11 @@ async fn process_updates<A: Chain, B: Chain>(
 		.collect::<Vec<_>>();
 
 	let mut update_delay_passed = false;
-	let (update_time, _update_height) = query_latest_update_time_and_height(source, sink)
-		.await
-		.map_err(|e| anyhow!("Failed to fetch latest update time and height {e}"))?;
+	let (update_time, _update_height) =
+		query_latest_update_time_and_height(source, sink).await.unwrap_or_else(|e| {
+			log::error!(target: "hyperspace", "Failed to query latest update time and height: {:?}", e);
+			(Timestamp::from_nanoseconds(1).unwrap(), Height::new(0, 0))
+		});
 	let interval = sink.common_state().client_update_interval;
 	log::debug!(
 		target: "hyperspace",
