@@ -12,6 +12,7 @@ use crate::{
 use crate::utils::CALLBATCHFACETABI_ABI;
 
 use binance_spot_connector_rust::{http::Credentials, hyper::BinanceHttpClient, market::klines::KlineInterval};
+use clap::builder::Str;
 use ethabi::{ethereum_types::Address, Hash};
 use futures::{future::join_all, Future};
 use log::{debug, error, info, warn};
@@ -99,6 +100,9 @@ pub async fn sync_chain(
 	from_block: i64,
 	binance_client: &mut BinanceClient,
 ) { 
+
+	update_hex_amount_to_number_for_feecollectors(db).await;
+		
 	let db_state = DatabaseChainIndexedState {
 		chain: config.chain.name.to_string(),
 		indexed_blocks_amount: indexed_blocks.len() as i64,
@@ -289,6 +293,30 @@ pub async fn sync_chain(
 	}
 }
 
+/// Update fee collected amount field from hex to u64 in database for any record where amount field start with '0x'
+/// First it read SELECT * FROM feecollectors WHERE amount LIKE '0x%' LIMIT 500 
+/// Update the amount field to u64 for each record
+/// Then update the record in database for each updated record
+async fn update_hex_amount_to_number_for_feecollectors(db: &Database) {
+	let mut need_update_fee_collected = vec![];
+	let mut fee_collected = db.get_store_feecollectors().await.unwrap();
+	for i in fee_collected.iter_mut(){
+			let amount_result = hex_amount_to_number(i.amount.clone());
+			match amount_result {
+				Ok(amount) => {
+					i.amount = amount.to_string();
+					need_update_fee_collected.push(i.clone());
+					debug!("Fee collected amount field updated to u64: {:?} for event id: {:?}", amount, i.id);
+				},
+				Err(e) => {
+					error!("Error converting hex string to u64: {:?}", e);
+				},
+			}
+		}
+
+	db.update_feecollectors(need_update_fee_collected).await;
+}
+
 async fn push_fee_collector_event_to_vec(results3_fee_collector: Vec<Option<Vec<DatabaseFeeCollector>>>, all_txs: &HashMap<String, DatabaseTransaction>, fee_collector: &mut Vec<DatabaseFeeCollector>, binance_client: &mut BinanceClient, hash_set_blocks: &HashMap<i64, String>) {
 	for fee_withdrawn in results3_fee_collector{
 	match fee_withdrawn {
@@ -313,9 +341,9 @@ async fn push_fee_collector_event_to_vec(results3_fee_collector: Vec<Option<Vec<
 						}
 					},
 				}
+				
 				if i.token_address == "0x0000000000000000000000000000000000000000" && !i.timestamp.is_empty(){
-					let hex_string = i.amount.trim_start_matches("0x");
-					let hex_value = u64::from_str_radix(hex_string, 16);
+					let hex_value = hex_amount_to_number(i.amount.clone());
 					match hex_value {
 						Ok(hex_value) => {
 							let float_amount = hex_value as f64 / 1e18;
@@ -332,6 +360,19 @@ async fn push_fee_collector_event_to_vec(results3_fee_collector: Vec<Option<Vec<
 						},
 					}
 				}
+
+				if i.amount.starts_with("0x") {
+					let hex_value = hex_amount_to_number(i.amount.clone());
+					match hex_value {
+						Ok(hex_value) => {
+							i.amount = hex_value.to_string();
+							debug!("Fee collected amount field updated to u64: {:?}", hex_value);
+						},
+						Err(e) => {
+							error!("Error converting hex string to u64: {:?}", e);
+						},
+					}
+				}
 				
 				fee_collector.push(i);
 			}
@@ -339,6 +380,12 @@ async fn push_fee_collector_event_to_vec(results3_fee_collector: Vec<Option<Vec<
 		None => continue,
 	}
 }
+}
+
+fn hex_amount_to_number(amount: String) -> Result<u64, std::num::ParseIntError> {
+	let hex_string = amount.trim_start_matches("0x");
+	let hex_value = u64::from_str_radix(hex_string, 16);
+	hex_value
 }
 
 fn get_batch_calls_methods_json(input: String) -> String{

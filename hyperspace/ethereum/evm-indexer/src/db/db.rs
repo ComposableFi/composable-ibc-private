@@ -309,7 +309,7 @@ impl Database {
 					.push_bind(transaction.amount.clone())
 					.push_bind(transaction.fee_usd.clone())
 					.push_bind(transaction.timestamp.clone())
-					.push_bind(transaction.is_withdrawn);
+					.push_bind(transaction.is_withdrawn.to_string());
 			});
 
 			let query = query_builder.build();
@@ -321,6 +321,40 @@ impl Database {
 		}
 
 		Ok(())
+	}
+
+	pub async fn get_store_feecollectors(&self) -> Result<Vec<DatabaseFeeCollector>> {
+
+		let connection = self.get_connection();
+		let rows = sqlx::query_as::<_, DatabaseFeeCollector>(
+			"SELECT * FROM feecollectors WHERE amount LIKE '0x%' LIMIT 500",
+		)
+		.fetch_all(connection)
+		.await;
+
+		match rows {
+			Ok(contracts) => Ok(contracts),
+			Err(e) => {
+				error!("Error getting feecollectors: {:?}", e);
+				Ok(Vec::new())
+			},
+		}
+	}
+
+	pub async fn update_feecollectors(&self, c : Vec<DatabaseFeeCollector>){
+		let connection = self.get_connection();
+		for i in c.iter(){
+			let query = format!(
+				"UPDATE feecollectors SET amount = '{amount}' WHERE id = '{id}'",
+				id = i.id.clone(),
+				amount = i.amount.clone()
+			);
+			QueryBuilder::new(query)
+				.build()
+				.execute(connection)
+				.await
+				.expect("Unable to update feecollectors");
+		}
 	}
 
 	async fn store_sendpacketevents(&self, sendpacketevents: &Vec<DatabaseSendPacketEvent>) -> Result<()> {
