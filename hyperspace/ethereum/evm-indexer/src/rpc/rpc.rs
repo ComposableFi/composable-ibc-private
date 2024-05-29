@@ -498,7 +498,7 @@ impl Rpc {
 					amount: object.amount,
 					fee_usd: "".to_string(),
 					timestamp: "".to_string(),
-					is_withdrawn: true.to_string(),
+					is_withdrawn: false.to_string(),
 				};
 				db_database_fee_collected.push(db_fee_collected)
 			} else {
