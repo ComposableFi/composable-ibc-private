@@ -11,11 +11,87 @@ use crate::{
 };
 use crate::utils::CALLBATCHFACETABI_ABI;
 
-use ethabi::ethereum_types::Address;
-use futures::future::join_all;
+use binance_spot_connector_rust::{http::Credentials, hyper::BinanceHttpClient, market::klines::KlineInterval};
+use clap::builder::Str;
+use ethabi::{ethereum_types::{Address, FromStrRadixErr}, Hash};
+use ethers::types::U256;
+use futures::{future::join_all, Future};
 use log::{debug, error, info, warn};
-use serde::de::IntoDeserializer;
+use serde::de::{self, IntoDeserializer};
 use std::collections::{HashMap, HashSet};
+
+pub struct BinanceClient {
+	api_key: String,
+	secret_key: String,
+	historical_price_data: HashMap<u64, Option<f64>>,
+}
+
+impl BinanceClient {
+	pub fn new(api_key: String, secret_key: String) -> Self {
+		Self {
+			api_key,
+			secret_key,
+			historical_price_data: HashMap::new(),
+		}
+	}
+
+	async fn get_historical_price(&mut self, timestamp_ms: u64) -> Result<Option<f64>, binance_spot_connector_rust::hyper::Error>{
+		let timestamp_start = timestamp_ms - (timestamp_ms % 86400000);
+		let timestamp_end = timestamp_start + 86400000;
+		debug!("Timestamp start: {:?}", timestamp_start);
+		debug!("Timestamp end: {:?}", timestamp_end);
+		if let Some(price) = self.historical_price_data.get(&timestamp_start) {
+			debug!("Price from cache: {:?}", price);
+			return Ok(*price);
+		}
+
+		let price = get_historical_price(timestamp_start, timestamp_end, &self.api_key, &self.secret_key).await?;
+		self.historical_price_data.insert(timestamp_start, price);
+		info!("Price from Binance fetched: {:?}", price);
+		Ok(price)
+	}
+}
+
+async fn get_historical_price(timestamp_ms_start: u64, timestamp_ms_end: u64, api_key: &str, api_secret: &str) -> Result<Option<f64>, binance_spot_connector_rust::hyper::Error>{
+	let credentials = Credentials::from_hmac(
+		api_key.to_owned(),
+		api_secret.to_owned(),
+    );
+    let client = BinanceHttpClient::default().credentials(credentials);
+
+    use binance_spot_connector_rust::market;
+    let mut klines = market::klines("ETHUSDT", KlineInterval::Days1);
+    let request = market::time();
+    klines = klines.limit(1);  
+    klines = klines.start_time(timestamp_ms_start);
+    klines = klines.end_time(timestamp_ms_end);
+    let data = client.send(request).await?.into_body_str().await?;
+    debug!("Timestamp start: {:?}, timestamp end: {:?} limit: {:?}, data: {:?}", timestamp_ms_start, timestamp_ms_end, 1, data);
+    let data_klines = client.send(klines).await?.into_body_str().await?;
+    let data1: Vec<serde_json::Value> = match serde_json::from_str(&data_klines){
+		Ok(json_data) => json_data,
+		Err(e) => {
+			error!("Error parsing klines data: {:?}", e);
+			return Ok(None);
+		}
+	};
+    let mut elements = vec![];;
+    for element in data1.iter().flat_map(|v| v.as_array()).flat_map(|v| v.iter()) {
+        if let Some(s) = element.as_str() {
+            elements.push(s);
+        }
+    }
+	//1 is open price
+	//2 is high price
+	//3 is low price
+	//4 is close price
+	if elements.len() >=3 {
+		let s = elements[3].parse::<f64>().unwrap();
+		return Ok(Some(s));
+	}
+	warn!("No data found for timestamp that fetched from Binance: {:?}", timestamp_ms_start);
+	return Ok(None);
+}
 
 pub async fn sync_chain(
 	rpc: &Rpc,
@@ -23,8 +99,11 @@ pub async fn sync_chain(
 	config: &EVMIndexerConfig,
 	indexed_blocks: &mut HashSet<i64>,
 	from_block: i64,
-	eth_price_usd: f64,
-) {
+	binance_client: &mut BinanceClient,
+) { 
+
+	update_hex_amount_to_number_for_feecollectors(db).await;
+		
 	let db_state = DatabaseChainIndexedState {
 		chain: config.chain.name.to_string(),
 		indexed_blocks_amount: indexed_blocks.len() as i64,
@@ -75,13 +154,11 @@ pub async fn sync_chain(
 
 		work.push(fetch_ibc_events(&rpc, &missing_blocks_chunk, &config.contract_addresses));
 
-		// let fee_collector_address : ethabi::Address = "0x6f11fb4d4178c5d5e3ee4bc7820d8cfed0b59ce7".parse().unwrap();
 		let fee_collector_address : ethabi::Address = config.fee_collector_address;
 		let fee_collector_address_vec = Box::new(vec![fee_collector_address]);
 		let f: &'static mut Vec<ethabi::Address> = Box::leak(fee_collector_address_vec);
 		work3_fee_withdrawn_event.push(fetch_fee_withdrawn_from_collector_events(&rpc, &missing_blocks_chunk, f));
 
-		// let ics20_transfer_bank_address : ethabi::Address = "0x148acd3cd4d6a17cd2abbecd0745b09b62c64f84".parse().unwrap();
 		let ics20_transfer_bank_address : ethabi::Address = config.ics20_transfer_bank_address;
 		let ics20_transfer_bank_address_vec = Box::new(vec![ics20_transfer_bank_address]);
 		let f: &'static mut Vec<ethabi::Address> = Box::leak(ics20_transfer_bank_address_vec);
@@ -112,11 +189,6 @@ pub async fn sync_chain(
 					// mut contracts,
 					mut ibc_events,
 				) => {
-					// db_blocks.push(block);
-					// db_transactions.append(&mut transactions);
-					// db_receipts.append(&mut receipts);
-					// db_logs.append(&mut logs);
-					// db_contracts.append(&mut contracts);
 					db_ibc_events.append(&mut ibc_events.0);
 					db_send_packet_events.append(&mut ibc_events.1);
 					txs_hash_set = ibc_events.2;
@@ -135,42 +207,66 @@ pub async fn sync_chain(
 
 					for i in transactions{
 						all_txs.insert(i.hash.clone().to_lowercase(), i.clone());
-						// let relayer_address : ethabi::Address = "0x6c57e54C379b5716999ae9AAE4917c9B35AC2CB9".parse().unwrap();
 						let relayer_address : ethabi::Address = config.relayer_address;
-						// let contract_address : ethabi::Address = "0xd856f0f9efa054896fe3596e05978bbe686de131".parse().unwrap();
 						let contract_address : ethabi::Address = config.ibc_core_address;
 						let from_address : ethabi::Address = i.from_address.parse().unwrap();
 						let to_address : ethabi::Address = i.to_address.parse().unwrap();
-						if from_address == relayer_address && to_address == contract_address {
-						// if i.from_address.eq_ignore_ascii_case("0x6c57e54C379b5716999ae9AAE4917c9B35AC2CB9") && i.to_address.eq_ignore_ascii_case("0xd856f0f9efa054896fe3596e05978bbe686de131"){
+						// if from_address == relayer_address && to_address == contract_address {
+							if from_address == relayer_address {
 							relayer_txs.push(i);
 						}
 					}
-
-					// db_transactions.append(&mut transactions);
-					// db_receipts.append(&mut receipts);
-					// db_logs.append(&mut logs);
-					// db_contracts.append(&mut contracts);
-					// db_ibc_events.append(&mut ibc_events);
 				},
 				None => continue,
 			}
 		}
 
-		// relayer_txs.retain(|x| x.from_address.eq_ignore_ascii_case("0x6c57e54C379b5716999ae9AAE4917c9B35AC2CB9"));
 		relayer_txs.sort_by_key(|x| x.block_number);
 
-		let relayer_txs = relayer_txs.into_iter().map(|x| {
+		let mut db_relayer_tx = vec![];
+
+		for x in relayer_txs{
+			let timestamp_ms = x.timestamp.parse::<u64>().unwrap() * 1000;
+			let price = binance_client.get_historical_price(timestamp_ms).await;
+			let eth_price = price.unwrap_or(None);
+			let mut fee_usd_str = "".to_string();
+			if eth_price.is_none(){
+				error!("Error fetching eth price for timestamp: {:?}", timestamp_ms);
+			}
+			else{
+				let fee_usd = (x.gas_price.parse::<f64>().unwrap_or_default() * x.gas.parse::<f64>().unwrap_or_default() / 1e18) * eth_price.unwrap();
+				fee_usd_str = fee_usd.to_string();
+			}
 			let methods = get_batch_calls_methods_json(x.input.clone());
-			let fee_usd = (x.gas_price.parse::<f64>().unwrap_or_default() * x.gas.parse::<f64>().unwrap_or_default() / 1e18) * eth_price_usd;
-			return DatabaseRelayerTransaction::new(x.clone(), fee_usd.to_string(), methods);
-		}).collect::<Vec<DatabaseRelayerTransaction>>();
+			let db_relayer = DatabaseRelayerTransaction::new(x.clone(), fee_usd_str, methods);
+			db_relayer_tx.push(db_relayer);
+		}
+
+		let mut hash_set_blocks = HashMap::new();
+		for i in db_blocks.iter() {
+			hash_set_blocks.insert(i.number, i.timestamp.clone());
+		}
 
 		let mut fee_collector = vec![];
-		push_fee_collector_event_to_vec(results3_fee_collector, &all_txs, &mut fee_collector, eth_price_usd);
-		push_fee_collector_event_to_vec(results4_fee_collected_from_ics20_transfer_bank, &all_txs, &mut fee_collector, eth_price_usd);
+		push_fee_collector_event_to_vec(results3_fee_collector, &all_txs, &mut fee_collector, binance_client, &hash_set_blocks).await;
+		push_fee_collector_event_to_vec(results4_fee_collected_from_ics20_transfer_bank, &all_txs, &mut fee_collector, binance_client, &hash_set_blocks).await;
 
-		info!("Relayer txs len: {:?}", relayer_txs.len());
+
+		//remove dublicate entity with same sequence in db_send_packet_events
+		let mut h = HashSet::new();
+		let mut new_db_send_packet_events = vec![];
+		for i in db_send_packet_events.iter() {
+			if h.insert(i.sequence.clone()) {
+				new_db_send_packet_events.push(i.clone());
+			}
+			else{
+				warn!("Dublicate entity found in db_send_packet_events: {:?}", i);
+			}
+		}
+		db_send_packet_events = new_db_send_packet_events;
+		
+
+		info!("Relayer txs len: {:?}", db_relayer_tx.len());
 		info!("Fee collector len: {:?}", fee_collector.len());
 		info!("send packet events len: {:?}", db_send_packet_events.len());
 
@@ -182,15 +278,12 @@ pub async fn sync_chain(
 			&db_logs,
 			&db_contracts,
 			&db_ibc_events,
-			&relayer_txs,
+			&db_relayer_tx,
 			&fee_collector,
 			&db_send_packet_events,
 		)
 		.await;
 
-		// for number in missing_blocks_chunk.into_iter() {
-		// 	indexed_blocks.insert(*number);
-		// }
 		for block in db_blocks.into_iter() {
 			indexed_blocks.insert(block.number);
 		}
@@ -201,7 +294,31 @@ pub async fn sync_chain(
 	}
 }
 
-fn push_fee_collector_event_to_vec(results3_fee_collector: Vec<Option<Vec<DatabaseFeeCollector>>>, all_txs: &HashMap<String, DatabaseTransaction>, fee_collector: &mut Vec<DatabaseFeeCollector>, eth_price_usd: f64) {
+/// Update fee collected amount field from hex to u64 in database for any record where amount field start with '0x'
+/// First it read SELECT * FROM feecollectors WHERE amount LIKE '0x%' LIMIT 500 
+/// Update the amount field to u64 for each record
+/// Then update the record in database for each updated record
+async fn update_hex_amount_to_number_for_feecollectors(db: &Database) {
+	let mut need_update_fee_collected = vec![];
+	let mut fee_collected = db.get_store_feecollectors().await.unwrap();
+	for i in fee_collected.iter_mut(){
+			let amount_result = hex_amount_to_number(i.amount.clone());
+			match amount_result {
+				Ok(amount) => {
+					i.amount = amount.to_string();
+					need_update_fee_collected.push(i.clone());
+					debug!("Fee collected amount field updated to u64: {:?} for event id: {:?}", amount, i.id);
+				},
+				Err(e) => {
+					error!("Error converting hex string to U256. hex value :{} error: {:?}", i.amount, e);
+				},
+			}
+		}
+
+	db.update_feecollectors(need_update_fee_collected).await;
+}
+
+async fn push_fee_collector_event_to_vec(results3_fee_collector: Vec<Option<Vec<DatabaseFeeCollector>>>, all_txs: &HashMap<String, DatabaseTransaction>, fee_collector: &mut Vec<DatabaseFeeCollector>, binance_client: &mut BinanceClient, hash_set_blocks: &HashMap<i64, String>) {
 	for fee_withdrawn in results3_fee_collector{
 	match fee_withdrawn {
 		Some(fee_withdrawn) => {
@@ -214,20 +331,42 @@ fn push_fee_collector_event_to_vec(results3_fee_collector: Vec<Option<Vec<Databa
 					},
 					None => {
 						warn!("No tx found for fee withdrawn event: {:?}", i);
+						let t = hash_set_blocks.get(&i.block_number);
+						match t {
+							Some(t) => {
+								i.timestamp = t.clone();
+							},
+							None => {
+								warn!("No Block found for fee withdrawn event: {:?}", i);
+							},
+						}
 					},
 				}
-				if i.token_address == "0x0000000000000000000000000000000000000000"{
-					// i.amount is a hex string
-					let hex_string = i.amount.trim_start_matches("0x");
-					let hex_value = u64::from_str_radix(hex_string, 16);
+
+				if i.amount.starts_with("0x") {
+					let hex_value = hex_amount_to_number(i.amount.clone());
 					match hex_value {
-						Ok(hex_value) => {
-							let float_amount = hex_value as f64 / 1e18;
-							i.fee_usd = (float_amount * eth_price_usd).to_string();
+						Ok(value) => {
+							i.amount = value.to_string();
+							debug!("Fee collected amount field updated to u64: {:?}", value);
 						},
 						Err(e) => {
-							error!("Error converting hex string to u64: {:?}", e);
+							error!("Error converting hex string to U256. hex value :{} error: {:?}", i.amount, e);
 						},
+					}
+				}
+				
+				if i.token_address == "0x0000000000000000000000000000000000000000" && !i.timestamp.is_empty(){
+					let Ok(float_amount) = i.amount.parse::<f64>() else{
+						error!("Error converting hex string to f64: {:?}", i.amount);
+						continue;
+					};
+					let price = binance_client.get_historical_price(i.timestamp.parse::<u64>().unwrap() * 1000).await.unwrap_or(None);
+					if price.is_none(){
+						error!("Error fetching eth price for timestamp: {:?}", i.timestamp);
+					}
+					else{
+						i.fee_usd = (float_amount * price.unwrap()).to_string();
 					}
 				}
 				
@@ -237,6 +376,12 @@ fn push_fee_collector_event_to_vec(results3_fee_collector: Vec<Option<Vec<Databa
 		None => continue,
 	}
 }
+}
+
+fn hex_amount_to_number(amount: String) -> Result<U256, FromStrRadixErr> {
+	let hex_string = amount.trim_start_matches("0x");
+	let hex_value = U256::from_str_radix(hex_string, 16);
+	hex_value
 }
 
 fn get_batch_calls_methods_json(input: String) -> String{
@@ -254,7 +399,6 @@ fn get_batch_calls_methods_json(input: String) -> String{
 }
 
 fn get_batch_calls_methods(input: String) -> Result<Vec<String>, ()>{
-	//remove 0x from beginning
 	let input = input.trim_start_matches("0x");
 	let bytes = hex::decode(input).unwrap();
 	let batch_func = &CALLBATCHFACETABI_ABI.function("callBatch");
@@ -293,10 +437,7 @@ async fn fetch_ibc_events(
 	block_numbers: &[i64],
 	contract_addresses: &[Address],
 ) -> Option<(Vec<DatabaseIBCEventData>, Vec<DatabaseSendPacketEvent>, HashSet<String>)> {
-	//  `from_tos` is `block_numbers` shrinked to pairs of `(from_block, to_block)`
-	// e.g. block numbers = [1, 2, 3, 5, 6, 7, 8, 10], from_tos = [(1,3), (5,8), (10, 10)]
 	let from_tos: Vec<(i64, i64)> = get_from_to_block_range(block_numbers);
-	// dbg!(&from_tos);
 	let mut events = vec![];
 	let mut event_send_packets = vec![];
 	let mut txs = HashSet::new();
@@ -322,10 +463,7 @@ async fn fetch_fee_withdrawn_from_collector_events(
 	block_numbers: &[i64],
 	contract_addresses: &[Address],
 ) -> Option<Vec<DatabaseFeeCollector>> {
-	//  `from_tos` is `block_numbers` shrinked to pairs of `(from_block, to_block)`
-	// e.g. block numbers = [1, 2, 3, 5, 6, 7, 8, 10], from_tos = [(1,3), (5,8), (10, 10)]
 	let from_tos: Vec<(i64, i64)> = get_from_to_block_range(block_numbers);
-	// dbg!(&from_tos);
 	let mut events = vec![];
 	for (from, to) in from_tos {
 		let result = rpc.get_fee_collector_logs(from, to, contract_addresses).await;
@@ -346,10 +484,7 @@ async fn fetch_fee_collected_events_from_cs20_transfer_bank(
 	block_numbers: &[i64],
 	contract_addresses: &[Address],
 ) -> Option<Vec<DatabaseFeeCollector>> {
-	//  `from_tos` is `block_numbers` shrinked to pairs of `(from_block, to_block)`
-	// e.g. block numbers = [1, 2, 3, 5, 6, 7, 8, 10], from_tos = [(1,3), (5,8), (10, 10)]
 	let from_tos = get_from_to_block_range(block_numbers);
-	// dbg!(&from_tos);
 	let mut events = vec![];
 	for (from, to) in from_tos {
 		let result = rpc.get_fee_collected_logs_from_ics20_transfer_bank(from, to, contract_addresses).await;

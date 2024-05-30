@@ -4,6 +4,8 @@ version = "2.0.2"
 edition = "2021"
 
 [dependencies]
+signature = "2.2.0"
+binance_spot_connector_rust = { git = "https://github.com/binance/binance-spot-connector-rust", branch = "main", features = ["full"]}
 chrono = "0.4"
 anyhow = "1"
 array-bytes = "6.0.0"

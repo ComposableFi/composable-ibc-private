@@ -411,7 +411,7 @@ pub struct DatabaseChainIndexedState {
 	pub indexed_blocks_amount: i64,
 }
 
-#[derive(Debug, Clone, FieldCount)]
+#[derive(Debug, Clone, FieldCount, sqlx::FromRow)]
 pub struct DatabaseFeeCollector {
 	pub id: i64,
 	pub token_address: String,
@@ -419,16 +419,18 @@ pub struct DatabaseFeeCollector {
 	pub address: String, //this address is the address of who paid the fee or who withdraw the fee depends on the is_withdrawn field
 	pub block_number: i64,
 	pub amount : String,
+	// pub amount_value : String,
 	pub fee_usd: String,
 	pub timestamp: String,
-	pub is_withdrawn: bool, //if true, the address is the one who withdraw the fee, if false, the address is the one who paid the fee
+	pub is_withdrawn: String, //if true, the address is the one who withdraw the fee, if false, the address is the one who paid the fee
 }
 
 
 #[derive(Debug, Clone, FieldCount)]
 pub struct DatabaseSendPacketEvent {
-	pub transaction_hash: String,
+	pub id: i64,
 	pub sequence: i64,
+	pub transaction_hash: String,
 	pub source_port: String,
     pub source_channel: String,
     pub source_port_indexed: String,

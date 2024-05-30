@@ -1,6 +1,6 @@
 use dotenv::dotenv;
 use evm_indexer::{
-	configs::indexer_config::EVMIndexerConfig, db::db::Database, indexer, rpc::rpc::Rpc,
+	configs::indexer_config::EVMIndexerConfig, db::db::Database, indexer::{self, BinanceClient}, rpc::rpc::Rpc,
 };
 use log::*;
 use serde::Deserialize;
@@ -11,14 +11,11 @@ use tokio::time::sleep;
 use std::collections::HashMap;
 use reqwest::{Client, Url};
 use chrono::Utc;
+use serde_json::Value;
 
 
 async fn fetch_cryptocurrency_data(api_key: &str) -> Result<String, reqwest::Error> {
-	//price-performance-stats is not allowed for free plan 
-    // let mut url = Url::parse("https://pro-api.coinmarketcap.com/v2/cryptocurrency/price-performance-stats/latest").unwrap();
-	//only quotes/latest is allowed for free plan
     let mut url = Url::parse("https://pro-api.coinmarketcap.com/v2/cryptocurrency/quotes/latest").unwrap();
-	
     let mut query_params = HashMap::new();
     query_params.insert("symbol", "ETH");
 
@@ -57,19 +54,13 @@ async fn main() {
 
 	let mut config = EVMIndexerConfig::new();
 
-	let mut eth_price = Cryptocurrency {
-		name: "ETH".to_string(),
-		price: price_from_cmc_data(&config.coinmarketcap_api_key).await.unwrap(),
-		last_timestamp: Utc::now().timestamp(),
-	};
-
-	println!("{:?}", eth_price);
-
 	if config.debug {
 		log.with_level(LevelFilter::Debug).init().unwrap();
 	} else {
 		log.init().unwrap();
 	}
+
+	let mut binance_client = BinanceClient::new(config.binance_api_key.clone(), config.binance_secret_key.clone());
 
 	info!("Starting EVM Indexer.");
 
@@ -96,13 +87,8 @@ async fn main() {
 			None => rpc.get_last_block().await.unwrap(),
 		};
 		loop {
-			//check that timestamp is not older than 60 mins
-			if eth_price.last_timestamp < Utc::now().timestamp() - 60 * 60 {
-				eth_price.price = price_from_cmc_data(&config.coinmarketcap_api_key).await.unwrap();
-				eth_price.last_timestamp = Utc::now().timestamp();
-				println!("new eth price {:?}", eth_price);
-			}
-			indexer::sync_chain(&rpc, &db, &mut config, &mut indexed_blocks, from_block, eth_price.price).await;
+			indexer::sync_chain(&rpc, &db, &mut config, &mut indexed_blocks, from_block, &mut binance_client
+			).await;
 			sleep(Duration::from_millis(50)).await;
 		}
 	} else {

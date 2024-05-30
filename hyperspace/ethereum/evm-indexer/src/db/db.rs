@@ -21,7 +21,7 @@ pub const MAX_DIESEL_PARAM_SIZE: u16 = u16::MAX;
 #[derive(Debug, Clone)]
 pub struct Database {
 	pub chain: Chain,
-	pub redis: redis::Client,
+	pub redis: Option<redis::Client>,
 	pub db_conn: sqlx::Pool<sqlx::Postgres>,
 }
 
@@ -40,9 +40,12 @@ impl Database {
 			.await
 			.expect("Unable to connect to the database");
 
+		if redis_url.is_empty() {
+			return Ok(Self { chain, redis: None, db_conn });
+		}
 		let redis = redis::Client::open(redis_url).expect("Unable to connect with Redis server");
 		migrate(&db_conn).await?;
-		Ok(Self { chain, redis, db_conn })
+		Ok(Self { chain, redis: Some(redis), db_conn })
 	}
 
 	pub fn get_connection(&self) -> &sqlx::Pool<sqlx::Postgres> {
@@ -86,7 +89,7 @@ impl Database {
 	}
 
 	pub async fn get_indexed_blocks(&self) -> Result<HashSet<i64>> {
-		let mut connection = self.redis.get_connection().unwrap();
+		let mut connection = self.redis.clone().expect("Redis connection not found").get_connection().unwrap();
 
 		let keys: Vec<String> =
 			connection.keys(format!("{}*", self.chain.name.to_string())).unwrap();
@@ -306,7 +309,7 @@ impl Database {
 					.push_bind(transaction.amount.clone())
 					.push_bind(transaction.fee_usd.clone())
 					.push_bind(transaction.timestamp.clone())
-					.push_bind(transaction.is_withdrawn);
+					.push_bind(transaction.is_withdrawn.to_string());
 			});
 
 			let query = query_builder.build();
@@ -320,17 +323,51 @@ impl Database {
 		Ok(())
 	}
 
+	pub async fn get_store_feecollectors(&self) -> Result<Vec<DatabaseFeeCollector>> {
+
+		let connection = self.get_connection();
+		let rows = sqlx::query_as::<_, DatabaseFeeCollector>(
+			"SELECT * FROM feecollectors WHERE amount LIKE '0x%' LIMIT 500",
+		)
+		.fetch_all(connection)
+		.await;
+
+		match rows {
+			Ok(contracts) => Ok(contracts),
+			Err(e) => {
+				error!("Error getting feecollectors: {:?}", e);
+				Ok(Vec::new())
+			},
+		}
+	}
+
+	pub async fn update_feecollectors(&self, c : Vec<DatabaseFeeCollector>){
+		let connection = self.get_connection();
+		for i in c.iter(){
+			let query = format!(
+				"UPDATE feecollectors SET amount = '{amount}' WHERE id = '{id}'",
+				id = i.id.clone(),
+				amount = i.amount.clone()
+			);
+			QueryBuilder::new(query)
+				.build()
+				.execute(connection)
+				.await
+				.expect("Unable to update feecollectors");
+		}
+	}
+
 	async fn store_sendpacketevents(&self, sendpacketevents: &Vec<DatabaseSendPacketEvent>) -> Result<()> {
 		let connection = self.get_connection();
 
 		let chunks = get_chunks(sendpacketevents.len(), DatabaseSendPacketEvent::field_count());
 
 		for (start, end) in chunks {
-			let mut query_builder = QueryBuilder::new("INSERT INTO sendpacketevents (transaction_hash, sequence, source_port, source_channel, source_port_indexed, source_channel_indexed, timeout_revision_number, timeout_revision_height, timeout_timestamp, data, amount, denom, receiver, sender, memo) ");
+			let mut query_builder = QueryBuilder::new("INSERT INTO sendpacketevents (sequence, transaction_hash, source_port, source_channel, source_port_indexed, source_channel_indexed, timeout_revision_number, timeout_revision_height, timeout_timestamp, data, amount, denom, receiver, sender, memo) ");
 
 			query_builder.push_values(&sendpacketevents[start..end], |mut row, transaction| {
-				row.push_bind(transaction.transaction_hash.clone())
-					.push_bind(transaction.sequence)
+				row.push_bind(transaction.sequence)
+					.push_bind(transaction.transaction_hash.clone())
 					.push_bind(transaction.source_port.clone())
 					.push_bind(transaction.source_channel.clone())
 					.push_bind(transaction.source_port_indexed.clone())
@@ -528,7 +565,7 @@ impl Database {
 	}
 
 	pub async fn store_indexed_blocks(&self, blocks: &Vec<i64>) -> Result<()> {
-		let mut connection = self.redis.get_connection().unwrap();
+		let mut connection = self.redis.clone().expect("Redis connection not found").get_connection().unwrap();
 
 		let chunks = blocks.chunks(30_000_000);
 
@@ -605,7 +642,7 @@ impl Database {
 	}
 
 	pub async fn delete_indexed_blocks(&self) -> Result<()> {
-		let mut connection = self.redis.get_connection().unwrap();
+		let mut connection = self.redis.clone().expect("Redis connection not found").get_connection().unwrap();
 
 		let _: () = connection.del(self.chain.name.to_string()).unwrap();
 

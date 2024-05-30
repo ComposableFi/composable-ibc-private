@@ -1,4 +1,7 @@
+CREATE SEQUENCE relayertransactions_id;
+
 CREATE TABLE relayertransactions (
+  id BIGINT DEFAULT nextval('relayertransactions_id') NOT NULL,
   block_hash TEXT NOT NULL,
   block_number BIGINT NOT NULL,
   chain TEXT NOT NULL,
@@ -18,7 +21,7 @@ CREATE TABLE relayertransactions (
   transaction_index BIGINT NOT NULL,
   transaction_type BIGINT,
   value TEXT NOT NULL,
-  CONSTRAINT relayertransactions_pkey PRIMARY KEY (hash)
+  CONSTRAINT relayertransactions_pkey PRIMARY KEY (id)
 );
 
 CREATE INDEX IF NOT EXISTS relayertransactions_by_block_number ON relayertransactions (block_number DESC);
@@ -52,10 +55,12 @@ CREATE INDEX IF NOT EXISTS feecollectors_by_address ON feecollectors (address);
 
 CREATE INDEX IF NOT EXISTS feecollectors_by_receiver ON feecollectors (token_address);
 
+CREATE SEQUENCE sendpacketevents_id;
 
 CREATE TABLE sendpacketevents (
-  transaction_hash TEXT NOT NULL,
+  id BIGINT DEFAULT nextval('sendpacketevents_id') NOT NULL,
   sequence BIGINT NOT NULL,
+  transaction_hash TEXT NOT NULL,
   source_port TEXT NOT NULL,
   source_channel TEXT NOT NULL,
   source_port_indexed TEXT NOT NULL,
@@ -69,7 +74,7 @@ CREATE TABLE sendpacketevents (
   receiver TEXT NOT NULL,
   sender TEXT NOT NULL,
   memo TEXT NOT NULL,
-  CONSTRAINT sendpacketevents_pkey PRIMARY KEY (transaction_hash)
+  CONSTRAINT sendpacketevents_pkey PRIMARY KEY (id)
 );
 
 CREATE INDEX IF NOT EXISTS sendpacketevents_by_sequence ON sendpacketevents (sequence);
