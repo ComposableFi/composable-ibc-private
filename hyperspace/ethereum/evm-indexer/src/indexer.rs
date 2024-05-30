@@ -13,7 +13,8 @@ use crate::utils::CALLBATCHFACETABI_ABI;
 
 use binance_spot_connector_rust::{http::Credentials, hyper::BinanceHttpClient, market::klines::KlineInterval};
 use clap::builder::Str;
-use ethabi::{ethereum_types::Address, Hash};
+use ethabi::{ethereum_types::{Address, FromStrRadixErr}, Hash};
+use ethers::types::U256;
 use futures::{future::join_all, Future};
 use log::{debug, error, info, warn};
 use serde::de::{self, IntoDeserializer};
@@ -309,7 +310,7 @@ async fn update_hex_amount_to_number_for_feecollectors(db: &Database) {
 					debug!("Fee collected amount field updated to u64: {:?} for event id: {:?}", amount, i.id);
 				},
 				Err(e) => {
-					error!("Error converting hex string to u64: {:?}", e);
+					error!("Error converting hex string to U256. hex value :{} error: {:?}", i.amount, e);
 				},
 			}
 		}
@@ -341,36 +342,31 @@ async fn push_fee_collector_event_to_vec(results3_fee_collector: Vec<Option<Vec<
 						}
 					},
 				}
-				
-				if i.token_address == "0x0000000000000000000000000000000000000000" && !i.timestamp.is_empty(){
-					let hex_value = hex_amount_to_number(i.amount.clone());
-					match hex_value {
-						Ok(hex_value) => {
-							let float_amount = hex_value as f64 / 1e18;
-							let price = binance_client.get_historical_price(i.timestamp.parse::<u64>().unwrap() * 1000).await.unwrap_or(None);
-							if price.is_none(){
-								error!("Error fetching eth price for timestamp: {:?}", i.timestamp);
-							}
-							else{
-								i.fee_usd = (float_amount * price.unwrap()).to_string();
-							}
-						},
-						Err(e) => {
-							error!("Error converting hex string to u64: {:?}", e);
-						},
-					}
-				}
 
 				if i.amount.starts_with("0x") {
 					let hex_value = hex_amount_to_number(i.amount.clone());
 					match hex_value {
-						Ok(hex_value) => {
-							i.amount = hex_value.to_string();
-							debug!("Fee collected amount field updated to u64: {:?}", hex_value);
+						Ok(value) => {
+							i.amount = value.to_string();
+							debug!("Fee collected amount field updated to u64: {:?}", value);
 						},
 						Err(e) => {
-							error!("Error converting hex string to u64: {:?}", e);
+							error!("Error converting hex string to U256. hex value :{} error: {:?}", i.amount, e);
 						},
+					}
+				}
+				
+				if i.token_address == "0x0000000000000000000000000000000000000000" && !i.timestamp.is_empty(){
+					let Ok(float_amount) = i.amount.parse::<f64>() else{
+						error!("Error converting hex string to f64: {:?}", i.amount);
+						continue;
+					};
+					let price = binance_client.get_historical_price(i.timestamp.parse::<u64>().unwrap() * 1000).await.unwrap_or(None);
+					if price.is_none(){
+						error!("Error fetching eth price for timestamp: {:?}", i.timestamp);
+					}
+					else{
+						i.fee_usd = (float_amount * price.unwrap()).to_string();
 					}
 				}
 				
@@ -382,9 +378,9 @@ async fn push_fee_collector_event_to_vec(results3_fee_collector: Vec<Option<Vec<
 }
 }
 
-fn hex_amount_to_number(amount: String) -> Result<u64, std::num::ParseIntError> {
+fn hex_amount_to_number(amount: String) -> Result<U256, FromStrRadixErr> {
 	let hex_string = amount.trim_start_matches("0x");
-	let hex_value = u64::from_str_radix(hex_string, 16);
+	let hex_value = U256::from_str_radix(hex_string, 16);
 	hex_value
 }
 
