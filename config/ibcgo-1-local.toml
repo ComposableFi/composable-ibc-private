@@ -12,7 +12,7 @@ fee_amount = "4000"
 gas_limit = 9223372036854775806
 store_prefix = "ibc"
 max_tx_size = 200000
-wasm_code_id = "cfd2199578332b5fd859f3b76cb0b29757c6b52c5df79566cdc3598039dbe43e"
+wasm_checksum = "cfd2199578332b5fd859f3b76cb0b29757c6b52c5df79566cdc3598039dbe43e"
 channel_whitelist = []
 
 [keybase]

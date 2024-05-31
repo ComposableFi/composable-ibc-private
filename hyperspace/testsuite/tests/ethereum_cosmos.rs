@@ -418,7 +418,7 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 		mnemonic:
 			"sense state fringe stool behind explain area quit ugly affair develop thumb clinic weasel choice atom gesture spare sea renew penalty second upon peace"
 				.to_string(),
-		wasm_code_id: None,
+		wasm_checksum: None,
 		channel_whitelist: vec![],
 		common: CommonClientConfig {
 			skip_optional_client_updates: true,
@@ -428,6 +428,7 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 			skip_unacceptable_packets: false,
 			min_transfer_price_usd: 0.0,
 		},
+		skip_tokens_list: None,
 		zk_prover_remote_uri: "http://127.0.0.1:8000".to_string(),
 		zk_prover_remote_uri_2: "http://127.0.0.1:8000".to_string(),
 		zk_prover_allowed_delay_secs: 160,
@@ -451,7 +452,7 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 		},
 	};
 	let code_id_str = hex::encode(code_id);
-	config_b.wasm_code_id = Some(code_id_str);
+	config_b.wasm_checksum = Some(code_id_str);
 
 	let mut chain_a_wrapped = AnyConfig::Ethereum(config_a).into_client().await.unwrap();
 	let mut chain_b_wrapped = AnyConfig::Cosmos(config_b).into_client().await.unwrap();
@@ -1695,6 +1696,7 @@ mod xx {
 	use hyperspace_ethereum::{
 		client::EthereumClient, config::EthereumClientConfig, ibc_provider::Ics20BankAbi,
 	};
+	use ibc::{core::ics24_host::identifier::ClientId, Height};
 
 	// #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 	// async fn devnet() -> anyhow::Result<()> {
@@ -1911,17 +1913,31 @@ mod xx {
 
 	#[tokio::test]
 	async fn send_tokens() {
-		let config = toml::from_str::<EthereumClientConfig>(
-			&std::fs::read_to_string("../../config/ethereum-testnet.toml").unwrap(),
+		// let config = toml::from_str::<EthereumClientConfig>(
+		// 	&std::fs::read_to_string("../../config/ethereum-testnet.toml").unwrap(),
+		// )
+		// .unwrap();
+		// let client = EthereumClient::new(config).await.unwrap();
+		// let abi = Ics20BankAbi::new(
+		// 	Address::from_str("0x0486ee42d89d569c4d8143e47a82c4b14545ae43").unwrap(),
+		// 	client.client(),
+		// );
+		// let from = Address::from_str("0x73db010c3275eb7a92e5c38770316248f4c644ee").unwrap();
+		// let to = Address::from_str("0x5c1c17fBe28B4c2a2b67048cCe256B83FC65e181").unwrap();
+
+		let config = toml::from_str::<CosmosClientConfig>(
+			&std::fs::read_to_string("../../config/banksy5.toml").unwrap(),
 		)
 		.unwrap();
-		let client = EthereumClient::new(config).await.unwrap();
-		let abi = Ics20BankAbi::new(
-			Address::from_str("0x0486ee42d89d569c4d8143e47a82c4b14545ae43").unwrap(),
-			client.client(),
-		);
-		let from = Address::from_str("0x73db010c3275eb7a92e5c38770316248f4c644ee").unwrap();
-		let to = Address::from_str("0x5c1c17fBe28B4c2a2b67048cCe256B83FC65e181").unwrap();
+		let cosmos_client = CosmosClient::<()>::new(config).await.unwrap();
+		let (update_height, _update_time) = cosmos_client
+			.query_client_update_time_and_height(
+				ClientId::from_str("08-wasm-106").unwrap(),
+				Height::new(0, 5988410),
+			)
+			.await
+			.unwrap();
+		dbg!(update_height);
 
 		// async fn get_balance<M>(abi: &Ics20BankAbi<M>, acc: H160) -> U256
 		// where
@@ -1936,10 +1952,10 @@ mod xx {
 		// dbg!(get_balance(&abi, from).await);
 		// dbg!(get_balance(&abi, to).await);
 
-		dbg!(abi.client().get_balance(from, None).await.unwrap());
-		dbg!(abi.client().get_balance(to, None).await.unwrap());
-		let tx = TransactionRequest::new().to(to).value(100000000000000000u64).from(from);
-		let tx = abi.client().send_transaction(tx, None).await.unwrap().await.unwrap().unwrap();
+		// dbg!(abi.client().get_balance(from, None).await.unwrap());
+		// dbg!(abi.client().get_balance(to, None).await.unwrap());
+		// let tx = TransactionRequest::new().to(to).value(100000000000000000u64).from(from);
+		// let tx = abi.client().send_transaction(tx, None).await.unwrap().await.unwrap().unwrap();
 		// let tx = abi
 		// 	.method::<_, ()>("transferFrom", (from, to, "pica".to_string(), U256::from(10000000u32)))
 		// 	.unwrap()
@@ -1949,9 +1965,9 @@ mod xx {
 		// 	.await
 		// 	.unwrap()
 		// 	.unwrap();
-		assert_eq!(tx.status, Some(1u32.into()));
+		// assert_eq!(tx.status, Some(1u32.into()));
 
-		dbg!(tx.transaction_hash);
+		// dbg!(tx.transaction_hash);
 
 		// dbg!(get_balance(&abi, from).await);
 		// dbg!(get_balance(&abi, to).await);

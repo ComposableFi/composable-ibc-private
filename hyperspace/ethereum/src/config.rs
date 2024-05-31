@@ -120,7 +120,7 @@ pub struct EthereumClientConfig {
 	pub commitment_prefix: String,
 	/// All the client states and headers will be wrapped in WASM ones using the WASM code ID.
 	#[serde(default)]
-	pub wasm_code_id: Option<String>,
+	pub wasm_checksum: Option<String>,
 	/// Diamond contract address
 	#[serde(deserialize_with = "address_de_opt")]
 	#[serde(default)]
@@ -184,7 +184,7 @@ impl Debug for EthereumClientConfig {
 			.field("connection_id", &self.connection_id)
 			.field("channel_whitelist", &self.channel_whitelist)
 			.field("commitment_prefix", &self.commitment_prefix)
-			.field("wasm_code_id", &self.wasm_code_id)
+			.field("wasm_checksum", &self.wasm_checksum)
 			.field("diamond_address", &self.ibc_core_diamond_address)
 			.field("tendermint_address", &self.tendermint_diamond_address)
 			.field("ibc_transfer_diamond_address", &self.ibc_transfer_diamond_address)

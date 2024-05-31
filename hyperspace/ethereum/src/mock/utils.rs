@@ -166,7 +166,7 @@ pub async fn hyperspace_ethereum_client_fixture(
 		connection_id: None,
 		channel_whitelist: vec![],
 		commitment_prefix: "696263".into(),
-		wasm_code_id: None,
+		wasm_checksum: None,
 		ibc_core_diamond_address: Some(yui_ibc.ibc_core_diamond.address()),
 		ibc_core_facets: yui_ibc
 			.ibc_core_facets

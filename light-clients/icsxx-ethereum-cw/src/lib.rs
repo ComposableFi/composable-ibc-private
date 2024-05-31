@@ -11,6 +11,7 @@ pub mod contract;
 mod error;
 pub mod ics23;
 mod macros;
+mod migrate;
 pub mod msg;
 pub mod state;
 

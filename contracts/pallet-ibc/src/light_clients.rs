@@ -20,12 +20,10 @@ use ics07_tendermint::{
 	client_state::TENDERMINT_CLIENT_STATE_TYPE_URL,
 	consensus_state::TENDERMINT_CONSENSUS_STATE_TYPE_URL,
 };
-use ics07_tendermint_zk::{
-	client_message::{
-		TENDERMINT_CLIENT_MESSAGE_TYPE_URL as TENDERMINT_CLIENT_MESSAGE_ZK_TYPE_URL,
-		TENDERMINT_HEADER_TYPE_URL as TENDERMINT_HEADER_ZK_TYPE_URL,
-		TENDERMINT_MISBEHAVIOUR_TYPE_URL as TENDERMINT_MISBEHAVIOUR_ZK_TYPE_URL,
-	},
+use ics07_tendermint_zk::client_message::{
+	TENDERMINT_CLIENT_MESSAGE_TYPE_URL as TENDERMINT_CLIENT_MESSAGE_ZK_TYPE_URL,
+	TENDERMINT_HEADER_TYPE_URL as TENDERMINT_HEADER_ZK_TYPE_URL,
+	TENDERMINT_MISBEHAVIOUR_TYPE_URL as TENDERMINT_MISBEHAVIOUR_ZK_TYPE_URL,
 };
 use ics08_wasm::{
 	client_message::WASM_CLIENT_MESSAGE_TYPE_URL, client_state::WASM_CLIENT_STATE_TYPE_URL,
@@ -370,7 +368,8 @@ impl AnyClientMessage {
 
 	pub fn unpack_recursive_into(self) -> Self {
 		match self {
-			Self::Wasm(ics08_wasm::client_message::ClientMessage { inner, data }) => *inner,
+			Self::Wasm(ics08_wasm::client_message::ClientMessage { inner, .. }) =>
+				inner.unpack_recursive_into(),
 			_ => self,
 		}
 	}
@@ -421,17 +420,18 @@ impl TryFrom<Any> for AnyClientMessage {
 				ics07_tendermint_zk::client_message::ZkClientMessage::decode_vec(&value.value)
 					.map_err(ics02_client::error::Error::decode_raw_header)?,
 			)),
-			TENDERMINT_HEADER_ZK_TYPE_URL =>
-				Ok(Self::TendermintZk(ics07_tendermint_zk::client_message::ZkClientMessage::Header(
+			TENDERMINT_HEADER_ZK_TYPE_URL => Ok(Self::TendermintZk(
+				ics07_tendermint_zk::client_message::ZkClientMessage::Header(
 					ics07_tendermint_zk::client_message::ZkHeader::decode_vec(&value.value)
 						.map_err(ics02_client::error::Error::decode_raw_header)?,
-				))),
-			TENDERMINT_MISBEHAVIOUR_ZK_TYPE_URL =>
-				Ok(Self::TendermintZk(ics07_tendermint_zk::client_message::ZkClientMessage::Misbehaviour(
+				),
+			)),
+			TENDERMINT_MISBEHAVIOUR_ZK_TYPE_URL => Ok(Self::TendermintZk(
+				ics07_tendermint_zk::client_message::ZkClientMessage::Misbehaviour(
 					ics07_tendermint::client_message::Misbehaviour::decode_vec(&value.value)
 						.map_err(ics02_client::error::Error::decode_raw_header)?,
-				))),
-
+				),
+			)),
 
 			#[cfg(feature = "ethereum")]
 			ETHEREUM_CLIENT_MESSAGE_TYPE_URL => Ok(Self::Ethereum(

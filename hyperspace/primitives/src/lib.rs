@@ -248,6 +248,7 @@ impl CommonClientState {
 			initial_rpc_call_delay: Duration::from_millis(10),
 			misbehaviour_client_msg_queue: Arc::new(Default::default()),
 			max_packets_to_process: config.max_packets_to_process as usize,
+			skip_tokens_list: Default::default(),
 			ignored_timeouted_sequences: Arc::new(Default::default()),
 			client_update_interval: Duration::from_secs(config.client_update_interval_sec.into()),
 			last_client_update_time: SystemTime::now(),

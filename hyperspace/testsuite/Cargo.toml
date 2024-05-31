@@ -15,12 +15,16 @@ anyhow = "1.0.66"
 async-trait = "0.1.58"
 futures = "0.3.24"
 json = { version = "1.0.85", package = "serde_json" }
+serde = { version = "1.0.137", features = ["derive"] }
 codec = { package = "parity-scale-codec", version = "3.0.0", features = ["derive"] }
-subxt = { git = "https://github.com/paritytech/subxt",  tag = "v0.29.0", features = ["substrate-compat"] }
+subxt = { git = "https://github.com/paritytech/subxt", tag = "v0.29.0", features = ["substrate-compat"] }
+ethers = { version = "2.0.2", features = ["ws"] }
+ethers-solc = "2.0.8"
 
 ibc = { path = "../../ibc/modules" }
 ibc-proto = { path = "../../ibc/proto" }
 tendermint-proto = { git = "https://github.com/informalsystems/tendermint-rs", rev = "e81f7bf23d63ffbcd242381d1ce5e35da3515ff1", default-features = false }
+tendermint = { git = "https://github.com/informalsystems/tendermint-rs", rev = "e81f7bf23d63ffbcd242381d1ce5e35da3515ff1", default-features = false }
 
 hyperspace-core = { path = "../core", features = ["testing"] }
 hyperspace-parachain = { path = "../parachain", features = ["testing"] }
@@ -45,12 +49,20 @@ grandpa-light-client = { path = "../../algorithms/grandpa/verifier", package = "
 hex = "0.4.3"
 rand = "0.8.5"
 toml = "0.7.4"
+evm-indexer = { path = "../ethereum/evm-indexer" }
+itertools = "0.12.0"
+hyperspace-ethereum = { path = "../ethereum", features = [] }
 
 [dev-dependencies]
-subxt = { git = "https://github.com/paritytech/subxt",  tag = "v0.29.0", features = ["substrate-compat"] }
-hyperspace-core = { path = "../core", features = ["testing", "build-metadata-from-ws"] }
+subxt = { git = "https://github.com/paritytech/subxt", tag = "v0.29.0", features = ["substrate-compat"] }
+hyperspace-core = { path = "../core", features = ["testing"] }
 hyperspace-parachain = { path = "../parachain", features = ["testing"] }
 hyperspace-cosmos = { path = "../cosmos", features = [] }
+
+[features]
+parachain = [
+    "hyperspace-core/parachain"
+]
 
 # We need this so the tests run sequentially
 [[test]]
@@ -58,3 +70,6 @@ name = "parachain_parachain"
 
 [[test]]
 name = "parachain_cosmos"
+
+[[test]]
+name = "ethereum_cosmos"

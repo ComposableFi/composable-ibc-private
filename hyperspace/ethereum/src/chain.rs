@@ -1296,7 +1296,7 @@ impl EthereumClient {
 				)?;
 
 				let AnyClientMessage::TendermintZk(client_state) =
-					msg.client_message.unpack_recursive()
+					msg.client_message.unpack_recursive_into()
 				else {
 					return Err(ClientError::Other(format!("update_client: unsupported client_state. Should be AnyClientMessage::Tendermint")))
 				};

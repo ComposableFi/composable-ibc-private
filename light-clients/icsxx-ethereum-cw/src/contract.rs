@@ -47,7 +47,7 @@ use icsxx_ethereum::{
 	client_def::EthereumClient, client_state::ClientState, consensus_state::ConsensusState,
 };
 // use light_client_common::{verify_membership, verify_non_membership};
-use crate::state::get_consensus_state;
+use crate::{migrate::MigrateMsg, state::get_consensus_state};
 use ibc::timestamp::Timestamp;
 use icsxx_ethereum::verify::{verify_ibc_proof, Verified};
 use std::{collections::BTreeSet, str::FromStr};
@@ -99,6 +99,12 @@ pub fn execute(
 	let mut response = Response::default();
 	response.data = Some(data);
 	Ok(response)
+}
+
+#[cfg_attr(not(feature = "library"), entry_point)]
+pub fn migrate(_deps: DepsMut, _env: Env, _msg: MigrateMsg) -> Result<Response, ContractError> {
+	// No state migrations performed, just returned a Response
+	Ok(Response::default())
 }
 
 fn process_message(
