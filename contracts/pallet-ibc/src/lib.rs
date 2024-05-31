@@ -29,6 +29,7 @@
 #[macro_use]
 extern crate alloc;
 
+use crate::ics20::ValidateMemo;
 use codec::{Decode, Encode};
 use core::fmt::Debug;
 use cumulus_primitives_core::ParaId;
@@ -132,10 +133,7 @@ pub mod weight;
 
 pub use weight::WeightInfo;
 
-use crate::{
-	ics20::{FlowType, Ics20RateLimiter},
-	ics20_fee::FlatFeeConverter,
-};
+use crate::ics20_fee::FlatFeeConverter;
 
 #[frame_support::pallet]
 pub mod pallet {
@@ -149,7 +147,7 @@ pub mod pallet {
 		pallet_prelude::*,
 		storage::child,
 		traits::{
-			fungibles::{Inspect, Mutate, Transfer},
+			fungibles::{Inspect, Mutate},
 			tokens::{AssetId, Balance},
 			ReservableCurrency, UnixTime,
 		},
@@ -226,7 +224,7 @@ pub mod pallet {
 			+ IdentifyAccount<AccountId = <Self as frame_system::Config>::AccountId>
 			+ Clone;
 		/// Set of traits needed to handle fungible assets
-		type Fungibles: Transfer<
+		type Fungibles: Mutate<
 				<Self as frame_system::Config>::AccountId,
 				Balance = Self::Balance,
 				AssetId = Self::AssetId,
@@ -264,7 +262,6 @@ pub mod pallet {
 		type IbcAccountId: Into<AccountId32>;
 		type TransferOrigin: EnsureOrigin<Self::RuntimeOrigin, Success = Self::IbcAccountId>;
 		type RelayerOrigin: EnsureOrigin<Self::RuntimeOrigin, Success = Self::AccountId>;
-		type Ics20RateLimiter: Ics20RateLimiter;
 		/// Handle Ics20 Memo
 		type HandleMemo: HandleMemo<Self> + Default;
 		/// Memo Message types supported by the runtime
@@ -276,7 +273,8 @@ pub mod pallet {
 			+ Clone
 			+ Eq
 			+ TryFrom<crate::ics20::MemoData>
-			+ TryInto<crate::ics20::MemoData>;
+			+ TryInto<crate::ics20::MemoData>
+			+ ValidateMemo;
 
 		type SubstrateMultihopXcmHandler: SubstrateMultihopXcmHandler<AccountId = Self::AccountId>;
 
@@ -719,10 +717,15 @@ pub mod pallet {
 		/// Access denied
 		AccessDenied,
 		RateLimiter,
-		//Fee errors
+		/// Fee errors
 		FailedSendFeeToAccount,
-		//Failed to derive origin sender address.
+		/// Failed to derive origin sender address.
 		OriginAddress,
+		/// The memo hasn't passed the validation. Potential reasons:
+		/// - The memo is too long.
+		/// - The memo is in invalid format
+		/// - The memo contains unsupported middlewares
+		InvalidMemo,
 	}
 
 	#[pallet::hooks]
@@ -958,11 +961,20 @@ pub mod pallet {
 						&coin.denom.to_string(),
 					)
 					.ok(),
-					ibc_denom: coin.denom.to_string().as_bytes().to_vec(),
-					source_channel: source_channel.to_string().as_bytes().to_vec(),
-					destination_channel: destination_channel.to_string().as_bytes().to_vec(),
+					ibc_denom: coin.denom.to_string().into_bytes(),
+					source_channel: source_channel.to_string().into_bytes(),
+					destination_channel: destination_channel.to_string().into_bytes(),
 				});
 			};
+
+			memo.as_ref()
+				.map(|memo| {
+					memo.validate().map_err(|e| {
+						log::debug!(target: "pallet_ibc", "[transfer]: memo validation error: {}", e);
+						Error::<T>::InvalidMemo
+					})
+				})
+				.transpose()?;
 
 			let msg = MsgTransfer {
 				source_port,
@@ -975,8 +987,6 @@ pub mod pallet {
 				memo: memo.map(|memo| memo.to_string()).unwrap_or_default(),
 			};
 
-			T::Ics20RateLimiter::allow(&msg, FlowType::Transfer)
-				.map_err(|_| Error::<T>::RateLimiter)?;
 			let is_sender_source = is_sender_chain_source(
 				msg.source_port.clone(),
 				msg.source_channel,
@@ -1039,10 +1049,10 @@ pub mod pallet {
 					&coin.denom.to_string(),
 				)
 				.ok(),
-				ibc_denom: coin.denom.to_string().as_bytes().to_vec(),
+				ibc_denom: coin.denom.to_string().into_bytes(),
 				is_sender_source,
-				source_channel: source_channel.to_string().as_bytes().to_vec(),
-				destination_channel: destination_channel.to_string().as_bytes().to_vec(),
+				source_channel: source_channel.to_string().into_bytes(),
+				destination_channel: destination_channel.to_string().into_bytes(),
 			});
 			Ok(())
 		}

@@ -67,7 +67,12 @@ use primitives::{
 };
 use prost::Message;
 use rand::Rng;
-use std::{collections::HashSet, pin::Pin, str::FromStr, time::Duration};
+use std::{
+	collections::{hash_map::Entry, HashMap, HashSet},
+	pin::Pin,
+	str::FromStr,
+	time::Duration,
+};
 pub use tendermint::Hash;
 use tendermint::{
 	account::Id as TMAccountId,
@@ -235,7 +240,9 @@ where
 			);
 			log::info!(target: "hyperspace_cosmos", "Getting blocks {}..{}", from, to);
 
-			update_headers
+            // query (exclusively) up to `to`, because the proof for the event at `to - 1` will be
+            // contained at `to` and will be fetched below by `msg_update_client_header`
+            update_headers
 				.extend(self.msg_update_client_header(from, to, client_state.latest_height).await?);
 			let mut join_set: JoinSet<Result<_, anyhow::Error>> = JoinSet::new();
 			let range = (from.value()..to.value()).collect::<Vec<_>>();
@@ -607,17 +614,17 @@ where
 				let Event { data, events: _, query } = event.unwrap();
 				match data {
 					EventData::NewBlock { block, .. }
-						if query == Query::from(EventType::NewBlock).to_string() =>
-					{
-						let height = Height::new(
-							ChainId::chain_version(chain_id.to_string().as_str()),
-							u64::from(block.as_ref().ok_or("tx.height").unwrap().header.height),
-						);
-						events_with_height.push(IbcEventWithHeight::new(
-							ClientEvents::NewBlock::new(height).into(),
-							height,
-						));
-					},
+					if query == Query::from(EventType::NewBlock).to_string() =>
+						{
+							let height = Height::new(
+								ChainId::chain_version(chain_id.to_string().as_str()),
+								u64::from(block.as_ref().ok_or("tx.height").unwrap().header.height),
+							);
+							events_with_height.push(IbcEventWithHeight::new(
+								ClientEvents::NewBlock::new(height).into(),
+								height,
+							));
+						},
 					EventData::Tx { tx_result } => {
 						let height = Height::new(
 							ChainId::chain_version(chain_id.to_string().as_str()),
@@ -1041,11 +1048,10 @@ where
 			target: "hyperspace_cosmos",
 			"query_send_packets: channel_id: {}, port_id: {}, seqs: {:?}", channel_id, port_id, seqs
 		);
-		let mut block_events = vec![];
+		let mut block_events = HashMap::<u64, PacketInfo>::new();
 
-		let mut added_seqs = HashSet::new();
 		for seq in seqs.iter() {
-			if added_seqs.contains(seq) {
+			if block_events.contains_key(seq) {
 				continue
 			}
 			let query_str = Query::eq("send_packet.packet_src_channel", channel_id.to_string())
@@ -1059,7 +1065,9 @@ where
 					true,
 					1,
 					1, // get only the first Tx matching the query
-					Order::Ascending,
+					Order::Descending, /* query the most recent event, there is possibility that the same
+					    * sequence number is used twice in send_packet event (in case of an
+					    * error during the message processing) */
 				)
 				.await
 				.map_err(|e| Error::RpcError(format!("{e:?}")))?;
@@ -1072,12 +1080,11 @@ where
 
 					match ev {
 						Ok(IbcEvent::SendPacket(p))
-							if !added_seqs.contains(&p.packet.sequence.0) &&
-								seqs.contains(&p.packet.sequence.0) &&
+							if seqs.contains(&p.packet.sequence.0) &&
 								p.packet.source_port == port_id && p.packet.source_channel ==
 								channel_id =>
 						{
-							added_seqs.insert(p.packet.sequence.0);
+							let seq = p.packet.sequence.0;
 							let mut info = PacketInfo::try_from(IbcPacketInfo::from(p.packet))
 								.map_err(|_| {
 									Error::from(
@@ -1086,14 +1093,24 @@ where
 									)
 								})?;
 							info.height = Some(p.height.revision_height);
-							block_events.push(info)
+							let entry = block_events.entry(seq);
+							match entry {
+								Entry::Occupied(mut packet) => {
+									if packet.get().height.unwrap() <= p.height.revision_height {
+										packet.insert(info);
+									}
+								},
+								Entry::Vacant(v) => {
+									v.insert(info);
+								},
+							}
 						},
 						_ => (),
 					}
 				}
 			}
 		}
-		Ok(block_events)
+		Ok(block_events.into_values().collect())
 	}
 
 	async fn query_next_send_sequence(
@@ -1125,11 +1142,10 @@ where
 			"query_recv_packets: channel_id: {}, port_id: {}, seqs: {:?}", channel_id, port_id, seqs
 		);
 
-		let mut block_events = vec![];
+		let mut block_events = HashMap::<u64, PacketInfo>::new();
 
-		let mut added_seqs = HashSet::new();
 		for seq in seqs.iter() {
-			if added_seqs.contains(seq) {
+			if block_events.contains_key(seq) {
 				continue
 			}
 
@@ -1145,7 +1161,9 @@ where
 					true,
 					1,
 					1, // get only the first Tx matching the query
-					Order::Ascending,
+					Order::Descending, /* query the most recent event, there is possibility that the same
+					    * sequence number is used twice in write_acknowledgement event (in case
+					    * of an error during the message processing) */
 				)
 				.await
 				.map_err(|e| Error::RpcError(format!("{e:?}")))?;
@@ -1158,12 +1176,11 @@ where
 
 					match ev {
 						Ok(IbcEvent::WriteAcknowledgement(p))
-							if !added_seqs.contains(&p.packet.sequence.0) &&
-								seqs.contains(&p.packet.sequence.0) &&
+							if seqs.contains(&p.packet.sequence.0) &&
 								p.packet.destination_port == port_id &&
 								p.packet.destination_channel == channel_id =>
 						{
-							added_seqs.insert(p.packet.sequence.0);
+							let seq = p.packet.sequence.0;
 							let mut info = PacketInfo::try_from(IbcPacketInfo::from(p.packet))
 								.map_err(|_| {
 									Error::from(
@@ -1173,14 +1190,24 @@ where
 								})?;
 							info.ack = Some(p.ack);
 							info.height = Some(p.height.revision_height);
-							block_events.push(info)
+							let entry = block_events.entry(seq);
+							match entry {
+								Entry::Occupied(mut packet) => {
+									if packet.get().height.unwrap() <= p.height.revision_height {
+										packet.insert(info);
+									}
+								},
+								Entry::Vacant(v) => {
+									v.insert(info);
+								},
+							}
 						},
 						_ => (),
 					}
 				}
 			}
 		}
-		Ok(block_events)
+		Ok(block_events.into_values().collect())
 	}
 
 	fn expected_block_time(&self) -> Duration {
@@ -1691,7 +1718,7 @@ where
 			.flat_map(|e| ibc_event_try_from_abci_event(e, height).ok().into_iter())
 			.filter(|e| matches!(e, IbcEvent::PushWasmCode(_)))
 			.collect::<Vec<_>>();
-		let code_id = if result.len() != 1 {
+		let checksum = if result.len() != 1 {
 			return Err(Error::from(format!(
 				"Expected exactly one PushWasmCode event, found {}",
 				result.len()
@@ -1714,7 +1741,7 @@ where
 		// 	Error::from(format!("Failed to upload wasm code to grpc endpoint: {:?}", e))
 		// })?;
 
-		Ok(code_id)
+		Ok(checksum)
 	}
 }
 

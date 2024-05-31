@@ -281,7 +281,7 @@ pub struct CosmosClientConfig {
 	pub max_tx_size: usize,
 	/// All the client states and headers will be wrapped in WASM ones using the WASM code ID.
 	#[serde(default)]
-	pub wasm_code_id: Option<String>,
+	pub wasm_checksum: Option<String>,
 	/*
 	Here is a list of dropped configuration parameters from Hermes Config.toml
 	that could be set to default values or removed for the MVP phase:
@@ -309,6 +309,8 @@ pub struct CosmosClientConfig {
 	/// Common client config
 	#[serde(flatten)]
 	pub common: CommonClientConfig,
+	/// Skip transfer packets with the following tokens base denoms
+	pub skip_tokens_list: Option<Vec<String>>,
 
 	pub zk_prover_remote_uri: String,
 	pub zk_prover_remote_uri_2: String,
@@ -336,21 +338,21 @@ where
 			(rpc_client, rpc_driver) = WebSocketClient::new(websocket_url.clone())
 				.await
 				.map(|(x, y)| (Some(x), y))
-				.map_err(|e| Error::RpcError(format!("{:?}", e)))?;
+				.map_err(|e| Error::RpcError(format!("failed to connect to Websocket {:?}", e)))?;
 			join_handles.push(tokio::spawn(rpc_driver.run()));
 		} else {
 			log::warn!(target: "hyperspace_cosmos", "No websocket url provided for cosmos chain");
 		}
 		let rpc_http_client = HttpClient::new(config.rpc_url.clone())
-			.map_err(|e| Error::RpcError(format!("{:?}", e)))?;
+			.map_err(|e| Error::RpcError(format!("failed to connect to RPC {:?}", e)))?;
 		let mut grpc_client = None;
 		if let Some(grpc_url) = &config.grpc_url {
 			grpc_client = tonic::transport::Endpoint::new(grpc_url.to_string())
-				.map_err(|e| Error::RpcError(format!("{:?}", e)))?
+				.map_err(|e| Error::RpcError(format!("failed to create a GRPC endpoint {:?}", e)))?
 				.connect()
 				.await
 				.map(Some)
-				.map_err(|e| Error::RpcError(format!("{:?}", e)))?;
+				.map_err(|e| Error::RpcError(format!("failed to connect to GRPC {:?}", e)))?;
 		} else {
 			log::warn!(target: "hyperspace_cosmos", "No grpc url provided for cosmos chain");
 		}
@@ -399,6 +401,8 @@ where
 				rpc_call_delay,
 				initial_rpc_call_delay: rpc_call_delay,
 				misbehaviour_client_msg_queue: Arc::new(AsyncMutex::new(vec![])),
+				max_packets_to_process: config.common.max_packets_to_process as usize,
+				skip_tokens_list: config.skip_tokens_list.unwrap_or_default(),
 				ignored_timeouted_sequences: Arc::new(Default::default()),
 				..common_state
 			},

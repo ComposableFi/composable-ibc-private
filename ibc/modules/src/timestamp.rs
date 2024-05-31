@@ -47,8 +47,7 @@ pub struct Timestamp {
 #[allow(clippy::derived_hash_with_manual_eq)]
 impl Hash for Timestamp {
 	fn hash<H: Hasher>(&self, state: &mut H) {
-		let odt: Option<OffsetDateTime> = self.time.map(Into::into);
-		odt.hash(state);
+		self.time.map(OffsetDateTime::from).hash(state);
 	}
 }
 

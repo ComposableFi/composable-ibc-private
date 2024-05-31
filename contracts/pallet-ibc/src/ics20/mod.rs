@@ -49,29 +49,12 @@ pub type Ics20TransferMsg = ibc::applications::transfer::msgs::transfer::MsgTran
 	ibc::applications::transfer::Coin<ibc::applications::transfer::PrefixedDenom>,
 >;
 
-#[derive(Debug, Clone, Copy)]
-pub enum FlowType {
-	Transfer,
-	Deliver,
-}
-
-pub trait Ics20RateLimiter {
-	#[allow(clippy::result_unit_err)]
-	fn allow(msg: &Ics20TransferMsg, flow_type: FlowType) -> Result<(), ()>;
-}
-
-impl Ics20RateLimiter for frame_support::traits::Everything {
-	fn allow(_msg: &Ics20TransferMsg, _flow_type: FlowType) -> Result<(), ()> {
-		Ok(())
-	}
-}
-
 #[derive(Clone, Eq, Debug, PartialEq)]
 pub struct IbcModule<T: Config>(PhantomData<T>);
 
 impl<T: Config> Default for IbcModule<T> {
 	fn default() -> Self {
-		Self(PhantomData::default())
+		Self(PhantomData)
 	}
 }
 
@@ -144,7 +127,7 @@ where
 		_relayer: &Signer,
 	) -> Result<(), Ics04Error> {
 		let _ = ChannelIds::<T>::try_mutate::<_, (), _>(|channels| {
-			channels.push(channel_id.to_string().as_bytes().to_vec());
+			channels.push(channel_id.to_string().into_bytes());
 			Ok(())
 		});
 		let mut ctx = Context::<T>::default();
@@ -161,7 +144,7 @@ where
 		_relayer: &Signer,
 	) -> Result<(), Ics04Error> {
 		let _ = ChannelIds::<T>::try_mutate::<_, (), _>(|channels| {
-			channels.push(channel_id.to_string().as_bytes().to_vec());
+			channels.push(channel_id.to_string().into_bytes());
 			Ok(())
 		});
 		let mut ctx = Context::<T>::default();
@@ -178,11 +161,8 @@ where
 		_relayer: &Signer,
 	) -> Result<(), Ics04Error> {
 		let _ = ChannelIds::<T>::try_mutate::<_, (), _>(|channels| {
-			let rem = channels
-				.iter()
-				.filter(|chan| chan.as_slice() != channel_id.to_string().as_bytes())
-				.cloned()
-				.collect();
+			let channel_id = channel_id.to_string().into_bytes();
+			let rem = channels.iter().filter(|chan| **chan != channel_id).cloned().collect();
 			*channels = rem;
 			Ok(())
 		});
@@ -202,11 +182,8 @@ where
 		_relayer: &Signer,
 	) -> Result<(), Ics04Error> {
 		let _ = ChannelIds::<T>::try_mutate::<_, (), _>(|channels| {
-			let rem = channels
-				.iter()
-				.filter(|chan| chan.as_slice() != channel_id.to_string().as_bytes())
-				.cloned()
-				.collect();
+			let channel_id = channel_id.to_string().into_bytes();
+			let rem = channels.iter().filter(|chan| **chan != channel_id).cloned().collect();
 			*channels = rem;
 			Ok(())
 		});
@@ -244,18 +221,6 @@ where
 					Ics04Error::implementation_specific("Failed to parse token denom".to_string())
 				})?;
 
-				let msg = Ics20TransferMsg {
-					source_port: packet.source_port.clone(),
-					memo: packet_data.memo.clone(),
-					sender: packet_data.sender.clone(),
-					receiver: packet_data.receiver.clone(),
-					source_channel: packet.source_channel,
-					token,
-					timeout_height: packet.timeout_height,
-					timeout_timestamp: packet.timeout_timestamp,
-				};
-				T::Ics20RateLimiter::allow(&msg, FlowType::Deliver)
-					.map_err(|_| Ics04Error::implementation_specific("rate limiter".to_string()))?;
 				let amount = packet_data.token.amount.as_u256();
 				u128::try_from(amount)
 					.map_err(|e| Ics04Error::implementation_specific(format!("{e:?}")))?;
@@ -299,8 +264,8 @@ where
 						packet.source_channel,
 						&prefixed_denom,
 					),
-					source_channel: packet.source_channel.to_string().as_bytes().to_vec(),
-					destination_channel: packet.destination_channel.to_string().as_bytes().to_vec(),
+					source_channel: packet.source_channel.to_string().into_bytes(),
+					destination_channel: packet.destination_channel.to_string().into_bytes(),
 				});
 				let packet = packet.clone();
 				Pallet::<T>::handle_message(HandlerMessage::WriteAck {
@@ -347,7 +312,7 @@ where
 				Pallet::<T>::deposit_event(Event::<T>::TokenTransferCompleted {
 					from: packet_data.sender,
 					to: packet_data.receiver,
-					ibc_denom: packet_data.token.denom.to_string().as_bytes().to_vec(),
+					ibc_denom: packet_data.token.denom.to_string().into_bytes(),
 					local_asset_id: T::IbcDenomToAssetIdConversion::from_denom_to_asset_id(
 						&packet_data.token.denom.to_string(),
 					)
@@ -358,8 +323,8 @@ where
 						packet.source_channel,
 						&packet_data.token.denom,
 					),
-					source_channel: packet.source_channel.to_string().as_bytes().to_vec(),
-					destination_channel: packet.destination_channel.to_string().as_bytes().to_vec(),
+					source_channel: packet.source_channel.to_string().into_bytes(),
+					destination_channel: packet.destination_channel.to_string().into_bytes(),
 				})
 			},
 			Err(e) => {
@@ -375,7 +340,7 @@ where
 				Pallet::<T>::deposit_event(Event::<T>::TokenTransferFailed {
 					from: packet_data.sender,
 					to: packet_data.receiver,
-					ibc_denom: packet_data.token.denom.to_string().as_bytes().to_vec(),
+					ibc_denom: packet_data.token.denom.to_string().into_bytes(),
 					local_asset_id: T::IbcDenomToAssetIdConversion::from_denom_to_asset_id(
 						&packet_data.token.denom.to_string(),
 					)
@@ -386,8 +351,8 @@ where
 						packet.source_channel,
 						&packet_data.token.denom,
 					),
-					source_channel: packet.source_channel.to_string().as_bytes().to_vec(),
-					destination_channel: packet.destination_channel.to_string().as_bytes().to_vec(),
+					source_channel: packet.source_channel.to_string().into_bytes(),
+					destination_channel: packet.destination_channel.to_string().into_bytes(),
 				})
 			},
 		}
@@ -414,7 +379,7 @@ where
 		Pallet::<T>::deposit_event(Event::<T>::TokenTransferTimeout {
 			from: packet_data.sender,
 			to: packet_data.receiver,
-			ibc_denom: packet_data.token.denom.to_string().as_bytes().to_vec(),
+			ibc_denom: packet_data.token.denom.to_string().into_bytes(),
 			local_asset_id: T::IbcDenomToAssetIdConversion::from_denom_to_asset_id(
 				&packet_data.token.denom.to_string(),
 			)
@@ -425,8 +390,8 @@ where
 				packet.source_channel,
 				&packet_data.token.denom,
 			),
-			source_channel: packet.source_channel.to_string().as_bytes().to_vec(),
-			destination_channel: packet.destination_channel.to_string().as_bytes().to_vec(),
+			source_channel: packet.source_channel.to_string().into_bytes(),
+			destination_channel: packet.destination_channel.to_string().into_bytes(),
 		});
 		Ok(())
 	}
@@ -497,7 +462,7 @@ pub struct WeightHandler<T: Config>(PhantomData<T>);
 
 impl<T: Config> Default for WeightHandler<T> {
 	fn default() -> Self {
-		Self(PhantomData::default())
+		Self(PhantomData)
 	}
 }
 
@@ -606,7 +571,7 @@ pub struct Forward {
 	#[serde(skip_serializing_if = "Option::is_none")]
 	pub channel: Option<String>,
 	#[serde(skip_serializing_if = "Option::is_none")]
-	pub timeout: Option<String>,
+	pub timeout: Option<u64>,
 	#[serde(skip_serializing_if = "Option::is_none")]
 	pub retries: Option<u64>,
 
@@ -652,7 +617,7 @@ pub struct MemoIbc {
 	pub receiver: String,
 	pub port: String,
 	pub channel: String,
-	pub timeout: String,
+	pub timeout: u64,
 	pub retries: u64,
 }
 
@@ -669,27 +634,26 @@ pub enum MemoType {
 impl Forward {
 	pub fn get_memo(&self) -> Result<MemoType, Ics20Error> {
 		if self.substrate.unwrap_or_default() {
-			let xcm = MemoXcm { receiver: self.receiver.clone(), para_id: self.para_id.clone() };
+			let xcm = MemoXcm { receiver: self.receiver.clone(), para_id: self.para_id };
 			return Ok(MemoType::XCM(xcm))
 		}
-		let ibc =
-			MemoIbc {
-				receiver: self.receiver.clone(),
-				port: self
-					.port
-					.clone()
-					.ok_or(Ics20Error::implementation_specific("Failed to get port".to_string()))?,
-				channel: self.channel.clone().ok_or(Ics20Error::implementation_specific(
-					"Failed to get channel".to_string(),
-				))?,
-				timeout: self.timeout.clone().ok_or(Ics20Error::implementation_specific(
-					"Failed to get timeout".to_string(),
-				))?,
-				retries: self.retries.clone().ok_or(Ics20Error::implementation_specific(
-					"Failed to get retries".to_string(),
-				))?,
-			};
-		return Ok(MemoType::IBC(ibc))
+		Ok(MemoType::IBC(MemoIbc {
+			receiver: self.receiver.clone(),
+			port: self
+				.port
+				.clone()
+				.ok_or(Ics20Error::implementation_specific("Failed to get port".to_string()))?,
+			channel: self
+				.channel
+				.clone()
+				.ok_or(Ics20Error::implementation_specific("Failed to get channel".to_string()))?,
+			timeout: self
+				.timeout
+				.ok_or(Ics20Error::implementation_specific("Failed to get timeout".to_string()))?,
+			retries: self
+				.retries
+				.ok_or(Ics20Error::implementation_specific("Failed to get retries".to_string()))?,
+		}))
 	}
 }
 
@@ -821,7 +785,7 @@ where
 					account_to.clone(),
 					memo_forward.para_id,
 					amount,
-					asset_id.into(),
+					asset_id.clone().into(),
 				)
 				.ok_or_else(|| {
 					crate::Pallet::<T>::deposit_event(Event::<T>::ExecuteMemoXcmFailed {
@@ -829,7 +793,7 @@ where
 						to: account_to.clone(),
 						para_id: memo_forward.para_id,
 						amount,
-						asset_id: asset_id.into(),
+						asset_id: asset_id.clone(),
 					});
 					Ics20Error::implementation_specific(
 						"Faield to execute SubstrateMultihopXcmHandler::transfer_xcm.".to_string(),
@@ -841,7 +805,7 @@ where
 					to: account_to.clone(),
 					para_id: memo_forward.para_id,
 					amount,
-					asset_id: asset_id.into(),
+					asset_id: asset_id.clone(),
 				});
 
 				return Ok(())
@@ -882,7 +846,10 @@ where
 		let params = crate::TransferParams::<<T as frame_system::Config>::AccountId> {
 			to: transfer_ibc_account_to,
 			source_channel: channel_id,
-			timeout: ibc_primitives::Timeout::Offset { timestamp: Some(600), height: Some(600) },
+			timeout: ibc_primitives::Timeout::Offset {
+				timestamp: Some(memo_forward.timeout),
+				height: Some(1000),
+			},
 		};
 
 		let mut next_memo: Option<T::MemoMessage> = None;
@@ -902,7 +869,7 @@ where
 		crate::Pallet::<T>::transfer(
 			origin.into(),
 			params,
-			asset_id,
+			asset_id.clone(),
 			amount.into(),
 			next_memo.clone(),
 		)
@@ -910,7 +877,7 @@ where
 			crate::Pallet::<T>::deposit_event(Event::<T>::ExecuteMemoIbcTokenTransferFailed {
 				from: receiver.clone(),
 				to: raw_bytes.clone(),
-				asset_id,
+				asset_id: asset_id.clone(),
 				amount: amount.into(),
 				channel: channel_id,
 				next_memo: next_memo.clone(),
@@ -944,4 +911,8 @@ where
 			Event::<T>::ExecuteMemoIbcTokenTransferFailedWithReason { from: account, memo, reason },
 		);
 	}
+}
+
+pub trait ValidateMemo {
+	fn validate(&self) -> Result<(), String>;
 }

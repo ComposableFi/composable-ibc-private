@@ -43,8 +43,8 @@ use primitives::{
 };
 use rand::Rng;
 use serde::{Deserialize, Serialize};
+use sp_consensus_grandpa::GRANDPA_ENGINE_ID;
 use sp_core::H256;
-use sp_finality_grandpa::GRANDPA_ENGINE_ID;
 use sp_runtime::{
 	traits::{BlakeTwo256, IdentifyAccount, One, Verify},
 	MultiSignature, MultiSigner,
@@ -55,7 +55,6 @@ use std::{
 	time::Duration,
 };
 
-use beefy_prover::helpers::unsafe_arc_cast;
 use grandpa_prover::{
 	GrandpaJustification, GrandpaProver, JustificationNotification, PROCESS_BLOCKS_BATCH_SIZE,
 };
@@ -456,7 +455,7 @@ where
 	<T as subxt::Config>::AccountId: Send + Sync,
 	<T as subxt::Config>::Address: Send + Sync,
 {
-	let _justification = match finality_event {
+	let latest_justification = match finality_event {
 		FinalityEvent::Grandpa(justification) => justification,
 		_ => panic!("Expected grandpa finality event"),
 	};
@@ -484,9 +483,7 @@ where
 
 	let encoded = GrandpaApiClient::<JustificationNotification, H256, u32>::prove_finality(
 		// we cast between the same type but different crate versions.
-		&*unsafe {
-			unsafe_arc_cast::<_, jsonrpsee_ws_client::WsClient>(prover.relay_ws_client.clone())
-		},
+		&*prover.relay_ws_client.clone(),
 		next_relay_height,
 	)
 	.await
@@ -520,6 +517,24 @@ where
 		{
 			justification = new_justification;
 		}
+	}
+
+	// Sometimes the returned justification doesn't contain the header for the target block
+	// in the votes ancestry, so we need to fetch it manually
+	if !justification.votes_ancestries.is_empty() &&
+		!justification
+			.votes_ancestries
+			.iter()
+			.any(|h| h.number().into() == justification.commit.target_number as u64)
+	{
+		let header = prover
+			.relay_client
+			.rpc()
+			.header(Some(justification.commit.target_hash.into()))
+			.await
+			.unwrap()
+			.unwrap();
+		justification.votes_ancestries.push(header);
 	}
 
 	let justification = justification;
@@ -619,7 +634,7 @@ where
 	// checkpoints so we don't end up with a very large finality proof at the session end.
 	let is_update_required = source
 		.is_update_required(
-			justification.commit.target_number.into(),
+			latest_justification.commit.target_number.into(),
 			client_state.latest_relay_height.into(),
 		)
 		.await?;

@@ -30504,7 +30504,7 @@ pub mod api {
 						module_id: ::std::vec::Vec<::core::primitive::u8>,
 					},
 					#[codec(index = 24)]
-					PushWasmCode { wasm_code_id: ::std::vec::Vec<::core::primitive::u8> },
+					PushWasmCode { wasm_checksum : ::std::vec::Vec<::core::primitive::u8> },
 				}
 			}
 			pub mod pallet {
@@ -31294,7 +31294,7 @@ pub mod api {
 			pub mod types {
 				use super::runtime_types;
 				#[derive(
-					:: subxt :: ext :: codec :: CompactAs,
+					// :: subxt :: ext :: codec :: CompactAs,
 					:: subxt :: ext :: codec :: Decode,
 					:: subxt :: ext :: codec :: Encode,
 					Debug,

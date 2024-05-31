@@ -142,11 +142,17 @@ where
 				.expect("should susbcribe to blocks")
 				.filter_map(|block| async {
 					let block = block.ok()?;
-					let events = event.at(block.hash()).await.ok()?;
+					let hash = block.hash();
+					let events = event.at(hash).await.ok()?;
 					let result = events
 						.find::<<T::Events as AsInnerEvent>::Inner>()
 						.filter_map(|ev| {
-							let ev = <T::Events as AsInnerEvent>::from_inner(ev.ok()?).events();
+							let ok_event = ev
+								.map_err(|e| {
+									log::error!(target: "hyperspace_parachain", "Error event at block {hash:?}: {:?}", e);
+								})
+								.ok()?;
+							let ev = <T::Events as AsInnerEvent>::from_inner(ok_event).events();
 							ev.into_iter()
 								.map(|ev| TryInto::<IbcEvent>::try_into(ev))
 								.collect::<Result<Vec<_>, _>>()
@@ -569,8 +575,8 @@ where
 			fetch_timestamp_extrinsic_with_proof(&self.para_client, Some(header.hash()))
 				.await
 				.map_err(Error::BeefyProver)?;
-		let code_id = if let AnyClientState::Wasm(client_state) = &client_state {
-			Some(client_state.code_id.clone())
+		let checksum = if let AnyClientState::Wasm(client_state) = &client_state {
+			Some(client_state.checksum.clone())
 		} else {
 			None
 		};
@@ -578,7 +584,7 @@ where
 			header: header.encode(),
 			extrinsic: extrinsic_with_proof.ext,
 			extrinsic_proof: extrinsic_with_proof.proof,
-			code_id,
+			checksum,
 		};
 		Ok(Some(host_consensus_proof.encode()))
 	}
@@ -718,7 +724,7 @@ where
 		// this update is required
 		let base =
 			if cfg!(test) { (session_length / 2) as u64 } else { (session_length / 12) as u64 };
-		let diff = latest_height - latest_client_height_on_counterparty;
+		let diff = latest_height.saturating_sub(latest_client_height_on_counterparty);
 		let pruning_len = 256;
 		Ok(diff >= base.min(pruning_len as u64))
 	}
