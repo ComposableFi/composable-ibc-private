@@ -335,14 +335,14 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 			)
 			.await;
 
-			let method = yui_ibc
-				.method_diamond::<_, ()>(
-					"whitelistToken",
-					(erc20_token.address(), "TST".to_string()),
-					ContractName::BankDiamond,
-				)
-				.unwrap();
-			send_retrying(&method).await.unwrap();
+			// let method = yui_ibc
+			// 	.method_diamond::<_, ()>(
+			// 		"whitelistToken",
+			// 		(erc20_token.address(), "TST".to_string()),
+			// 		ContractName::BankDiamond,
+			// 	)
+			// 	.unwrap();
+			// send_retrying(&method).await.unwrap();
 		}
 
 		// yui_ibc = hyperspace_ethereum::utils::deploy_governance(
