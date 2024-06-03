@@ -13,14 +13,14 @@ description = """
 
 [dependencies]
 bytes = { version = "1.1.0", default-features = false }
-ics23 = { git = "https://github.com/cosmos/ics23", rev = "74ce807b7be39a7e0afb4e2efb8e28a57965f57b", default-features = false }
+ics23 = { git = "https://github.com/cosmos/ics23", rev = "3d19483cf158f9d6eb75e0c6f3b8f963c54ffadb", default-features = false }
 sha2 = { version = "0.10.2", default-features = false }
 tendermint = { git = "https://github.com/informalsystems/tendermint-rs", rev = "bcc0b377812b8e53a02dff156988569c5b3c81a2", default-features = false }
 
 [dev-dependencies]
 proptest = "*"
 rand = "*"
-ics23 = { git = "https://github.com/cosmos/ics23", rev = "74ce807b7be39a7e0afb4e2efb8e28a57965f57b", features = ["host-functions"] }
+ics23 = { git = "https://github.com/cosmos/ics23", rev = "3d19483cf158f9d6eb75e0c6f3b8f963c54ffadb", features = ["host-functions"] }
 
 [features]
 default = ['std']
