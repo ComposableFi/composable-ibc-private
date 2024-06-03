@@ -36,7 +36,10 @@ use ibc::{
 };
 use ibc_primitives::PacketInfo as IbcPacketInfo;
 use ibc_proto::{
-	cosmos::{bank::v1beta1::QueryBalanceRequest, base::query::v1beta1::PageRequest},
+	cosmos::{
+		auth::v1beta1::MsgUpdateParamsResponse, bank::v1beta1::QueryBalanceRequest,
+		base::query::v1beta1::PageRequest,
+	},
 	google::protobuf::Any,
 	ibc::core::{
 		channel::v1::{
@@ -240,9 +243,9 @@ where
 			);
 			log::info!(target: "hyperspace_cosmos", "Getting blocks {}..{}", from, to);
 
-            // query (exclusively) up to `to`, because the proof for the event at `to - 1` will be
-            // contained at `to` and will be fetched below by `msg_update_client_header`
-            update_headers
+			// query (exclusively) up to `to`, because the proof for the event at `to - 1` will be
+			// contained at `to` and will be fetched below by `msg_update_client_header`
+			update_headers
 				.extend(self.msg_update_client_header(from, to, client_state.latest_height).await?);
 			let mut join_set: JoinSet<Result<_, anyhow::Error>> = JoinSet::new();
 			let range = (from.value()..to.value()).collect::<Vec<_>>();

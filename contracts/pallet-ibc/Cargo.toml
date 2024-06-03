@@ -4,8 +4,8 @@ homepage = "https://composable.finance"
 name = "pallet-ibc"
 version = "0.0.1"
 authors = [
-	"Seun Lanlege <seunlanlege@gmail.com>",
-	"David Salami <wizdave97@gmail.com>",
+    "Seun Lanlege <seunlanlege@gmail.com>",
+    "David Salami <wizdave97@gmail.com>",
 ]
 
 [package.metadata.docs.rs]
@@ -13,11 +13,11 @@ targets = ["x86_64-unknown-linux-gnu"]
 
 [package.metadata.cargo-udeps.ignore]
 normal = [
-	"frame-benchmarking",
-	"pallet-ibc-ping",
-	"balances",
-	"pallet-assets",
-	"simple-iavl",
+    "frame-benchmarking",
+    "pallet-ibc-ping",
+    "balances",
+    "pallet-assets",
+    "simple-iavl",
 ]
 
 [dependencies]
@@ -25,13 +25,13 @@ normal = [
 log = { version = "0.4.0", default-features = false }
 serde = { version = "1.0.136", default-features = false, features = ["derive"] }
 scale-info = { version = "2.1.1", default-features = false, features = [
-	"derive",
+    "derive",
 ] }
 serde_json = { version = "1.0.45", default-features = false }
 sha2 = { version = "0.10.2", default-features = false }
 derive_more = { version = "0.99.17", default-features = false, features = [
-	"from",
-	"display",
+    "from",
+    "display",
 ] }
 # substrate
 frame-support = { git = "https://github.com/paritytech/substrate", branch = "polkadot-v0.9.43", default-features = false }
@@ -45,8 +45,8 @@ sp-std = { git = "https://github.com/paritytech/substrate", branch = "polkadot-v
 sp-trie = { git = "https://github.com/paritytech/substrate", branch = "polkadot-v0.9.43", default-features = false }
 # ibc
 ibc-proto = { path = "../../ibc/proto", default-features = false }
-tendermint = { git = "https://github.com/informalsystems/tendermint-rs", rev = "e81f7bf23d63ffbcd242381d1ce5e35da3515ff1", default-features = false }       # cannot be defined as optional in workspace
-tendermint-proto = { git = "https://github.com/informalsystems/tendermint-rs", rev = "e81f7bf23d63ffbcd242381d1ce5e35da3515ff1", default-features = false }
+tendermint = { git = "https://github.com/informalsystems/tendermint-rs", rev = "bcc0b377812b8e53a02dff156988569c5b3c81a2", default-features = false }       # cannot be defined as optional in workspace
+tendermint-proto = { git = "https://github.com/informalsystems/tendermint-rs", rev = "bcc0b377812b8e53a02dff156988569c5b3c81a2", default-features = false }
 ics23 = { git = "https://github.com/cosmos/ics23", rev = "74ce807b7be39a7e0afb4e2efb8e28a57965f57b", default-features = false }
 
 grandpa-client-primitives = { package = "grandpa-light-client-primitives", path = "../../algorithms/grandpa/primitives", default-features = false }
@@ -64,7 +64,7 @@ ibc-primitives = { path = "primitives", default-features = false }
 
 # optional
 hex-literal = { version = "0.3.4", default-features = false, optional = true }
-prost = { version = "0.11", default-features = false }
+prost = { version = "0.12", default-features = false }
 frame-benchmarking = { git = "https://github.com/paritytech/substrate", branch = "polkadot-v0.9.43", default-features = false, optional = true }
 pallet-ibc-ping = { path = "ping", default-features = false, optional = true }
 pallet-timestamp = { git = "https://github.com/paritytech/substrate", branch = "polkadot-v0.9.43", default-features = false }
@@ -77,7 +77,7 @@ sp-consensus-aura = { git = "https://github.com/paritytech/substrate", branch = 
 simple-iavl = { path = "simple-iavl", default-features = false }
 sp-consensus-grandpa = { git = "https://github.com/paritytech/substrate", branch = "polkadot-v0.9.43", default-features = false, optional = true }
 finality-grandpa = { version = "0.16.2", features = [
-	"derive-codec",
+    "derive-codec",
 ], default-features = false, optional = true }
 
 [dependencies.ibc]
@@ -96,7 +96,7 @@ default-features = false
 
 [dependencies.tendermint-light-client-verifier]
 git = "https://github.com/informalsystems/tendermint-rs"
-rev = "e81f7bf23d63ffbcd242381d1ce5e35da3515ff1"
+rev = "bcc0b377812b8e53a02dff156988569c5b3c81a2"
 default-features = false
 
 [dev-dependencies]
@@ -110,10 +110,10 @@ pallet-membership = { git = "https://github.com/paritytech/substrate", branch = 
 frame-support = { git = "https://github.com/paritytech/substrate", branch = "polkadot-v0.9.43" }
 sp-consensus-slots = { git = "https://github.com/paritytech/substrate", branch = "polkadot-v0.9.43" }
 sp-consensus-aura = { git = "https://github.com/paritytech/substrate", branch = "polkadot-v0.9.43" }
-prost = { version = "0.11" }
+prost = { version = "0.12" }
 #simple-iavl = { path = "simple-iavl" }
 sp-keyring = { git = "https://github.com/paritytech/substrate", branch = "polkadot-v0.9.43" }
-tendermint = { git = "https://github.com/informalsystems/tendermint-rs", rev = "e81f7bf23d63ffbcd242381d1ce5e35da3515ff1", default-features = false }
+tendermint = { git = "https://github.com/informalsystems/tendermint-rs", rev = "bcc0b377812b8e53a02dff156988569c5b3c81a2", default-features = false }
 pallet-ibc-ping = { path = "ping", default-features = false }
 sp-keystore = { git = "https://github.com/paritytech/substrate", branch = "polkadot-v0.9.43" }
 env_logger = "0.10.0"
@@ -126,79 +126,79 @@ features = ["mocks"]
 default = ["std", "ethereum"]
 testing = []
 std = [
-	"codec/std",
-	"log/std",
-	"scale-info/std",
-	"serde/std",
-	"serde_json/std",
-	"sha2/std",
-	"frame-benchmarking/std",
-	"frame-support/std",
-	"frame-system/std",
-	"sp-runtime/std",
-	"sp-core/std",
-	"sp-std/std",
-	"sp-io/std",
-	"sp-trie/std",
-	"balances/std",
-	"cumulus-primitives-core/std",
-	"pallet-assets/std",
-	"ibc/std",
-	"ibc-proto/std",
-	"ibc-primitives/std",
-	"parachain-info/std",
-	"grandpa-client-primitives/std",
-	"beefy-client-primitives/std",
-	"light-client-common/std",
-	"ics10-grandpa/std",
-	"ics11-beefy/std",
-	"ics07-tendermint/std",
-	"sp-consensus-grandpa/std",
-	"sp-consensus-grandpa/std",
-	"finality-grandpa/std",
-	"hex/std",
-	"pallet-timestamp/std",
-	"ics08-wasm/std",
-	"pallet-ibc-ping?/std",
-	"simple-iavl/std",
-	"chrono/std",
-	"ics23/std",
-	"orml-tokens/std",
-	"orml-traits/std",
-	"pallet-aura?/std",
-	"pallet-membership?/std",
-	"prost/std",
-	"sp-consensus-aura?/std",
-	"sp-consensus-slots?/std",
-	"sp-keystore/std",
-	"tendermint/std",
+    "codec/std",
+    "log/std",
+    "scale-info/std",
+    "serde/std",
+    "serde_json/std",
+    "sha2/std",
+    "frame-benchmarking/std",
+    "frame-support/std",
+    "frame-system/std",
+    "sp-runtime/std",
+    "sp-core/std",
+    "sp-std/std",
+    "sp-io/std",
+    "sp-trie/std",
+    "balances/std",
+    "cumulus-primitives-core/std",
+    "pallet-assets/std",
+    "ibc/std",
+    "ibc-proto/std",
+    "ibc-primitives/std",
+    "parachain-info/std",
+    "grandpa-client-primitives/std",
+    "beefy-client-primitives/std",
+    "light-client-common/std",
+    "ics10-grandpa/std",
+    "ics11-beefy/std",
+    "ics07-tendermint/std",
+    "sp-consensus-grandpa/std",
+    "sp-consensus-grandpa/std",
+    "finality-grandpa/std",
+    "hex/std",
+    "pallet-timestamp/std",
+    "ics08-wasm/std",
+    "pallet-ibc-ping?/std",
+    "simple-iavl/std",
+    "chrono/std",
+    "ics23/std",
+    "orml-tokens/std",
+    "orml-traits/std",
+    "pallet-aura?/std",
+    "pallet-membership?/std",
+    "prost/std",
+    "sp-consensus-aura?/std",
+    "sp-consensus-slots?/std",
+    "sp-keystore/std",
+    "tendermint/std",
 ]
 
 runtime-benchmarks = [
-	"frame-benchmarking",
-	"pallet-ibc-ping",
-	"frame-system/runtime-benchmarks",
-	"frame-support/runtime-benchmarks",
-	"hex-literal",
-	"pallet-assets/runtime-benchmarks",
-	"pallet-timestamp/runtime-benchmarks",
-	"pallet-aura",
-	"pallet-membership",
-	"pallet-assets",
-	"balances",
-	"sp-consensus-slots",
-	"sp-consensus-aura/serde",
-	"sp-consensus-aura/std",
-	"ibc-primitives/runtime-benchmarks",
-	"sp-consensus-grandpa",
-	"finality-grandpa",
-	"pallet-ibc-ping/runtime-benchmarks",
-	"frame-benchmarking?/runtime-benchmarks",
-	"orml-tokens/runtime-benchmarks",
-	"pallet-assets?/runtime-benchmarks",
-	"balances?/runtime-benchmarks",
-	"pallet-membership?/runtime-benchmarks",
-	"sp-runtime/runtime-benchmarks"
+    "frame-benchmarking",
+    "pallet-ibc-ping",
+    "frame-system/runtime-benchmarks",
+    "frame-support/runtime-benchmarks",
+    "hex-literal",
+    "pallet-assets/runtime-benchmarks",
+    "pallet-timestamp/runtime-benchmarks",
+    "pallet-aura",
+    "pallet-membership",
+    "pallet-assets",
+    "balances",
+    "sp-consensus-slots",
+    "sp-consensus-aura/serde",
+    "sp-consensus-aura/std",
+    "ibc-primitives/runtime-benchmarks",
+    "sp-consensus-grandpa",
+    "finality-grandpa",
+    "pallet-ibc-ping/runtime-benchmarks",
+    "frame-benchmarking?/runtime-benchmarks",
+    "orml-tokens/runtime-benchmarks",
+    "pallet-assets?/runtime-benchmarks",
+    "balances?/runtime-benchmarks",
+    "pallet-membership?/runtime-benchmarks",
+    "sp-runtime/runtime-benchmarks"
 ]
 
 try-runtime = ["frame-support/try-runtime"]

@@ -23,8 +23,8 @@ ethers-solc = "2.0.8"
 
 ibc = { path = "../../ibc/modules" }
 ibc-proto = { path = "../../ibc/proto" }
-tendermint-proto = { git = "https://github.com/informalsystems/tendermint-rs", rev = "e81f7bf23d63ffbcd242381d1ce5e35da3515ff1", default-features = false }
-tendermint = { git = "https://github.com/informalsystems/tendermint-rs", rev = "e81f7bf23d63ffbcd242381d1ce5e35da3515ff1", default-features = false }
+tendermint-proto = { git = "https://github.com/informalsystems/tendermint-rs", rev = "bcc0b377812b8e53a02dff156988569c5b3c81a2", default-features = false }
+tendermint = { git = "https://github.com/informalsystems/tendermint-rs", rev = "bcc0b377812b8e53a02dff156988569c5b3c81a2", default-features = false }
 
 hyperspace-core = { path = "../core", features = ["testing"] }
 hyperspace-parachain = { path = "../parachain", features = ["testing"] }
