@@ -563,9 +563,7 @@ impl EthereumClient {
 				client_message: AnyClientMessage::Ethereum(ClientMessage::Header(header.clone())),
 				signer: counterparty.account_id(),
 			};
-			let value = msg.encode_vec().map_err(|e| {
-				ClientError::from(format!("Failed to encode MsgUpdateClient {msg:?}: {e:?}"))
-			})?;
+			let value = msg.clone().encode_vec();
 			Any { value, type_url: msg.type_url() }
 		};
 

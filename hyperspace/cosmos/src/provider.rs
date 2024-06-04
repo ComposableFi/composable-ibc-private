@@ -133,6 +133,8 @@ pub fn non_absent_vote(
 		validator_address,
 		validator_index,
 		signature: signature.clone(),
+		extension: Vec::new(),
+		extension_signature: None
 	})
 }
 
@@ -390,7 +392,7 @@ where
 					)
 				})
 				.next()
-				.map(|vote| vote.to_signable_vec(self.chain_id.clone().into()).unwrap())
+				.map(|vote| vote.into_signable_vec(self.chain_id.clone().into()))
 			else {
 				log::warn!(target: "hyperspace_cosmos", "No votes found in the commit signatures. Skipping block {height}");
 				continue;
@@ -556,9 +558,7 @@ where
 					),
 					signer: counterparty.account_id(),
 				};
-				let value = msg.encode_vec().map_err(|e| {
-					Error::from(format!("Failed to encode MsgUpdateClient {msg:?}: {e:?}"))
-				})?;
+				let value = msg.clone().encode_vec();
 				Any { value, type_url: msg.type_url() }
 			};
 			// TODO: collect the events between the cycles (currently, for each cycle we query

@@ -50,7 +50,7 @@ sha2 = "0.10.8"
 # ibc
 ibc = { path = "../../ibc/modules", features = [] }
 ibc-proto = { path = "../../ibc/proto" }
-tendermint-proto = { git = "https://github.com/informalsystems/tendermint-rs", rev = "bcc0b377812b8e53a02dff156988569c5b3c81a2", default-features = false }
+tendermint-proto = { git = "https://github.com/informalsystems/tendermint-rs", rev = "4d81b67c28510db7d2d99ed62ebfa9fdf0e02141", default-features = false }
 ibc-rpc = { path = "../../contracts/pallet-ibc/rpc" }
 
 ics11-beefy = { path = "../../light-clients/ics11-beefy" }
@@ -70,11 +70,11 @@ subxt = { git = "https://github.com/paritytech/subxt", tag = "v0.29.0", features
 subxt-generated = { path = "../../utils/subxt/generated", optional = true }
 frame-system = { git = "https://github.com/paritytech/substrate", branch = "polkadot-v0.9.43" }
 frame-support = { git = "https://github.com/paritytech/substrate", branch = "polkadot-v0.9.43", default-features = false }
-prost = { version = "0.12", default-features = false }
+prost = { version = "0.11", default-features = false }
 
 [dev-dependencies]
 derive_more = "0.99.17"
-prost = "0.12"
+prost = "0.11"
 parachain = { path = "../parachain", package = "hyperspace-parachain", features = [
     "testing",
 ] }

@@ -684,18 +684,18 @@ dependencies = [
 
 [[package]]
 name = "async-tungstenite"
-version = "0.23.0"
+version = "0.20.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a1e9efbe14612da0a19fb983059a0b621e9cf6225d7018ecab4f9988215540dc"
+checksum = "1e0388bb7a400072bbb41ceb75d65c3baefb2ea99672fa22e85278452cd9b58b"
 dependencies = [
  "futures-io",
  "futures-util",
  "log",
  "pin-project-lite 0.2.13",
- "rustls-native-certs",
+ "rustls-native-certs 0.6.2",
  "tokio",
- "tokio-rustls 0.24.1",
- "tungstenite",
+ "tokio-rustls 0.23.4",
+ "tungstenite 0.18.0",
 ]
 
 [[package]]
@@ -2207,6 +2207,15 @@ checksum = "b1d1a86f49236c215f271d40892d5fc950490551400b02ef360692c29815c714"
 dependencies = [
  "generic-array 0.14.7",
  "subtle",
+]
+
+[[package]]
+name = "ct-logs"
+version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c1a816186fa68d9e426e3cb4ae4dff1fcd8e4a2c34b781bf7a822574a0d0aac8"
+dependencies = [
+ "sct 0.6.1",
 ]
 
 [[package]]
@@ -4734,7 +4743,7 @@ checksum = "d2411eed028cdf8c8034eaf21f9915f956b6c3abec4d4c7949ee67f0721127bd"
 dependencies = [
  "futures-io",
  "rustls 0.20.8",
- "webpki",
+ "webpki 0.22.0",
 ]
 
 [[package]]
@@ -5151,6 +5160,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "headers"
+version = "0.3.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f3e372db8e5c0d213e0cd0b9be18be2aca3d44cf2fe30a9d46a65581cd454584"
+dependencies = [
+ "base64 0.13.1",
+ "bitflags 1.3.2",
+ "bytes",
+ "headers-core",
+ "http 0.2.9",
+ "httpdate",
+ "mime",
+ "sha1",
+]
+
+[[package]]
+name = "headers-core"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e7f66481bfee273957b1f20485a4ff3362987f85b2c236580d81b4eb7a326429"
+dependencies = [
+ "http 0.2.9",
+]
+
+[[package]]
 name = "heck"
 version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5389,6 +5423,43 @@ dependencies = [
 ]
 
 [[package]]
+name = "hyper-proxy"
+version = "0.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ca815a891b24fdfb243fa3239c86154392b0953ee584aa1a2a1f66d20cbe75cc"
+dependencies = [
+ "bytes",
+ "futures",
+ "headers",
+ "http 0.2.9",
+ "hyper 0.14.24",
+ "hyper-rustls 0.22.1",
+ "rustls-native-certs 0.5.0",
+ "tokio",
+ "tokio-rustls 0.22.0",
+ "tower-service",
+ "webpki 0.21.4",
+]
+
+[[package]]
+name = "hyper-rustls"
+version = "0.22.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5f9f7a97316d44c0af9b0301e65010573a853a9fc97046d7331d7f6bc0fd5a64"
+dependencies = [
+ "ct-logs",
+ "futures-util",
+ "hyper 0.14.24",
+ "log",
+ "rustls 0.19.1",
+ "rustls-native-certs 0.5.0",
+ "tokio",
+ "tokio-rustls 0.22.0",
+ "webpki 0.21.4",
+ "webpki-roots 0.21.1",
+]
+
+[[package]]
 name = "hyper-rustls"
 version = "0.23.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5398,7 +5469,7 @@ dependencies = [
  "hyper 0.14.24",
  "log",
  "rustls 0.20.8",
- "rustls-native-certs",
+ "rustls-native-certs 0.6.2",
  "tokio",
  "tokio-rustls 0.23.4",
  "webpki-roots 0.22.6",
@@ -5523,7 +5594,7 @@ dependencies = [
  "pallet-ibc-ping",
  "parity-scale-codec",
  "prometheus",
- "prost 0.12.6",
+ "prost 0.11.6",
  "rand 0.8.5",
  "scale-encode 0.1.2",
  "serde",
@@ -5538,7 +5609,7 @@ dependencies = [
  "sp-trie 7.0.0",
  "subxt",
  "subxt-generated",
- "tendermint-proto 0.34.0",
+ "tendermint-proto 0.33.2",
  "thiserror",
  "tokio",
  "toml 0.7.6",
@@ -5570,7 +5641,7 @@ dependencies = [
  "log",
  "pallet-ibc",
  "parity-scale-codec",
- "prost 0.12.6",
+ "prost 0.11.6",
  "quick_cache",
  "rand 0.8.5",
  "reqwest 0.12.2",
@@ -5579,10 +5650,10 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.8",
- "tendermint 0.34.0",
+ "tendermint 0.33.2",
  "tendermint-light-client",
  "tendermint-light-client-verifier",
- "tendermint-proto 0.34.0",
+ "tendermint-proto 0.33.2",
  "tendermint-rpc",
  "thiserror",
  "tiny-bip39",
@@ -5627,7 +5698,7 @@ dependencies = [
  "log",
  "once_cell",
  "pallet-ibc",
- "prost 0.12.6",
+ "prost 0.11.6",
  "redis",
  "reqwest 0.11.20",
  "reqwest-eventsource",
@@ -5639,7 +5710,7 @@ dependencies = [
  "sync-committee-primitives",
  "sync-committee-prover",
  "sync-committee-verifier",
- "tendermint 0.34.0",
+ "tendermint 0.33.2",
  "thiserror",
  "tokio",
  "tokio-stream",
@@ -5660,7 +5731,7 @@ dependencies = [
  "ibc-proto 0.18.0",
  "log",
  "prometheus",
- "tendermint-proto 0.34.0",
+ "tendermint-proto 0.33.2",
  "thiserror",
  "tokio",
 ]
@@ -5704,7 +5775,7 @@ dependencies = [
  "pallet-transaction-payment-rpc-runtime-api",
  "parity-scale-codec",
  "polkadot-core-primitives",
- "prost 0.12.6",
+ "prost 0.11.6",
  "rand 0.8.5",
  "rs_merkle",
  "sc-consensus-beefy-rpc",
@@ -5726,7 +5797,7 @@ dependencies = [
  "ss58-registry",
  "subxt",
  "subxt-generated",
- "tendermint-proto 0.34.0",
+ "tendermint-proto 0.33.2",
  "thiserror",
  "tokio",
  "tokio-stream",
@@ -5795,8 +5866,8 @@ dependencies = [
  "sp-state-machine 0.13.0",
  "sp-trie 7.0.0",
  "subxt",
- "tendermint 0.34.0",
- "tendermint-proto 0.34.0",
+ "tendermint 0.33.2",
+ "tendermint-proto 0.33.2",
  "tokio",
  "toml 0.7.6",
 ]
@@ -5843,7 +5914,7 @@ dependencies = [
  "num-traits",
  "parity-scale-codec",
  "primitive-types",
- "prost 0.12.6",
+ "prost 0.11.6",
  "safe-regex",
  "scale-info",
  "serde",
@@ -5854,8 +5925,8 @@ dependencies = [
  "sp-core 7.0.0",
  "sp-std 5.0.0",
  "subtle-encoding",
- "tendermint 0.34.0",
- "tendermint-proto 0.34.0",
+ "tendermint 0.33.2",
+ "tendermint-proto 0.33.2",
  "test-log",
  "time",
  "tokio",
@@ -5929,10 +6000,10 @@ version = "0.18.0"
 dependencies = [
  "base64 0.13.1",
  "bytes",
- "prost 0.12.6",
+ "prost 0.11.6",
  "schemars",
  "serde",
- "tendermint-proto 0.34.0",
+ "tendermint-proto 0.33.2",
  "tonic",
 ]
 
@@ -5973,7 +6044,7 @@ dependencies = [
  "sp-core 7.0.0",
  "sp-runtime 7.0.0",
  "sp-trie 7.0.0",
- "tendermint-proto 0.34.0",
+ "tendermint-proto 0.33.2",
 ]
 
 [[package]]
@@ -6001,14 +6072,14 @@ dependencies = [
  "ics23 0.10.0",
  "log",
  "modelator",
- "prost 0.12.6",
+ "prost 0.11.6",
  "serde",
  "serde_json",
  "sha2 0.10.8",
  "subtle-encoding",
- "tendermint 0.34.0",
+ "tendermint 0.33.2",
  "tendermint-light-client-verifier",
- "tendermint-proto 0.34.0",
+ "tendermint-proto 0.33.2",
  "tendermint-rpc",
  "tendermint-testgen",
  "test-log",
@@ -6025,10 +6096,10 @@ dependencies = [
  "ibc",
  "ibc-proto 0.18.0",
  "ics07-tendermint",
- "prost 0.12.6",
+ "prost 0.11.6",
  "serde",
- "tendermint 0.34.0",
- "tendermint-proto 0.34.0",
+ "tendermint 0.33.2",
+ "tendermint-proto 0.33.2",
 ]
 
 [[package]]
@@ -6039,9 +6110,9 @@ dependencies = [
  "hex",
  "ibc",
  "ibc-proto 0.18.0",
- "prost 0.12.6",
+ "prost 0.11.6",
  "serde",
- "tendermint-proto 0.34.0",
+ "tendermint-proto 0.33.2",
 ]
 
 [[package]]
@@ -6067,7 +6138,7 @@ dependencies = [
  "light-client-common",
  "log",
  "parity-scale-codec",
- "prost 0.12.6",
+ "prost 0.11.6",
  "prost-build",
  "prost-types 0.11.6",
  "sc-consensus-grandpa-rpc",
@@ -6079,8 +6150,8 @@ dependencies = [
  "sp-state-machine 0.13.0",
  "sp-trie 7.0.0",
  "subxt",
- "tendermint 0.34.0",
- "tendermint-proto 0.34.0",
+ "tendermint 0.33.2",
+ "tendermint-proto 0.33.2",
  "tokio",
 ]
 
@@ -6102,7 +6173,7 @@ dependencies = [
  "ibc-proto 0.18.0",
  "light-client-common",
  "parity-scale-codec",
- "prost 0.12.6",
+ "prost 0.11.6",
  "prost-build",
  "prost-types 0.11.6",
  "serde",
@@ -6115,8 +6186,8 @@ dependencies = [
  "sp-storage 7.0.0",
  "sp-trie 7.0.0",
  "subxt",
- "tendermint 0.34.0",
- "tendermint-proto 0.34.0",
+ "tendermint 0.33.2",
+ "tendermint-proto 0.33.2",
  "tokio",
 ]
 
@@ -6183,7 +6254,7 @@ dependencies = [
  "log",
  "parity-scale-codec",
  "primitive-types",
- "prost 0.12.6",
+ "prost 0.11.6",
  "prost-build",
  "prost-types 0.11.6",
  "rlp",
@@ -6194,8 +6265,8 @@ dependencies = [
  "sync-committee-primitives",
  "sync-committee-prover",
  "sync-committee-verifier",
- "tendermint 0.34.0",
- "tendermint-proto 0.34.0",
+ "tendermint 0.33.2",
+ "tendermint-proto 0.33.2",
  "tiny-keccak",
  "tokio",
  "trie-db 0.28.0",
@@ -6226,7 +6297,7 @@ dependencies = [
  "ics23 0.8.1",
  "icsxx-ethereum",
  "pallet-ibc",
- "prost 0.12.6",
+ "prost 0.11.6",
  "schemars",
  "serde",
  "serde-json-wasm",
@@ -6239,7 +6310,7 @@ dependencies = [
  "ssz-rs",
  "sync-committee-primitives",
  "sync-committee-verifier",
- "tendermint-proto 0.34.0",
+ "tendermint-proto 0.33.2",
  "thiserror",
  "twox-hash",
 ]
@@ -6553,7 +6624,7 @@ dependencies = [
  "jsonrpsee-core",
  "jsonrpsee-types",
  "pin-project",
- "rustls-native-certs",
+ "rustls-native-certs 0.6.2",
  "soketto",
  "thiserror",
  "tokio",
@@ -7288,7 +7359,7 @@ dependencies = [
  "ring 0.16.20",
  "rustls 0.20.8",
  "thiserror",
- "webpki",
+ "webpki 0.22.0",
  "x509-parser",
  "yasna",
 ]
@@ -8924,7 +8995,7 @@ dependencies = [
  "pallet-timestamp",
  "parachain-info",
  "parity-scale-codec",
- "prost 0.12.6",
+ "prost 0.11.6",
  "scale-info",
  "serde",
  "serde_json",
@@ -8940,9 +9011,9 @@ dependencies = [
  "sp-runtime 7.0.0",
  "sp-std 5.0.0",
  "sp-trie 7.0.0",
- "tendermint 0.34.0",
+ "tendermint 0.33.2",
  "tendermint-light-client-verifier",
- "tendermint-proto 0.34.0",
+ "tendermint-proto 0.33.2",
 ]
 
 [[package]]
@@ -11815,7 +11886,7 @@ dependencies = [
  "thiserror",
  "tinyvec",
  "tracing",
- "webpki",
+ "webpki 0.22.0",
 ]
 
 [[package]]
@@ -12133,7 +12204,6 @@ dependencies = [
  "percent-encoding",
  "pin-project-lite 0.2.13",
  "rustls 0.21.6",
- "rustls-native-certs",
  "rustls-pemfile",
  "serde",
  "serde_json",
@@ -12610,14 +12680,27 @@ dependencies = [
 
 [[package]]
 name = "rustls"
+version = "0.19.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "35edb675feee39aec9c99fa5ff985081995a06d594114ae14cbe797ad7b7a6d7"
+dependencies = [
+ "base64 0.13.1",
+ "log",
+ "ring 0.16.20",
+ "sct 0.6.1",
+ "webpki 0.21.4",
+]
+
+[[package]]
+name = "rustls"
 version = "0.20.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fff78fc74d175294f4e83b28343315ffcfb114b156f0185e9741cb5570f50e2f"
 dependencies = [
  "log",
  "ring 0.16.20",
- "sct",
- "webpki",
+ "sct 0.7.0",
+ "webpki 0.22.0",
 ]
 
 [[package]]
@@ -12629,7 +12712,19 @@ dependencies = [
  "log",
  "ring 0.16.20",
  "rustls-webpki",
- "sct",
+ "sct 0.7.0",
+]
+
+[[package]]
+name = "rustls-native-certs"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5a07b7c1885bd8ed3831c289b7870b13ef46fe0e856d288c30d9cc17d75a2092"
+dependencies = [
+ "openssl-probe",
+ "rustls 0.19.1",
+ "schannel",
+ "security-framework",
 ]
 
 [[package]]
@@ -14132,6 +14227,16 @@ dependencies = [
 
 [[package]]
 name = "sct"
+version = "0.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b362b83898e0e69f38515b82ee15aa80636befe47c3b6d3d89a911e78fc228ce"
+dependencies = [
+ "ring 0.16.20",
+ "untrusted 0.7.1",
+]
+
+[[package]]
+name = "sct"
 version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d53dcdb7c9f8158937a7981b48accfd39a43af418591a5d008c7b22b5e1b7ca4"
@@ -14532,7 +14637,7 @@ dependencies = [
  "proptest",
  "rand 0.8.5",
  "sha2 0.10.8",
- "tendermint 0.34.0",
+ "tendermint 0.33.2",
 ]
 
 [[package]]
@@ -16716,8 +16821,8 @@ dependencies = [
 
 [[package]]
 name = "tendermint"
-version = "0.34.0"
-source = "git+https://github.com/informalsystems/tendermint-rs?rev=bcc0b377812b8e53a02dff156988569c5b3c81a2#bcc0b377812b8e53a02dff156988569c5b3c81a2"
+version = "0.33.2"
+source = "git+https://github.com/informalsystems/tendermint-rs?rev=4d81b67c28510db7d2d99ed62ebfa9fdf0e02141#4d81b67c28510db7d2d99ed62ebfa9fdf0e02141"
 dependencies = [
  "bytes",
  "digest 0.10.7",
@@ -16728,8 +16833,8 @@ dependencies = [
  "k256 0.13.1",
  "num-traits",
  "once_cell",
- "prost 0.12.6",
- "prost-types 0.12.6",
+ "prost 0.11.6",
+ "prost-types 0.11.6",
  "ripemd",
  "serde",
  "serde_bytes",
@@ -16739,7 +16844,7 @@ dependencies = [
  "signature 2.1.0",
  "subtle",
  "subtle-encoding",
- "tendermint-proto 0.34.0",
+ "tendermint-proto 0.33.2",
  "time",
  "zeroize",
 ]
@@ -16773,21 +16878,21 @@ dependencies = [
 
 [[package]]
 name = "tendermint-config"
-version = "0.34.0"
-source = "git+https://github.com/informalsystems/tendermint-rs?rev=bcc0b377812b8e53a02dff156988569c5b3c81a2#bcc0b377812b8e53a02dff156988569c5b3c81a2"
+version = "0.33.2"
+source = "git+https://github.com/informalsystems/tendermint-rs?rev=4d81b67c28510db7d2d99ed62ebfa9fdf0e02141#4d81b67c28510db7d2d99ed62ebfa9fdf0e02141"
 dependencies = [
  "flex-error",
  "serde",
  "serde_json",
- "tendermint 0.34.0",
+ "tendermint 0.33.2",
  "toml 0.5.11",
  "url",
 ]
 
 [[package]]
 name = "tendermint-light-client"
-version = "0.34.0"
-source = "git+https://github.com/informalsystems/tendermint-rs?rev=bcc0b377812b8e53a02dff156988569c5b3c81a2#bcc0b377812b8e53a02dff156988569c5b3c81a2"
+version = "0.33.2"
+source = "git+https://github.com/informalsystems/tendermint-rs?rev=4d81b67c28510db7d2d99ed62ebfa9fdf0e02141#4d81b67c28510db7d2d99ed62ebfa9fdf0e02141"
 dependencies = [
  "contracts",
  "crossbeam-channel 0.4.4",
@@ -16800,7 +16905,7 @@ dependencies = [
  "serde_derive",
  "serde_json",
  "static_assertions",
- "tendermint 0.34.0",
+ "tendermint 0.33.2",
  "tendermint-light-client-verifier",
  "tendermint-rpc",
  "time",
@@ -16810,27 +16915,27 @@ dependencies = [
 
 [[package]]
 name = "tendermint-light-client-verifier"
-version = "0.34.0"
-source = "git+https://github.com/informalsystems/tendermint-rs?rev=bcc0b377812b8e53a02dff156988569c5b3c81a2#bcc0b377812b8e53a02dff156988569c5b3c81a2"
+version = "0.33.2"
+source = "git+https://github.com/informalsystems/tendermint-rs?rev=4d81b67c28510db7d2d99ed62ebfa9fdf0e02141#4d81b67c28510db7d2d99ed62ebfa9fdf0e02141"
 dependencies = [
  "derive_more",
  "flex-error",
  "serde",
- "tendermint 0.34.0",
+ "tendermint 0.33.2",
  "time",
 ]
 
 [[package]]
 name = "tendermint-proto"
-version = "0.34.0"
-source = "git+https://github.com/informalsystems/tendermint-rs?rev=bcc0b377812b8e53a02dff156988569c5b3c81a2#bcc0b377812b8e53a02dff156988569c5b3c81a2"
+version = "0.33.2"
+source = "git+https://github.com/informalsystems/tendermint-rs?rev=4d81b67c28510db7d2d99ed62ebfa9fdf0e02141#4d81b67c28510db7d2d99ed62ebfa9fdf0e02141"
 dependencies = [
  "bytes",
  "flex-error",
  "num-derive",
  "num-traits",
- "prost 0.12.6",
- "prost-types 0.12.6",
+ "prost 0.11.6",
+ "prost-types 0.11.6",
  "serde",
  "serde_bytes",
  "subtle-encoding",
@@ -16857,8 +16962,8 @@ dependencies = [
 
 [[package]]
 name = "tendermint-rpc"
-version = "0.34.0"
-source = "git+https://github.com/informalsystems/tendermint-rs?rev=bcc0b377812b8e53a02dff156988569c5b3c81a2#bcc0b377812b8e53a02dff156988569c5b3c81a2"
+version = "0.33.2"
+source = "git+https://github.com/informalsystems/tendermint-rs?rev=4d81b67c28510db7d2d99ed62ebfa9fdf0e02141#4d81b67c28510db7d2d99ed62ebfa9fdf0e02141"
 dependencies = [
  "async-trait",
  "async-tungstenite",
@@ -16866,18 +16971,21 @@ dependencies = [
  "flex-error",
  "futures",
  "getrandom 0.2.14",
+ "http 0.2.9",
+ "hyper 0.14.24",
+ "hyper-proxy",
+ "hyper-rustls 0.22.1",
  "peg",
  "pin-project",
- "reqwest 0.11.20",
  "semver 1.0.16",
  "serde",
  "serde_bytes",
  "serde_json",
  "subtle",
  "subtle-encoding",
- "tendermint 0.34.0",
+ "tendermint 0.33.2",
  "tendermint-config",
- "tendermint-proto 0.34.0",
+ "tendermint-proto 0.33.2",
  "thiserror",
  "time",
  "tokio",
@@ -16889,8 +16997,8 @@ dependencies = [
 
 [[package]]
 name = "tendermint-testgen"
-version = "0.34.0"
-source = "git+https://github.com/informalsystems/tendermint-rs?rev=bcc0b377812b8e53a02dff156988569c5b3c81a2#bcc0b377812b8e53a02dff156988569c5b3c81a2"
+version = "0.33.2"
+source = "git+https://github.com/informalsystems/tendermint-rs?rev=4d81b67c28510db7d2d99ed62ebfa9fdf0e02141#4d81b67c28510db7d2d99ed62ebfa9fdf0e02141"
 dependencies = [
  "ed25519-consensus",
  "gumdrop",
@@ -16898,7 +17006,7 @@ dependencies = [
  "serde_json",
  "simple-error",
  "tempfile",
- "tendermint 0.34.0",
+ "tendermint 0.33.2",
  "time",
 ]
 
@@ -17156,13 +17264,24 @@ dependencies = [
 
 [[package]]
 name = "tokio-rustls"
+version = "0.22.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bc6844de72e57df1980054b38be3a9f4702aba4858be64dd700181a8a6d0e1b6"
+dependencies = [
+ "rustls 0.19.1",
+ "tokio",
+ "webpki 0.21.4",
+]
+
+[[package]]
+name = "tokio-rustls"
 version = "0.23.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c43ee83903113e03984cb9e5cebe6c04a5116269e900e3ddba8f068a62adda59"
 dependencies = [
  "rustls 0.20.8",
  "tokio",
- "webpki",
+ "webpki 0.22.0",
 ]
 
 [[package]]
@@ -17198,7 +17317,7 @@ dependencies = [
  "rustls 0.21.6",
  "tokio",
  "tokio-rustls 0.24.1",
- "tungstenite",
+ "tungstenite 0.20.1",
  "webpki-roots 0.25.2",
 ]
 
@@ -17307,7 +17426,7 @@ dependencies = [
  "pin-project",
  "prost 0.11.6",
  "prost-derive 0.11.6",
- "rustls-native-certs",
+ "rustls-native-certs 0.6.2",
  "rustls-pemfile",
  "tokio",
  "tokio-rustls 0.23.4",
@@ -17651,6 +17770,27 @@ checksum = "f4f195fd851901624eee5a58c4bb2b4f06399148fcd0ed336e6f1cb60a9881df"
 
 [[package]]
 name = "tungstenite"
+version = "0.18.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "30ee6ab729cd4cf0fd55218530c4522ed30b7b6081752839b68fcec8d0960788"
+dependencies = [
+ "base64 0.13.1",
+ "byteorder",
+ "bytes",
+ "http 0.2.9",
+ "httparse",
+ "log",
+ "rand 0.8.5",
+ "rustls 0.20.8",
+ "sha1",
+ "thiserror",
+ "url",
+ "utf-8",
+ "webpki 0.22.0",
+]
+
+[[package]]
+name = "tungstenite"
 version = "0.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9e3dac10fd62eaf6617d3a904ae222845979aec67c615d1c842b4002c7666fb9"
@@ -17663,7 +17803,7 @@ dependencies = [
  "log",
  "rand 0.8.5",
  "rustls 0.21.6",
- "rustls-native-certs",
+ "rustls-native-certs 0.6.2",
  "sha1",
  "thiserror",
  "url",
@@ -18012,7 +18152,7 @@ dependencies = [
  "sp-maybe-compressed-blob",
  "subrpcer",
  "thiserror",
- "tungstenite",
+ "tungstenite 0.20.1",
  "ureq",
  "url",
 ]
@@ -18358,6 +18498,16 @@ dependencies = [
 
 [[package]]
 name = "webpki"
+version = "0.21.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b8e38c0608262c46d4a56202ebabdeb094cef7e560ca7a226c6bf055188aa4ea"
+dependencies = [
+ "ring 0.16.20",
+ "untrusted 0.7.1",
+]
+
+[[package]]
+name = "webpki"
 version = "0.22.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f095d78192e208183081cc07bc5515ef55216397af48b873e5edcd72637fa1bd"
@@ -18368,11 +18518,20 @@ dependencies = [
 
 [[package]]
 name = "webpki-roots"
+version = "0.21.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aabe153544e473b775453675851ecc86863d2a81d786d741f6b76778f2a48940"
+dependencies = [
+ "webpki 0.21.4",
+]
+
+[[package]]
+name = "webpki-roots"
 version = "0.22.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6c71e40d7d2c34a5106301fb632274ca37242cd0c9d3e64dbece371a40a2d87"
 dependencies = [
- "webpki",
+ "webpki 0.22.0",
 ]
 
 [[package]]

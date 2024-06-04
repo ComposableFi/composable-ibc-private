@@ -19,7 +19,7 @@ ssz-rs = { git = "https://github.com/polytope-labs/ssz-rs", branch = "main", def
 primitive-types = { version = "0.12.0", default-features = false, features = ["serde_no_std"] }
 
 # crates.io
-prost = { version = "0.12", default-features = false }
+prost = { version = "0.11", default-features = false }
 prost-types = { version = "0.11", default-features = false }
 anyhow = { version = "1.0.65", default-features = false }
 derive_more = { version = "0.99.17", default-features = false, features = ["from"] }
@@ -27,8 +27,8 @@ serde = { version = "1.0.144", default-features = false, features = ["derive"] }
 
 # substrate deps
 ics07-tendermint = { path = "../../light-clients/ics07-tendermint", default-features = false }
-tendermint = { git = "https://github.com/informalsystems/tendermint-rs", rev = "bcc0b377812b8e53a02dff156988569c5b3c81a2", default-features = false }
-tendermint-proto = { git = "https://github.com/informalsystems/tendermint-rs", rev = "bcc0b377812b8e53a02dff156988569c5b3c81a2", default-features = false }
+tendermint = { git = "https://github.com/informalsystems/tendermint-rs", rev = "4d81b67c28510db7d2d99ed62ebfa9fdf0e02141", default-features = false }
+tendermint-proto = { git = "https://github.com/informalsystems/tendermint-rs", rev = "4d81b67c28510db7d2d99ed62ebfa9fdf0e02141", default-features = false }
 rs_merkle = { version = "1.4.1", default-features = false }
 hash-db = { version = "0.16.0", default-features = false }
 trie-db = { version = "0.28.0", default-features = false }
