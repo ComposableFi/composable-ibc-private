@@ -409,7 +409,7 @@ where
 
 		let path = ChannelEndsPath(port_id.clone(), *channel_id);
 		// let value = expected_channel_end.encode_vec().map_err(Ics02Error::encode)?;
-		let value = expected_channel_end.encode_vec();
+		let value = expected_channel_end.clone().encode_vec();
 		verify_membership::<H, _>(client_state, prefix, proof, root, path, value)
 	}
 

@@ -62,7 +62,7 @@ pub enum ClientMessage {
 
 impl ics02_client::client_message::ClientMessage for ClientMessage {
 	fn encode_to_vec(&self) -> Result<Vec<u8>, tendermint_proto::Error> {
-		Ok(self.encode_vec())
+		Ok(self.clone().encode_vec())
 	}
 }
 
