@@ -230,7 +230,7 @@ async fn owner_test_tx(
 				},
 				PublicKey::Secp256k1(pub_key) => PublicKeyData {
 					ed_25519: Default::default(),
-					secp_25_6k_1: pub_key.to_bytes().to_vec().into(),
+					secp_25_6k_1: pub_key.to_sec1_bytes().to_vec().into(),
 					sr_25519: Default::default(),
 				},
 				_ => panic!("Unsupported public key type"),
