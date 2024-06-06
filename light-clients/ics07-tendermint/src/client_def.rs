@@ -167,13 +167,8 @@ where
 				let options = client_state.as_light_client_options()?;
 
 				let verifier = ProdVerifier::<H>::default();
-				// let verdict = verifier.verify(
-				let verdict = verifier.verify_commit_against_trusted(
-					&untrusted_state,
-					&trusted_state,
-					&options,
-					// ctx.host_timestamp().into_tm_time().unwrap(),
-				);
+				let t = ctx.host_timestamp().into_tm_time().unwrap();
+				let verdict = verifier.verify_misbehaviour_header(untrusted_state, trusted_state, &options, t);
 
 				match verdict {
 					Verdict::Success => {},
