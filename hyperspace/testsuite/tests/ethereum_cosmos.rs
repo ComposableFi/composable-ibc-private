@@ -400,12 +400,18 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 	let indexer_handle = tokio::spawn(async move {
 		// indexer::run_indexer(db_url, redis_url, config_a.ibc_core_diamond_address).await;
 	});
-
+	let xx = format!("{}",args.cosmos_grpc.clone());
+	println!("xx: {:?}", xx);
+	let xx = "http://127.0.0.1:9090";
 	let mut config_b = CosmosClientConfig {
+		// name: "centauri".to_string(),
 		name: "centauri".to_string(),
 		rpc_url: args.chain_b.clone().parse().unwrap(),
-		grpc_url: Some(args.cosmos_grpc.clone().parse().unwrap()),
+		grpc_url: Some(xx.parse().unwrap()),
 		websocket_url: Some(args.cosmos_ws.clone().parse().unwrap()),
+		// rpc_url: "https://rpc-testnet5.composable-cosmos.composablenodes.tech".parse().unwrap(),
+		// grpc_url: Some("https://rpc-testnet5.composable1-cosmos.composablenodes.tech/grpc".parse().unwrap()),
+		// websocket_url: Some("wss://rpc-testnet5.composable-cosmos.composablenodes.tech/websocket".parse().unwrap()),
 		chain_id: "centauri-1".to_string(),
 		client_id: None,
 		connection_id: None,
