@@ -97,7 +97,6 @@ impl From<ClientMessage> for Any {
 			ClientMessage::Misbehaviour(misbheaviour) => Any {
 				value: misbheaviour
 					.encode_vec(),
-					// .expect("failed to encode ClientMessage.misbehaviour"),
 				type_url: TENDERMINT_MISBEHAVIOUR_TYPE_URL.to_string(),
 			},
 		}
@@ -458,8 +457,8 @@ fn non_absent_vote(
 		validator_address,
 		validator_index,
 		signature: signature.clone(),
-		extension: Vec::new(), //TODO double check
-		extension_signature: None, //TODO double check
+		extension: Vec::new(),
+		extension_signature: None,
 	})
 }
 

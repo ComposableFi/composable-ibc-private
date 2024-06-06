@@ -529,7 +529,7 @@ fn validator_info_token(validator: &tendermint::validator::Info) -> Result<Token
 		]),
 		PublicKey::Secp256k1(pub_key) => EthersToken::Tuple(vec![
 			EthersToken::Bytes(vec![]),
-			EthersToken::Bytes(pub_key.to_sec1_bytes().to_vec()), //TODO double check. seems to be wrong
+			EthersToken::Bytes(pub_key.to_sec1_bytes().to_vec()),
 			EthersToken::Bytes(vec![]),
 		]),
 		_ =>
