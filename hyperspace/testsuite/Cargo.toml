@@ -51,7 +51,7 @@ rand = "0.8.5"
 toml = "0.7.4"
 evm-indexer = { path = "../ethereum/evm-indexer" }
 itertools = "0.12.0"
-hyperspace-ethereum = { path = "../ethereum", features = [] }
+hyperspace-ethereum = { path = "../ethereum", features = ["no_beacon"] }
 
 [dev-dependencies]
 subxt = { git = "https://github.com/paritytech/subxt", tag = "v0.29.0", features = ["substrate-compat"] }

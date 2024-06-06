@@ -335,14 +335,14 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 			)
 			.await;
 
-			let method = yui_ibc
-				.method_diamond::<_, ()>(
-					"whitelistToken",
-					(erc20_token.address(), "TST".to_string()),
-					ContractName::BankDiamond,
-				)
-				.unwrap();
-			send_retrying(&method).await.unwrap();
+			// let method = yui_ibc
+			// 	.method_diamond::<_, ()>(
+			// 		"whitelistToken",
+			// 		(erc20_token.address(), "TST".to_string()),
+			// 		ContractName::BankDiamond,
+			// 	)
+			// 	.unwrap();
+			// send_retrying(&method).await.unwrap();
 		}
 
 		// yui_ibc = hyperspace_ethereum::utils::deploy_governance(
@@ -398,7 +398,7 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 	let db_url = config_a.indexer_pg_url.clone();
 	let redis_url = config_a.indexer_redis_url.clone();
 	let indexer_handle = tokio::spawn(async move {
-		indexer::run_indexer(db_url, redis_url, config_a.ibc_core_diamond_address).await;
+		// indexer::run_indexer(db_url, redis_url, config_a.ibc_core_diamond_address).await;
 	});
 
 	let mut config_b = CosmosClientConfig {
@@ -440,19 +440,19 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 	};
 	let chain_b = CosmosClient::<()>::new(config_b.clone()).await.unwrap();
 
-	let wasm_data = tokio::fs::read(&args.wasm_path).await.expect("Failed to read wasm file");
-	let code_id = match chain_b.upload_wasm(wasm_data.clone()).await {
-		Ok(code_id) => code_id,
-		Err(e) => {
-			let e_str = format!("{e:?}");
-			if !e_str.contains("wasm code already exists") {
-				panic!("Failed to upload wasm: {e_str}");
-			}
-			sha2_256(&wasm_data).to_vec()
-		},
-	};
-	let code_id_str = hex::encode(code_id);
-	config_b.wasm_checksum = Some(code_id_str);
+	// let wasm_data = tokio::fs::read(&args.wasm_path).await.expect("Failed to read wasm file");
+	// let code_id = match chain_b.upload_wasm(wasm_data.clone()).await {
+	// 	Ok(code_id) => code_id,
+	// 	Err(e) => {
+	// 		let e_str = format!("{e:?}");
+	// 		if !e_str.contains("wasm code already exists") {
+	// 			panic!("Failed to upload wasm: {e_str}");
+	// 		}
+	// 		sha2_256(&wasm_data).to_vec()
+	// 	},
+	// };
+	// let code_id_str = hex::encode(code_id);
+	// config_b.wasm_checksum = Some(code_id_str);
 
 	let mut chain_a_wrapped = AnyConfig::Ethereum(config_a).into_client().await.unwrap();
 	let mut chain_b_wrapped = AnyConfig::Cosmos(config_b).into_client().await.unwrap();
@@ -460,7 +460,10 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 	let mut clients_on_a =
 		chain_a_wrapped.query_clients(&"07-tendermint".to_string()).await.unwrap();
 	let mut clients_on_b = chain_b_wrapped.query_clients(&"08-wasm".to_string()).await.unwrap();
-
+	println!("Clients on B: {:?}", clients_on_b);
+	let result = chain_b.initialize_client_state().await.unwrap();
+	println!("Result: {:?}", result);
+	panic!("Done");
 	let mut client_id_a = None;
 	let mut client_id_b = None;
 	if !clients_on_a.is_empty() && !clients_on_b.is_empty() {
