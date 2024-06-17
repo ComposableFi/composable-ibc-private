@@ -26,7 +26,7 @@ use ibc::{
 };
 use ibc_proto::{google::protobuf::Any, ibc::core::client::v1::Height as HeightRaw};
 use ics08_wasm::{
-	client_message::Header as WasmHeader, client_state::ClientState as WasmClientState,
+	client_message::ClientMessage as WasmHeader, client_state::ClientState as WasmClientState,
 	consensus_state::ConsensusState as WasmConsensusState,
 };
 use icsxx_ethereum::{
