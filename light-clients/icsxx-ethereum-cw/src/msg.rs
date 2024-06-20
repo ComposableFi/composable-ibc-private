@@ -109,8 +109,33 @@ pub struct ClientStateCallResponse {
 	pub result: ContractResult,
 }
 
+
+// #[cw_serde]
+// pub struct InstantiateMsg {
+	
+// }
+
 #[cw_serde]
-pub struct InstantiateMsg {}
+// #[cfg_attr(feature = "cosmwasm", cw_serde)]
+// #[cfg_attr(not(feature = "cosmwasm"), derive(Clone, Debug, PartialEq))]
+#[derive(Eq)]
+pub struct InstantiateMsg {
+	// #[cfg_attr(feature = "cosmwasm", schemars(with = "String"))]
+	// #[cfg_attr(feature = "cosmwasm", serde(with = "Base64", default))]
+	#[schemars(with = "String")]
+	#[serde(with = "Base64", default)]
+	pub client_state: Bytes,
+	// #[cfg_attr(feature = "cosmwasm", schemars(with = "String"))]
+	// #[cfg_attr(feature = "cosmwasm", serde(with = "Base64", default))]
+	#[schemars(with = "String")]
+	#[serde(with = "Base64", default)]
+	pub consensus_state: Bytes,
+	// #[cfg_attr(feature = "cosmwasm", schemars(with = "String"))]
+	// #[cfg_attr(feature = "cosmwasm", serde(with = "Base64", default))]
+	#[schemars(with = "String")]
+	#[serde(with = "Base64", default)]
+	pub checksum: Bytes,
+}
 
 #[cw_serde]
 pub enum ExecuteMsg {
@@ -306,7 +331,7 @@ impl TryFrom<UpdateStateOnMisbehaviourMsgRaw> for UpdateStateOnMisbehaviourMsg {
 
 #[cw_serde]
 pub struct UpdateStateMsgRaw {
-	// pub client_state: WasmClientState<FakeInner, FakeInner, FakeInner>,
+	// pub client_state: ClientState<FakeInner>,
 	pub client_message: ClientMessageRaw,
 }
 
