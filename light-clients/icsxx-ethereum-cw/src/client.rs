@@ -314,12 +314,26 @@ impl<'a, H: Clone> Context<'a, H> {
 		Ok(state)
 	}
 
+	pub fn decode_client_state_for_isntantiate(data: &[u8]) -> Result<ClientState<H>, Error> {
+		let any = Any::decode(data).map_err(Error::decode)?;
+		let state =
+			ClientState::<H>::decode_vec(&any.value).map_err(Error::invalid_any_client_state)?;
+		Ok(state)
+	}
+
 	pub fn decode_consensus_state(value: &[u8]) -> Result<ConsensusState, Error> {
 		let any = Any::decode(&mut &*value).map_err(Error::decode)?;
 		let wasm_consensus_state =
 			ics08_wasm::consensus_state::ConsensusState::<FakeInner>::decode_vec(&any.value)
 				.map_err(Error::invalid_any_consensus_state)?;
 		let any = Any::decode(&mut &wasm_consensus_state.data[..]).map_err(Error::decode)?;
+		let any_consensus_state =
+			ConsensusState::decode_vec(&any.value).map_err(Error::invalid_any_consensus_state)?;
+		Ok(any_consensus_state)
+	}
+
+	pub fn decode_consensus_state_for_instantiation(value: &[u8]) -> Result<ConsensusState, Error> {
+		let any = Any::decode(&mut &*value).map_err(Error::decode)?;
 		let any_consensus_state =
 			ConsensusState::decode_vec(&any.value).map_err(Error::invalid_any_consensus_state)?;
 		Ok(any_consensus_state)

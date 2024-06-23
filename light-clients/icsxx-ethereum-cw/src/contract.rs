@@ -19,7 +19,7 @@ use crate::{
 	log,
 	msg::{
 		CheckForMisbehaviourMsg, CheckSubstituteAndUpdateStateMsg, ContractResult, ExecuteMsg,
-		ExportMetadataMsg, InstantiateMsg, QueryMsg, QueryResponse, StatusMsg, UpdateStateMsg,
+		ExportMetadataMsg, /* InstantiateMsg, */ QueryMsg, QueryResponse, StatusMsg, UpdateStateMsg,
 		UpdateStateOnMisbehaviourMsg, VerifyClientMessage, VerifyMembershipMsg,
 		VerifyNonMembershipMsg, VerifyUpgradeAndUpdateStateMsg,
 	},
@@ -75,13 +75,33 @@ pub const CONSENSUS_STATES_HEIGHTS: Map<Bytes, BTreeSet<Height>> =
 #[derive(Clone, Copy, Debug, PartialEq, Default, Eq)]
 pub struct HostFunctions;
 
+use ics08_wasm::instantiate::InstantiateMessage;
+// use ibc_proto::google::protobuf::Any;
+// use prost::Message;
+// use tendermint_proto::Protobuf;
+
+use tendermint_proto::Protobuf;
+
 #[cfg_attr(not(feature = "library"), entry_point)]
 pub fn instantiate(
 	_deps: DepsMut,
 	_env: Env,
 	_info: MessageInfo,
-	_msg: InstantiateMsg,
+	// _msg: InstantiateMsg,
+	_msg: InstantiateMessage,
 ) -> Result<Response, ContractError> {
+
+	//validate the client state and consensus state
+	let client_state = Context::<HostFunctions>::decode_client_state_for_isntantiate(&_msg.client_state)
+		.map_err(|e| ContractError::Client(e.to_string()))?;
+
+	let consensus_state = Context::<HostFunctions>::decode_consensus_state_for_instantiation(&_msg.consensus_state)
+		.map_err(|e| ContractError::Client(e.to_string()))?;
+	
+	// let any = Any::decode(&mut _msg.client_state.as_slice())?;
+	// let client_state  = ClientState::decode_vec(&any.value)?;
+	// let any = Any::decode(&mut _msg.consensus_state.as_slice())?;
+	// let consensus_state = ConsensusState::decode_vec(&any.value)?;
 	Ok(Response::default())
 }
 
