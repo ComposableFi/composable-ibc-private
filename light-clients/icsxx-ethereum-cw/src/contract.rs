@@ -335,8 +335,9 @@ pub fn query(deps: Deps, env: Env, msg: QueryMsg) -> StdResult<Binary> {
 						},
 					};
 				
-				// create variable with of 10 seconds in nanoseconds
-				let ten_seconds = 10 * 1_000_000_000;
+				let ten_seconds = 10 * 1_000_000_000; //dirty fix to add 10 sec to the timestamp because env block time 
+				//nanos by some reason earlyer for few nanos then last update time. 
+				//at least with this hack checked that the client is not expired and it works.
 				let mut host_timestamp =
 					Timestamp::from_nanoseconds(env.block.time.nanos() + ten_seconds).expect("invalid timestamp");
 			
