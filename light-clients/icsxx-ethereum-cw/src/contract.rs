@@ -84,8 +84,8 @@ use tendermint_proto::Protobuf;
 
 #[cfg_attr(not(feature = "library"), entry_point)]
 pub fn instantiate(
-	_deps: DepsMut,
-	_env: Env,
+	deps: DepsMut,
+	env: Env,
 	_info: MessageInfo,
 	// _msg: InstantiateMsg,
 	_msg: InstantiateMessage,
@@ -95,8 +95,23 @@ pub fn instantiate(
 	let client_state = Context::<HostFunctions>::decode_client_state_for_isntantiate(&_msg.client_state)
 		.map_err(|e| ContractError::Client(e.to_string()))?;
 
+	let height = client_state.latest_height();
+
+
 	let consensus_state = Context::<HostFunctions>::decode_consensus_state_for_instantiation(&_msg.consensus_state)
 		.map_err(|e| ContractError::Client(e.to_string()))?;
+
+	let client_id = ClientId::from_str("08-wasm-0").expect("client id is valid");
+	let client = EthereumClient::<HostFunctions>::default();
+	let mut ctx = Context::<HostFunctions>::new(deps, env);
+
+	let consensys_state_update = ConsensusUpdateResult::Single(consensus_state);
+
+	let _ = store_client_and_consensus_states_2(&mut ctx, client_id.clone(), client_state, consensys_state_update, _msg.checksum)?;
+	// ctx.store_client_state_2(client_id.clone(), client_state, _msg.checksum)
+	// 	.map_err(|e| ContractError::Client(e.to_string()))?;
+
+	// ctx.store_consensus_state(client_id, height, consensus_state).map_err(|e| ContractError::Client(e.to_string()))?;
 	
 	// let any = Any::decode(&mut _msg.client_state.as_slice())?;
 	// let client_state  = ClientState::decode_vec(&any.value)?;
@@ -282,7 +297,7 @@ pub fn query(deps: Deps, env: Env, msg: QueryMsg) -> StdResult<Binary> {
 		QueryMsg::ExportMetadata(ExportMetadataMsg {}) =>
 			to_binary(&QueryResponse::genesis_metadata(None)),
 		QueryMsg::Status(StatusMsg {}) => {
-			let client_id = ClientId::from_str("00-unknown-0").unwrap();
+			let client_id = ClientId::from_str("00-unknown-0").unwrap(); //? why is this hardcoded
 			let client_state = match get_client_state::<HostFunctions>(client_id.clone(), deps) {
 				Ok(client_state) => client_state,
 				Err(_) => return to_binary(&QueryResponse::status("Unknown".to_string())),
@@ -319,21 +334,32 @@ pub fn query(deps: Deps, env: Env, msg: QueryMsg) -> StdResult<Binary> {
 							Timestamp::from(consensus_state.timestamp)
 						},
 					};
-
-				let host_timestamp =
-					Timestamp::from_nanoseconds(env.block.time.nanos()).expect("invalid timestamp");
+				
+				// create variable with of 10 seconds in nanoseconds
+				let ten_seconds = 10 * 1_000_000_000;
+				let mut host_timestamp =
+					Timestamp::from_nanoseconds(env.block.time.nanos() + ten_seconds).expect("invalid timestamp");
+			
+					// host_timestamp.add_seconds(10);
+				//add 10 sec to the host timestamp
 
 				let Some(duration_since_last_update) =
 					host_timestamp.duration_since(&last_update_time)
 				else {
 					(|| {
 						deps.api.debug(&format!(
-							"Failed to calculate duration since last update for client {client_id} at height {height}"
+							"Failed to calculate duration since last update for client {client_id} at height {height}, last_update_time: {last_update_time}, host_timestamp: {host_timestamp}",
 						))
 					})();
 					return to_binary(&QueryResponse::status("Expired".to_string()))
 				};
 				if client_state.expired(duration_since_last_update) {
+					//log that the client is expired
+					(|| {
+						deps.api.debug(&format!(
+							"Client {client_id} is expired at height {height}",
+						))
+					})();
 					to_binary(&QueryResponse::status("Expired".to_string()))
 				} else {
 					to_binary(&QueryResponse::status("Active".to_string()))
@@ -368,6 +394,42 @@ where
 
 	log!(ctx, "Storing client state with height: {:?}", height);
 	ctx.store_client_state(client_id.clone(), client_state)
+		.map_err(|e| ContractError::Client(e.to_string()))?;
+
+	ctx.store_update_time(client_id.clone(), height, ctx.host_timestamp())
+		.map_err(|e| ContractError::Client(e.to_string()))?;
+	ctx.store_update_height(client_id.clone(), height, ctx.host_height())
+		.map_err(|e| ContractError::Client(e.to_string()))?;
+
+	Ok(to_binary(&ContractResult::success()))
+}
+
+fn store_client_and_consensus_states_2<H>(
+	ctx: &mut Context<H>,
+	client_id: ClientId,
+	client_state: ClientState<H>,
+	consensus_update: ConsensusUpdateResult<Context<H>>,
+	checksum: Vec<u8>,
+) -> Result<StdResult<Binary>, ContractError>
+where
+	H: Clone + Eq + Send + Sync + Debug + Default + 'static,
+{
+	let height = client_state.latest_height();
+	let consensus_states = match consensus_update {
+		ConsensusUpdateResult::Single(cs) => {
+			vec![(height, cs)]
+		},
+		ConsensusUpdateResult::Batch(css) => css,
+	};
+
+	for (height, cs) in consensus_states {
+		log!(ctx, "Storing consensus state: {:?}", height);
+		ctx.store_consensus_state(client_id.clone(), height, cs)
+			.map_err(|e| ContractError::Client(e.to_string()))?;
+	}
+
+	log!(ctx, "Storing client state with height: {:?}", height);
+	ctx.store_client_state_2(client_id.clone(), client_state, checksum)
 		.map_err(|e| ContractError::Client(e.to_string()))?;
 
 	ctx.store_update_time(client_id.clone(), height, ctx.host_timestamp())
