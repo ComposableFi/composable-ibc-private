@@ -369,9 +369,27 @@ pub fn query(deps: Deps, env: Env, msg: QueryMsg) -> StdResult<Binary> {
 			}
 		},
 		// QueryMsg::CheckForMisbehaviour { .. } => unimplemented!("CheckForMisbehaviour"),
-		// QueryMsg::TimestampAtHeight { .. } => unimplemented!("TimestampAtHeight"),
+		QueryMsg::TimestampAtHeight (msg) => {
+
+			let client_id = ClientId::from_str("00-unknown-0").expect("TimestampAtHeight. client id 00-unknown-0 is valid");
+
+			let consensus_state = get_consensus_state::<HostFunctions>(
+				client_id.clone(),
+				msg.height,
+				deps,
+			).map_err(|e| ContractError::Client(e.to_string()))?;
+
+			to_binary(
+				&QueryResponse::success().timestamp(
+					consensus_state.timestamp.unix_timestamp_nanos().unsigned_abs() as u64,
+				),
+			)
+
+		},
 		QueryMsg::VerifyClientMessage(msg) => {
-			let client_id = ClientId::from_str("08-wasm-0").expect("client id is valid");
+			// let client_id = ClientId::from_str("08-wasm-0").expect("client id is valid");
+
+			let client_id = ClientId::from_str("00-unknown-0").expect("VerifyClientMessage. client id 00-unknown-0 is valid");
 			let client = EthereumClient::<HostFunctions>::default();
 			let client_state =
 				get_client_state::<HostFunctions>(client_id.clone(), deps).map_err(|e| ContractError::Client(e.to_string()))?;
