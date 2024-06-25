@@ -189,7 +189,7 @@ pub enum QueryMsg {
 	GetLatestHeightsMsg(GetLatestHeightsMsg),
 	ExportMetadata(ExportMetadataMsg),
 	Status(StatusMsg),
-	// TimestampAtHeight(TimestampAtHeightMsg),
+	TimestampAtHeight(TimestampAtHeightMsg),
 	VerifyClientMessage(VerifyClientMessageRaw),
 }
 
