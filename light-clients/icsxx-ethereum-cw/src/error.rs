@@ -60,3 +60,9 @@ impl From<&'_ str> for ContractError {
 		ContractError::Client(e.to_string())
 	}
 }
+
+impl From<ContractError> for StdError {
+	fn from(e: ContractError) -> Self {
+		StdError::GenericErr { msg: e.to_string() }
+	}
+}

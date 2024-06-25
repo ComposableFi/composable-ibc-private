@@ -295,16 +295,17 @@ pub fn query(deps: Deps, env: Env, msg: QueryMsg) -> StdResult<Binary> {
 		QueryMsg::ClientTypeMsg(_) => unimplemented!("ClientTypeMsg"),
 		QueryMsg::GetLatestHeightsMsg(_) => unimplemented!("GetLatestHeightsMsg"),
 		QueryMsg::ExportMetadata(ExportMetadataMsg {}) =>
-			to_binary(&QueryResponse::genesis_metadata(None)),
+			to_binary(&QueryResponse::success().genesis_metadata(None)),
+			// to_binary(&QueryResponse::genesis_metadata(None)),
 		QueryMsg::Status(StatusMsg {}) => {
 			let client_id = ClientId::from_str("00-unknown-0").unwrap(); //? why is this hardcoded
 			let client_state = match get_client_state::<HostFunctions>(client_id.clone(), deps) {
 				Ok(client_state) => client_state,
-				Err(_) => return to_binary(&QueryResponse::status("Unknown".to_string())),
+				Err(_) => return to_binary(&QueryResponse::success().status("Unknown".to_string())),
 			};
 
 			if client_state.frozen_height().is_some() {
-				to_binary(&QueryResponse::status("Frozen".to_string()))
+				to_binary(&QueryResponse::success().status("Frozen".to_string()))
 			} else {
 				let height = client_state.latest_height();
 
@@ -327,7 +328,7 @@ pub fn query(deps: Deps, env: Env, msg: QueryMsg) -> StdResult<Binary> {
 											"Failed to load consensus state for client {client_id} at height {height}"
 										))
 									})();
-									return to_binary(&QueryResponse::status("Expired".to_string()))
+									return to_binary(&QueryResponse::success().status("Expired".to_string()))
 								},
 							};
 
@@ -352,7 +353,7 @@ pub fn query(deps: Deps, env: Env, msg: QueryMsg) -> StdResult<Binary> {
 							"Failed to calculate duration since last update for client {client_id} at height {height}, last_update_time: {last_update_time}, host_timestamp: {host_timestamp}",
 						))
 					})();
-					return to_binary(&QueryResponse::status("Expired".to_string()))
+					return to_binary(&QueryResponse::success().status("Expired".to_string()))
 				};
 				if client_state.expired(duration_since_last_update) {
 					//log that the client is expired
@@ -361,11 +362,24 @@ pub fn query(deps: Deps, env: Env, msg: QueryMsg) -> StdResult<Binary> {
 							"Client {client_id} is expired at height {height}",
 						))
 					})();
-					to_binary(&QueryResponse::status("Expired".to_string()))
+					to_binary(&QueryResponse::success().status("Expired".to_string()))
 				} else {
-					to_binary(&QueryResponse::status("Active".to_string()))
+					to_binary(&QueryResponse::success().status("Active".to_string()))
 				}
 			}
+		},
+		// QueryMsg::CheckForMisbehaviour { .. } => unimplemented!("CheckForMisbehaviour"),
+		// QueryMsg::TimestampAtHeight { .. } => unimplemented!("TimestampAtHeight"),
+		QueryMsg::VerifyClientMessage(msg) => {
+			let client_id = ClientId::from_str("08-wasm-0").expect("client id is valid");
+			let client = EthereumClient::<HostFunctions>::default();
+			let client_state =
+				get_client_state::<HostFunctions>(client_id.clone(), deps).map_err(|e| ContractError::Client(e.to_string()))?;
+			let msg = VerifyClientMessage::try_from(msg)?;
+			
+			verify_client_message(msg.client_message)
+				.map_err(|e| ContractError::Client(format!("{e:?}")))
+				.map(|_| to_binary(&ContractResult::success()))?
 		},
 	}
 }
@@ -439,4 +453,19 @@ where
 		.map_err(|e| ContractError::Client(e.to_string()))?;
 
 	Ok(to_binary(&ContractResult::success()))
+}
+
+
+use icsxx_ethereum::client_message::{ClientMessage, Misbehaviour};
+fn verify_client_message(
+	client_message: ClientMessage,
+) -> Result<(), ()> {
+	match client_message {
+		ClientMessage::Header(_header) => {
+			// verification is done in the `update_state` function
+		},
+		ClientMessage::Misbehaviour(Misbehaviour { never }) => match never {},
+	}
+
+	Ok(())
 }
