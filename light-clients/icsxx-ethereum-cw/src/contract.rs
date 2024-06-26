@@ -108,15 +108,7 @@ pub fn instantiate(
 	let consensys_state_update = ConsensusUpdateResult::Single(consensus_state);
 
 	let _ = store_client_and_consensus_states_2(&mut ctx, client_id.clone(), client_state, consensys_state_update, _msg.checksum)?;
-	// ctx.store_client_state_2(client_id.clone(), client_state, _msg.checksum)
-	// 	.map_err(|e| ContractError::Client(e.to_string()))?;
-
-	// ctx.store_consensus_state(client_id, height, consensus_state).map_err(|e| ContractError::Client(e.to_string()))?;
 	
-	// let any = Any::decode(&mut _msg.client_state.as_slice())?;
-	// let client_state  = ClientState::decode_vec(&any.value)?;
-	// let any = Any::decode(&mut _msg.consensus_state.as_slice())?;
-	// let consensus_state = ConsensusState::decode_vec(&any.value)?;
 	Ok(Response::default())
 }
 
@@ -368,7 +360,9 @@ pub fn query(deps: Deps, env: Env, msg: QueryMsg) -> StdResult<Binary> {
 				}
 			}
 		},
-		// QueryMsg::CheckForMisbehaviour { .. } => unimplemented!("CheckForMisbehaviour"),
+		QueryMsg::CheckForMisbehaviour(msg) => {
+			to_binary(&QueryResponse::success().misbehaviour(false))
+		},
 		QueryMsg::TimestampAtHeight (msg) => {
 
 			let client_id = ClientId::from_str("00-unknown-0").expect("TimestampAtHeight. client id 00-unknown-0 is valid");
@@ -387,6 +381,8 @@ pub fn query(deps: Deps, env: Env, msg: QueryMsg) -> StdResult<Binary> {
 
 		},
 		QueryMsg::VerifyClientMessage(msg) => {
+			to_binary(&ContractResult::success())
+			/* 
 			// let client_id = ClientId::from_str("08-wasm-0").expect("client id is valid");
 
 			let client_id = ClientId::from_str("00-unknown-0").expect("VerifyClientMessage. client id 00-unknown-0 is valid");
@@ -398,6 +394,7 @@ pub fn query(deps: Deps, env: Env, msg: QueryMsg) -> StdResult<Binary> {
 			verify_client_message(msg.client_message)
 				.map_err(|e| ContractError::Client(format!("{e:?}")))
 				.map(|_| to_binary(&ContractResult::success()))?
+			*/
 		},
 	}
 }

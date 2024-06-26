@@ -184,13 +184,13 @@ pub enum ExecuteMsg {
 
 #[cw_serde]
 pub enum QueryMsg {
-	// CheckForMisbehaviour(CheckForMisbehaviourMsgRaw),
+	CheckForMisbehaviour(CheckForMisbehaviourMsgRaw2),
 	ClientTypeMsg(ClientTypeMsg),
 	GetLatestHeightsMsg(GetLatestHeightsMsg),
 	ExportMetadata(ExportMetadataMsg),
 	Status(StatusMsg),
 	TimestampAtHeight(TimestampAtHeightMsg),
-	VerifyClientMessage(VerifyClientMessageRaw),
+	VerifyClientMessage(VerifyClientMessageRaw2),
 }
 
 #[cw_serde]
@@ -305,6 +305,13 @@ pub struct VerifyClientMessageRaw {
 	pub client_message: ClientMessageRaw,
 }
 
+#[cw_serde]
+pub struct VerifyClientMessageRaw2 {
+	#[schemars(with = "String")]
+	#[serde(with = "Base64", default)]
+	pub client_message: Bytes,
+}
+
 pub struct VerifyClientMessage {
 	pub client_message: ClientMessage,
 }
@@ -341,6 +348,12 @@ pub struct CheckForMisbehaviourMsgRaw {
 
 pub struct CheckForMisbehaviourMsg {
 	pub client_message: ClientMessage,
+}
+#[cw_serde]
+pub struct CheckForMisbehaviourMsgRaw2 {
+	#[schemars(with = "String")]
+	#[serde(with = "Base64", default)]
+	pub client_message: Bytes,
 }
 
 impl TryFrom<CheckForMisbehaviourMsgRaw> for CheckForMisbehaviourMsg {
