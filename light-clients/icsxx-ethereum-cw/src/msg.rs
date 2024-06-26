@@ -194,6 +194,16 @@ pub enum QueryMsg {
 }
 
 #[cw_serde]
+pub enum SudoMsg {
+	MigrateClientStore(MigrateClientStoreMsg),
+	UpdateStateOnMisbehaviour(UpdateStateOnMisbehaviourMsgRaw),
+	UpdateState(UpdateStateMsgRaw),
+	VerifyMembership(VerifyMembershipMsgRaw),
+	VerifyNonMembership(VerifyNonMembershipMsgRaw),
+	VerifyUpgradeAndUpdateState(VerifyUpgradeAndUpdateStateMsgRaw),
+}
+
+#[cw_serde]
 pub struct TimestampAtHeightMsg {
 	pub height: Height,
 }
@@ -255,6 +265,9 @@ impl TryFrom<VerifyMembershipMsgRaw> for VerifyMembershipMsg {
 		})
 	}
 }
+
+#[cw_serde]
+pub struct MigrateClientStoreMsg {}
 
 #[cw_serde]
 pub struct VerifyNonMembershipMsgRaw {
