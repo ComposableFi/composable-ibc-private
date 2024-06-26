@@ -378,18 +378,19 @@ pub fn query(deps: Deps, env: Env, msg: QueryMsg) -> StdResult<Binary> {
 		},
 		QueryMsg::TimestampAtHeight (msg) => {
 
-			let client_id = ClientId::from_str("00-unknown-0").expect("TimestampAtHeight. client id 00-unknown-0 is valid");
+			// let client_id = ClientId::from_str("00-unknown-0").expect("TimestampAtHeight. client id 00-unknown-0 is valid");
+			let client_id = ClientId::from_str("08-wasm-0").expect("TimestampAtHeight. client id 00-unknown-0 is valid");
 
 			let consensus_state = get_consensus_state::<HostFunctions>(
 				client_id.clone(),
 				msg.height,
 				deps,
 			).map_err(|e| ContractError::Client(e.to_string()))?;
-
+			let ret = &QueryResponse::success().timestamp(
+				consensus_state.timestamp.unix_timestamp_nanos().unsigned_abs() as u64,
+			);
 			to_binary(
-				&QueryResponse::success().timestamp(
-					consensus_state.timestamp.unix_timestamp_nanos().unsigned_abs() as u64,
-				),
+				ret,
 			)
 
 		},

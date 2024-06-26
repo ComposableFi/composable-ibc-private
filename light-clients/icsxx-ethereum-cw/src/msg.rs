@@ -183,6 +183,16 @@ pub enum ExecuteMsg {
 }
 
 #[cw_serde]
+pub enum SudoMsg {
+	MigrateClientStore(MigrateClientStoreMsg),
+	UpdateStateOnMisbehaviour(UpdateStateOnMisbehaviourMsgRaw),
+	UpdateState(UpdateStateMsgRawSdk50),
+	VerifyMembership(VerifyMembershipMsgRaw),
+	VerifyNonMembership(VerifyNonMembershipMsgRaw),
+	VerifyUpgradeAndUpdateState(VerifyUpgradeAndUpdateStateMsgRaw),
+}
+
+#[cw_serde]
 pub enum QueryMsg {
 	CheckForMisbehaviour(CheckForMisbehaviourMsgRaw2),
 	ClientTypeMsg(ClientTypeMsg),
@@ -193,15 +203,7 @@ pub enum QueryMsg {
 	VerifyClientMessage(VerifyClientMessageRaw2),
 }
 
-#[cw_serde]
-pub enum SudoMsg {
-	MigrateClientStore(MigrateClientStoreMsg),
-	UpdateStateOnMisbehaviour(UpdateStateOnMisbehaviourMsgRaw),
-	UpdateState(UpdateStateMsgRaw),
-	VerifyMembership(VerifyMembershipMsgRaw),
-	VerifyNonMembership(VerifyNonMembershipMsgRaw),
-	VerifyUpgradeAndUpdateState(VerifyUpgradeAndUpdateStateMsgRaw),
-}
+
 
 #[cw_serde]
 pub struct TimestampAtHeightMsg {
@@ -352,6 +354,17 @@ impl VerifyClientMessage {
 		};
 		Ok(client_message)
 	}
+
+	fn decode_client_message_raw(raw: Bytes) -> Result<ClientMessage, ContractError> {
+		let any = Any::decode(&mut raw.as_slice())?;
+		let client_message = match &*any.type_url {
+			ETHEREUM_HEADER_TYPE_URL => ClientMessage::Header(Header::decode_vec(&any.value)?),
+			ETHEREUM_MISBEHAVIOUR_TYPE_URL =>
+				ClientMessage::Misbehaviour(Misbehaviour::decode_vec(&any.value)?),
+			_ => return Err(ContractError::Client("unknown client message type".to_string())),
+		};
+		Ok(client_message)
+	}
 }
 
 #[cw_serde]
@@ -402,6 +415,13 @@ pub struct UpdateStateMsgRaw {
 	pub client_message: ClientMessageRaw,
 }
 
+#[cw_serde]
+pub struct UpdateStateMsgRawSdk50 {
+	#[schemars(with = "String")]
+	#[serde(with = "Base64", default)]
+	pub client_message: Bytes,
+}
+
 pub struct UpdateStateMsg {
 	pub client_message: ClientMessage,
 }
@@ -411,6 +431,15 @@ impl TryFrom<UpdateStateMsgRaw> for UpdateStateMsg {
 
 	fn try_from(raw: UpdateStateMsgRaw) -> Result<Self, Self::Error> {
 		let client_message = VerifyClientMessage::decode_client_message(raw.client_message)?;
+		Ok(Self { client_message })
+	}
+}
+
+impl TryFrom<UpdateStateMsgRawSdk50> for UpdateStateMsg {
+	type Error = ContractError;
+
+	fn try_from(raw: UpdateStateMsgRawSdk50) -> Result<Self, Self::Error> {
+		let client_message = VerifyClientMessage::decode_client_message_raw(raw.client_message)?;
 		Ok(Self { client_message })
 	}
 }
