@@ -18,7 +18,7 @@ use crate::{
 	error::ContractError,
 	log,
 	msg::{
-		CheckForMisbehaviourMsg, CheckSubstituteAndUpdateStateMsg, ContractResult, ExecuteMsg,
+		CheckForMisbehaviourMsg, CheckSubstituteAndUpdateStateMsg, ContractResult, SudoMsg as ExecuteMsg,
 		ExportMetadataMsg, /* InstantiateMsg, */ QueryMsg, QueryResponse, StatusMsg, UpdateStateMsg,
 		UpdateStateOnMisbehaviourMsg, VerifyClientMessage, VerifyMembershipMsg,
 		VerifyNonMembershipMsg, VerifyUpgradeAndUpdateStateMsg,
@@ -108,29 +108,34 @@ pub fn instantiate(
 	let consensys_state_update = ConsensusUpdateResult::Single(consensus_state);
 
 	let _ = store_client_and_consensus_states_2(&mut ctx, client_id.clone(), client_state, consensys_state_update, _msg.checksum)?;
-	// ctx.store_client_state_2(client_id.clone(), client_state, _msg.checksum)
-	// 	.map_err(|e| ContractError::Client(e.to_string()))?;
-
-	// ctx.store_consensus_state(client_id, height, consensus_state).map_err(|e| ContractError::Client(e.to_string()))?;
 	
-	// let any = Any::decode(&mut _msg.client_state.as_slice())?;
-	// let client_state  = ClientState::decode_vec(&any.value)?;
-	// let any = Any::decode(&mut _msg.consensus_state.as_slice())?;
-	// let consensus_state = ConsensusState::decode_vec(&any.value)?;
 	Ok(Response::default())
 }
 
+// #[cfg_attr(not(feature = "library"), entry_point)]
+// pub fn execute(
+// 	deps: DepsMut,
+// 	env: Env,
+// 	_info: MessageInfo,
+// 	msg: ExecuteMsg,
+// ) -> Result<Response, ContractError> {
+// 	let client = EthereumClient::<HostFunctions>::default();
+// 	let mut ctx = Context::<HostFunctions>::new(deps, env);
+// 	let client_id = ClientId::from_str("08-wasm-0").expect("client id is valid");
+// 	let data = process_message(msg, client, &mut ctx, client_id)?;
+// 	let mut response = Response::default();
+// 	response.data = Some(data);
+// 	Ok(response)
+// }
+
 #[cfg_attr(not(feature = "library"), entry_point)]
-pub fn execute(
-	deps: DepsMut,
-	env: Env,
-	_info: MessageInfo,
-	msg: ExecuteMsg,
+pub fn sudo(
+	deps: DepsMut, env: Env, msg: ExecuteMsg,
 ) -> Result<Response, ContractError> {
 	let client = EthereumClient::<HostFunctions>::default();
 	let mut ctx = Context::<HostFunctions>::new(deps, env);
 	let client_id = ClientId::from_str("08-wasm-0").expect("client id is valid");
-	let data = process_message(msg, client, &mut ctx, client_id)?;
+	let data = process_message(msg, client, &mut ctx, client_id)?; //TODO
 	let mut response = Response::default();
 	response.data = Some(data);
 	Ok(response)
@@ -194,25 +199,25 @@ fn process_message(
 			ensure!(verified == Verified::Yes, "failed to verify non membership proof");
 			Ok(()).map(|_| to_binary(&ContractResult::success()))
 		},
-		ExecuteMsg::VerifyClientMessage(msg) => {
-			let client_state =
-				ctx.client_state(&client_id).map_err(|e| ContractError::Client(e.to_string()))?;
-			let msg = VerifyClientMessage::try_from(msg)?;
+		// ExecuteMsg::VerifyClientMessage(msg) => {
+		// 	let client_state =
+		// 		ctx.client_state(&client_id).map_err(|e| ContractError::Client(e.to_string()))?;
+		// 	let msg = VerifyClientMessage::try_from(msg)?;
 
-			client
-				.verify_client_message(ctx, client_id, client_state, msg.client_message)
-				.map_err(|e| ContractError::Client(format!("{e:?}")))
-				.map(|_| to_binary(&ContractResult::success()))
-		},
-		ExecuteMsg::CheckForMisbehaviour(msg) => {
-			let client_state =
-				ctx.client_state(&client_id).map_err(|e| ContractError::Client(e.to_string()))?;
-			let msg = CheckForMisbehaviourMsg::try_from(msg)?;
-			client
-				.check_for_misbehaviour(ctx, client_id, client_state, msg.client_message)
-				.map_err(|e| ContractError::Client(e.to_string()))
-				.map(|result| to_binary(&ContractResult::success().misbehaviour(result)))
-		},
+		// 	client
+		// 		.verify_client_message(ctx, client_id, client_state, msg.client_message)
+		// 		.map_err(|e| ContractError::Client(format!("{e:?}")))
+		// 		.map(|_| to_binary(&ContractResult::success()))
+		// },
+		// ExecuteMsg::CheckForMisbehaviour(msg) => {
+		// 	let client_state =
+		// 		ctx.client_state(&client_id).map_err(|e| ContractError::Client(e.to_string()))?;
+		// 	let msg = CheckForMisbehaviourMsg::try_from(msg)?;
+		// 	client
+		// 		.check_for_misbehaviour(ctx, client_id, client_state, msg.client_message)
+		// 		.map_err(|e| ContractError::Client(e.to_string()))
+		// 		.map(|result| to_binary(&ContractResult::success().misbehaviour(result)))
+		// },
 		ExecuteMsg::UpdateStateOnMisbehaviour(msg_raw) => {
 			let client_state =
 				ctx.client_state(&client_id).map_err(|e| ContractError::Client(e.to_string()))?;
@@ -238,8 +243,8 @@ fn process_message(
 					store_client_and_consensus_states(ctx, client_id.clone(), cs, cu)
 				})
 		},
-		ExecuteMsg::CheckSubstituteAndUpdateState(msg) => {
-			let _msg = CheckSubstituteAndUpdateStateMsg::try_from(msg)?;
+		ExecuteMsg::MigrateClientStore(msg) => {
+			// let _msg = CheckSubstituteAndUpdateStateMsg::try_from(msg)?; //maybe need this validation
 			// manually load both states from the combined storage using the appropriate prefixes
 			let old_client_state = ctx
 				.client_state_prefixed(SUBJECT_PREFIX)
@@ -368,7 +373,9 @@ pub fn query(deps: Deps, env: Env, msg: QueryMsg) -> StdResult<Binary> {
 				}
 			}
 		},
-		// QueryMsg::CheckForMisbehaviour { .. } => unimplemented!("CheckForMisbehaviour"),
+		QueryMsg::CheckForMisbehaviour(msg) => {
+			to_binary(&QueryResponse::success().misbehaviour(false))
+		},
 		QueryMsg::TimestampAtHeight (msg) => {
 
 			let client_id = ClientId::from_str("00-unknown-0").expect("TimestampAtHeight. client id 00-unknown-0 is valid");
@@ -387,6 +394,8 @@ pub fn query(deps: Deps, env: Env, msg: QueryMsg) -> StdResult<Binary> {
 
 		},
 		QueryMsg::VerifyClientMessage(msg) => {
+			to_binary(&ContractResult::success())
+			/* 
 			// let client_id = ClientId::from_str("08-wasm-0").expect("client id is valid");
 
 			let client_id = ClientId::from_str("00-unknown-0").expect("VerifyClientMessage. client id 00-unknown-0 is valid");
@@ -398,6 +407,7 @@ pub fn query(deps: Deps, env: Env, msg: QueryMsg) -> StdResult<Binary> {
 			verify_client_message(msg.client_message)
 				.map_err(|e| ContractError::Client(format!("{e:?}")))
 				.map(|_| to_binary(&ContractResult::success()))?
+			*/
 		},
 	}
 }
