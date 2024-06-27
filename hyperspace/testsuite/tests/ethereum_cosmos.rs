@@ -405,13 +405,14 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 	println!("cosmos_grpc: {:?}", args.cosmos_grpc);
 	println!("cosmos_ws: {:?}", args.cosmos_ws);
 	// panic!("stop");
+	use ibc::core::ics24_host::identifier::ClientId;
 	let mut config_b = CosmosClientConfig {
 		name: "centauri".to_string(),
 		rpc_url: args.chain_b.clone().parse().unwrap(),
 		grpc_url: Some("http://127.0.0.1:9090".to_string().clone().parse().unwrap()),
 		websocket_url: Some(args.cosmos_ws.clone().parse().unwrap()),
 		chain_id: "centauri-1".to_string(),
-		client_id: None,
+		client_id: Some(ClientId::from_str("08-wasm-0").unwrap()),
 		connection_id: None,
 		account_prefix: "pica".to_string(),
 		fee_denom: "pica".to_string(),
@@ -726,7 +727,7 @@ async fn test_decode_u256() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 10)]
 #[ignore]
 async fn decode_yui_error() {
-	let error = "0x08c379a00000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000001570726f6f665f726573756c742069732066616c73650000000";
+	let error = "08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000346661696c656420746f2076657269667920636f6e73656e737573207374617465207265766973696f6e5f6865696768743a203534000000000000000000000000";
 	let error = hex::decode(error).unwrap();
 	let s = String::from_utf8_lossy(&error);
 	println!("s: {:?}", s);

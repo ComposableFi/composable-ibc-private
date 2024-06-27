@@ -423,6 +423,7 @@ where
 	H: Clone + Eq + Send + Sync + Debug + Default + 'static,
 {
 	let height = client_state.latest_height();
+	log!(ctx, "store_client_and_consensus_states Storing consensus state: {:?}", height);
 	let consensus_states = match consensus_update {
 		ConsensusUpdateResult::Single(cs) => {
 			vec![(height, cs)]
@@ -459,6 +460,7 @@ where
 	H: Clone + Eq + Send + Sync + Debug + Default + 'static,
 {
 	let height = client_state.latest_height();
+	log!(ctx, "store_client_and_consensus_states_2 Storing consensus state: {:?}", height);
 	let consensus_states = match consensus_update {
 		ConsensusUpdateResult::Single(cs) => {
 			vec![(height, cs)]
