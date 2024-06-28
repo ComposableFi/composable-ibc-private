@@ -1059,38 +1059,39 @@ pub fn filter_events_by_ids(
 	};
 
 	let v = match ev {
-		IbcEvent::SendPacket(e) => filter_packet(&e.packet),
-		IbcEvent::WriteAcknowledgement(e) => filter_packet(&e.packet),
-		IbcEvent::TimeoutPacket(e) => filter_packet(&e.packet),
-		IbcEvent::ReceivePacket(e) => filter_packet(&e.packet),
-		IbcEvent::AcknowledgePacket(e) => filter_packet(&e.packet),
-		IbcEvent::TimeoutOnClosePacket(e) => filter_packet(&e.packet),
-		IbcEvent::CreateClient(e) => filter_client_attributes(&e.0),
-		IbcEvent::UpdateClient(e) => filter_client_attributes(&e.common),
-		IbcEvent::UpdateClientProposal(e) => client_ids.contains(&e.client_id),
-		IbcEvent::UpgradeClient(e) => filter_client_attributes(&e.0),
-		IbcEvent::ClientMisbehaviour(e) => filter_client_attributes(&e.0),
-		IbcEvent::OpenInitConnection(e) => filter_connection_attributes(&e.0),
-		IbcEvent::OpenTryConnection(e) => filter_connection_attributes(&e.0),
-		IbcEvent::OpenAckConnection(e) => filter_connection_attributes(&e.0),
-		IbcEvent::OpenConfirmConnection(e) => filter_connection_attributes(&e.0),
-		IbcEvent::OpenInitChannel(e) =>
-			filter_channel_attributes(&ChannelAttributes::from(e.clone())),
-		IbcEvent::OpenTryChannel(e) =>
-			filter_channel_attributes(&ChannelAttributes::from(e.clone())),
-		IbcEvent::OpenAckChannel(e) =>
-			filter_channel_attributes(&ChannelAttributes::from(e.clone())),
-		IbcEvent::OpenConfirmChannel(e) =>
-			filter_channel_attributes(&ChannelAttributes::from(e.clone())),
-		IbcEvent::CloseInitChannel(e) =>
-			filter_channel_attributes(&ChannelAttributes::from(e.clone())),
-		IbcEvent::CloseConfirmChannel(e) =>
-			filter_channel_attributes(&ChannelAttributes::from(e.clone())),
+		// IbcEvent::SendPacket(e) => filter_packet(&e.packet),
+		// IbcEvent::WriteAcknowledgement(e) => filter_packet(&e.packet),
+		// IbcEvent::TimeoutPacket(e) => filter_packet(&e.packet),
+		// IbcEvent::ReceivePacket(e) => filter_packet(&e.packet),
+		// IbcEvent::AcknowledgePacket(e) => filter_packet(&e.packet),
+		// IbcEvent::TimeoutOnClosePacket(e) => filter_packet(&e.packet),
+		// IbcEvent::CreateClient(e) => filter_client_attributes(&e.0),
+		// IbcEvent::UpdateClient(e) => filter_client_attributes(&e.common),
+		// IbcEvent::UpdateClientProposal(e) => client_ids.contains(&e.client_id),
+		// IbcEvent::UpgradeClient(e) => filter_client_attributes(&e.0),
+		// IbcEvent::ClientMisbehaviour(e) => filter_client_attributes(&e.0),
+		// IbcEvent::OpenInitConnection(e) => filter_connection_attributes(&e.0),
+		// IbcEvent::OpenTryConnection(e) => filter_connection_attributes(&e.0),
+		// IbcEvent::OpenAckConnection(e) => filter_connection_attributes(&e.0),
+		// IbcEvent::OpenConfirmConnection(e) => filter_connection_attributes(&e.0),
+		// IbcEvent::OpenInitChannel(e) =>
+		// 	filter_channel_attributes(&ChannelAttributes::from(e.clone())),
+		// IbcEvent::OpenTryChannel(e) =>
+		// 	filter_channel_attributes(&ChannelAttributes::from(e.clone())),
+		// IbcEvent::OpenAckChannel(e) =>
+		// 	filter_channel_attributes(&ChannelAttributes::from(e.clone())),
+		// IbcEvent::OpenConfirmChannel(e) =>
+		// 	filter_channel_attributes(&ChannelAttributes::from(e.clone())),
+		// IbcEvent::CloseInitChannel(e) =>
+		// 	filter_channel_attributes(&ChannelAttributes::from(e.clone())),
+		// IbcEvent::CloseConfirmChannel(e) =>
+		// 	filter_channel_attributes(&ChannelAttributes::from(e.clone())),
 		IbcEvent::PushWasmCode(_) => true,
 		IbcEvent::NewBlock(_) |
 		IbcEvent::AppModule(_) |
 		IbcEvent::Empty(_) |
 		IbcEvent::ChainError(_) => true,
+		_ => true
 	};
 	if !v {
 		log::debug!(target: "hyperspace", "Filtered out event: {:?}", ev);
@@ -1105,7 +1106,6 @@ pub fn filter_events_by_ids_strict(
 	_connection_ids: (Option<ConnectionId>, Option<ConnectionId>),
 	channel_and_port_ids: (Option<(ChannelId, PortId)>, Option<(ChannelId, PortId)>),
 ) -> bool {
-
 	use ibc::core::{
 		ics02_client::events::Attributes as ClientAttributes,
 		ics03_connection::events::Attributes as ConnectionAttributes,
@@ -1136,39 +1136,40 @@ pub fn filter_events_by_ids_strict(
 	};
 
 	let v = match ev.clone() {
-		IbcEvent::SendPacket(e) => filter_packet(&e.packet),
-		IbcEvent::WriteAcknowledgement(e) => filter_packet(&e.packet),
-		IbcEvent::TimeoutPacket(e) => filter_packet(&e.packet),
-		IbcEvent::ReceivePacket(e) => filter_packet(&e.packet),
-		IbcEvent::AcknowledgePacket(e) => filter_packet(&e.packet),
-		IbcEvent::TimeoutOnClosePacket(e) => filter_packet(&e.packet),
-		IbcEvent::CreateClient(e) => filter_client_attributes(&e.0),
-		IbcEvent::UpdateClient(e) => filter_client_attributes(&e.common),
-		IbcEvent::UpdateClientProposal(e) =>
-			e.client_id == client_ids.0 || e.client_id == client_ids.1,
-		IbcEvent::UpgradeClient(e) => filter_client_attributes(&e.0),
-		IbcEvent::ClientMisbehaviour(e) => filter_client_attributes(&e.0),
-		IbcEvent::OpenInitConnection(e) => filter_connection_attributes(&e.0),
-		IbcEvent::OpenTryConnection(e) => true, // filter_connection_attributes(&e.0),
-		IbcEvent::OpenAckConnection(e) => filter_connection_attributes(&e.0),
-		IbcEvent::OpenConfirmConnection(e) => filter_connection_attributes(&e.0),
-		IbcEvent::OpenInitChannel(e) =>
-			filter_channel_attributes(&ChannelAttributes::from(e.clone())),
-		IbcEvent::OpenTryChannel(e) =>
-			filter_channel_attributes(&ChannelAttributes::from(e.clone())),
-		IbcEvent::OpenAckChannel(e) =>
-			filter_channel_attributes(&ChannelAttributes::from(e.clone())),
-		IbcEvent::OpenConfirmChannel(e) =>
-			filter_channel_attributes(&ChannelAttributes::from(e.clone())),
-		IbcEvent::CloseInitChannel(e) =>
-			filter_channel_attributes(&ChannelAttributes::from(e.clone())),
-		IbcEvent::CloseConfirmChannel(e) =>
-			filter_channel_attributes(&ChannelAttributes::from(e.clone())),
+		// IbcEvent::SendPacket(e) => filter_packet(&e.packet),
+		// IbcEvent::WriteAcknowledgement(e) => filter_packet(&e.packet),
+		// IbcEvent::TimeoutPacket(e) => filter_packet(&e.packet),
+		// IbcEvent::ReceivePacket(e) => filter_packet(&e.packet),
+		// IbcEvent::AcknowledgePacket(e) => filter_packet(&e.packet),
+		// IbcEvent::TimeoutOnClosePacket(e) => filter_packet(&e.packet),
+		// IbcEvent::CreateClient(e) => filter_client_attributes(&e.0),
+		// IbcEvent::UpdateClient(e) => filter_client_attributes(&e.common),
+		// IbcEvent::UpdateClientProposal(e) =>
+		// 	e.client_id == client_ids.0 || e.client_id == client_ids.1,
+		// IbcEvent::UpgradeClient(e) => filter_client_attributes(&e.0),
+		// IbcEvent::ClientMisbehaviour(e) => filter_client_attributes(&e.0),
+		// IbcEvent::OpenInitConnection(e) => filter_connection_attributes(&e.0),
+		// IbcEvent::OpenTryConnection(e) => filter_connection_attributes(&e.0),
+		// IbcEvent::OpenAckConnection(e) => filter_connection_attributes(&e.0),
+		// IbcEvent::OpenConfirmConnection(e) => filter_connection_attributes(&e.0),
+		// IbcEvent::OpenInitChannel(e) =>
+		// 	filter_channel_attributes(&ChannelAttributes::from(e.clone())),
+		// IbcEvent::OpenTryChannel(e) =>
+		// 	filter_channel_attributes(&ChannelAttributes::from(e.clone())),
+		// IbcEvent::OpenAckChannel(e) =>
+		// 	filter_channel_attributes(&ChannelAttributes::from(e.clone())),
+		// IbcEvent::OpenConfirmChannel(e) =>
+		// 	filter_channel_attributes(&ChannelAttributes::from(e.clone())),
+		// IbcEvent::CloseInitChannel(e) =>
+		// 	filter_channel_attributes(&ChannelAttributes::from(e.clone())),
+		// IbcEvent::CloseConfirmChannel(e) =>
+		// 	filter_channel_attributes(&ChannelAttributes::from(e.clone())),
 		IbcEvent::PushWasmCode(_) => false,
 		IbcEvent::NewBlock(_) |
 		IbcEvent::AppModule(_) |
 		IbcEvent::Empty(_) |
 		IbcEvent::ChainError(_) => false,
+		_ => true,
 	};
 	if !v {
 		log::debug!(target: "hyperspace_cosmos", "Filtered out event (strict): {:?}", ev);

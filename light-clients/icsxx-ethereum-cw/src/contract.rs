@@ -175,6 +175,7 @@ fn process_message(
 				ContractError::Client(e.to_string())
 			})?;
 			ensure!(verified == Verified::Yes, "failed to verify membership proof");
+			log!(ctx, "Membership proof verified for revision {}", msg.height);
 			Ok(()).map(|_| to_binary(&ContractResult::success()))
 		},
 		ExecuteMsg::VerifyNonMembership(msg) => {
@@ -197,6 +198,7 @@ fn process_message(
 				ContractError::Client(e.to_string())
 			})?;
 			ensure!(verified == Verified::Yes, "failed to verify non membership proof");
+			log!(ctx, "Non-membership proof verified for revision {}", msg.height);
 			Ok(()).map(|_| to_binary(&ContractResult::success()))
 		},
 		// ExecuteMsg::VerifyClientMessage(msg) => {
@@ -266,7 +268,7 @@ fn process_message(
 			ctx.store_consensus_state_prefixed(height, substitute_consensus_state, SUBJECT_PREFIX);
 			ctx.store_client_state_prefixed(substitute_client_state, SUBJECT_PREFIX)
 				.map_err(|e| ContractError::Client(e.to_string()))?;
-
+			log!(ctx, "Migrated client store for client {client_id} at height {height}");
 			Ok(()).map(|_| to_binary(&ContractResult::success()))
 		},
 		ExecuteMsg::VerifyUpgradeAndUpdateState(msg) => {
@@ -446,6 +448,7 @@ where
 	ctx.store_update_height(client_id.clone(), height, ctx.host_height())
 		.map_err(|e| ContractError::Client(e.to_string()))?;
 
+	log!(ctx, "Stored client and consensus states for client {client_id} at height {height}");
 	Ok(to_binary(&ContractResult::success()))
 }
 
