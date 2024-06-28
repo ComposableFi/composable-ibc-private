@@ -1339,7 +1339,7 @@ impl EthereumClient {
 					return Err(ClientError::Other("tm_header_abi_token is not a tuple".to_string()))
 				};
 
-				log::info!("header using proof: {}", hex::encode(&header.zk_proof));
+				// log::info!("header using proof: {}", hex::encode(&header.zk_proof));
 
 				tokens.extend(vec![
 					// previous client state
@@ -1350,7 +1350,7 @@ impl EthereumClient {
 
 				let tm_header_bytes = ethers_encode(&[tm_header_abi_token]);
 
-				log::info!("tm_header_bytes: {}", hex::encode(&tm_header_bytes));
+				// log::info!("tm_header_bytes: {}", hex::encode(&tm_header_bytes));
 				let token = EthersToken::Tuple(vec![
 					// should be the same that we use to create client
 					// client id
@@ -1360,7 +1360,7 @@ impl EthereumClient {
 				]);
 
 				let bytes1 = self.yui.update_client_calldata(token).await;
-				log::info!("calldata: {}", hex::encode(&bytes1));
+				// log::info!("calldata: {}", hex::encode(&bytes1));
 
 				calls.push(bytes1);
 			} else if msg.type_url == ibc::core::ics03_connection::msgs::conn_open_init::TYPE_URL {

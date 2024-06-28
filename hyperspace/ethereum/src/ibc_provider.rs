@@ -324,7 +324,7 @@ impl EthereumClient {
 						ClientError::Other(format!("failed to get transaction: {}", err))
 					})?
 					.ok_or_else(|| {
-						ClientError::Other(format!("transaction not found: {}", tx_hash))
+						ClientError::Other(format!("transaction not found 1: {}", tx_hash))
 					})?;
 				let run_tx_func: &Function = SECUREMULTIWALLETABI_ABI.function("runTransaction")?;
 				let tx_input = if tx.input[..4] == run_tx_func.short_signature() {
@@ -417,7 +417,7 @@ impl EthereumClient {
 						ClientError::Other(format!("failed to get transaction: {}", err))
 					})?
 					.ok_or_else(|| {
-						ClientError::Other(format!("transaction not found: {}", tx_hash))
+						ClientError::Other(format!("transaction not found 2: {}", tx_hash))
 					})?;
 
 				let Token::Array(batch_calldata) =
@@ -460,7 +460,7 @@ impl EthereumClient {
 		at: Height,
 		client_id: ClientId,
 	) -> Result<Vec<u8>, ClientError> {
-		info!(target: "hyperspace_ethereum", "querying client state for client {} at {}", client_id, at);
+		info!(target: "hyperspace_ethereum", "query_update_header querying client state for client {} at {}", client_id, at);
 		// First, we try to find an `UpdateClient` event at the given height...
 		let maybe_log = self
 			.get_logs_for_event_name::<UpdateClientFilter>(
@@ -486,7 +486,7 @@ impl EthereumClient {
 						ClientError::Other(format!("failed to get transaction: {}", err))
 					})?
 					.ok_or_else(|| {
-						ClientError::Other(format!("transaction not found: {}", tx_hash))
+						ClientError::Other(format!("transaction not found 3: {}", tx_hash))
 					})?;
 				let run_tx_func: &Function = SECUREMULTIWALLETABI_ABI.function("runTransaction")?;
 				let tx_input = if tx.input[..4] == run_tx_func.short_signature() {
@@ -771,7 +771,7 @@ impl IbcProvider for EthereumClient {
 			Some((_, log)) => {
 				let tx_hash = log.transaction_hash.expect("tx hash should exist");
 				let tx = self.client().get_transaction(tx_hash).await.ok().flatten().ok_or_else(
-					|| ClientError::Other(format!("transaction not found: {}", tx_hash)),
+					|| ClientError::Other(format!("transaction not found 4: {}", tx_hash)),
 				)?;
 				let run_tx_func: &Function = SECUREMULTIWALLETABI_ABI.function("runTransaction")?;
 				let tx_input = if tx.input[..4] == run_tx_func.short_signature() {
@@ -872,7 +872,7 @@ impl IbcProvider for EthereumClient {
 			.await
 			.ok()
 			.flatten()
-			.ok_or_else(|| ClientError::Other(format!("transaction not found: {}", tx_hash)))?;
+			.ok_or_else(|| ClientError::Other(format!("transaction not found 5: {}", tx_hash)))?;
 
 		let Token::Array(batch_calldata) = batch_func.decode_input(&tx.input[4..])?.pop().unwrap()
 		else {
@@ -918,7 +918,7 @@ impl IbcProvider for EthereumClient {
 		at: Height,
 		client_id: ClientId,
 	) -> Result<QueryClientStateResponse, Self::Error> {
-		info!(target: "hyperspace_ethereum", "querying client state for client {} at {}", client_id, at);
+		info!(target: "hyperspace_ethereum", "query_client_state querying client state for client {} at {}", client_id, at);
 		// First, we try to find an `UpdateClient` event at the given height...
 		let mut client_state = None;
 		let maybe_log = self
@@ -945,7 +945,7 @@ impl IbcProvider for EthereumClient {
 						ClientError::Other(format!("failed to get transaction: {}", err))
 					})?
 					.ok_or_else(|| {
-						ClientError::Other(format!("transaction not found: {}", tx_hash))
+						ClientError::Other(format!("transaction not found 6: {}", tx_hash))
 					})?;
 				let run_tx_func: &Function = SECUREMULTIWALLETABI_ABI.function("runTransaction")?;
 				let tx_input = if tx.input[..4] == run_tx_func.short_signature() {
@@ -1042,7 +1042,7 @@ impl IbcProvider for EthereumClient {
 						ClientError::Other(format!("failed to get transaction: {}", err))
 					})?
 					.ok_or_else(|| {
-						ClientError::Other(format!("transaction not found: {}", tx_hash))
+						ClientError::Other(format!("transaction not found 7: {}", tx_hash))
 					})?;
 
 				let Token::Array(batch_calldata) =

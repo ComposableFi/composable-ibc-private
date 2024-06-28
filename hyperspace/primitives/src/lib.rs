@@ -1105,6 +1105,7 @@ pub fn filter_events_by_ids_strict(
 	_connection_ids: (Option<ConnectionId>, Option<ConnectionId>),
 	channel_and_port_ids: (Option<(ChannelId, PortId)>, Option<(ChannelId, PortId)>),
 ) -> bool {
+
 	use ibc::core::{
 		ics02_client::events::Attributes as ClientAttributes,
 		ics03_connection::events::Attributes as ConnectionAttributes,
@@ -1148,7 +1149,7 @@ pub fn filter_events_by_ids_strict(
 		IbcEvent::UpgradeClient(e) => filter_client_attributes(&e.0),
 		IbcEvent::ClientMisbehaviour(e) => filter_client_attributes(&e.0),
 		IbcEvent::OpenInitConnection(e) => filter_connection_attributes(&e.0),
-		IbcEvent::OpenTryConnection(e) => filter_connection_attributes(&e.0),
+		IbcEvent::OpenTryConnection(e) => true, // filter_connection_attributes(&e.0),
 		IbcEvent::OpenAckConnection(e) => filter_connection_attributes(&e.0),
 		IbcEvent::OpenConfirmConnection(e) => filter_connection_attributes(&e.0),
 		IbcEvent::OpenInitChannel(e) =>

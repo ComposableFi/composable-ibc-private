@@ -232,7 +232,7 @@ async fn process_some_finality_event<A: Chain, B: Chain>(
 	let (ready_packets, timeout_msgs) =
 		packets::query_ready_and_timed_out_packets(&*source, &*sink)
 			.await
-			.map_err(|e| anyhow!("Failed to parse events: {:?}", e))?;
+			.map_err(|e| anyhow!("Failed to parse events line 235: {:?}", e))?;
 
 	let mut msgs = Vec::new();
 
@@ -423,7 +423,7 @@ async fn process_updates<A: Chain, B: Chain>(
 	let mut ibc_events_messages =
 		parse_events(source, sink, ibc_events.clone(), mode, Some(new_height))
 			.await
-			.map_err(|e| anyhow!("Failed to parse events: {:?}", e))?;
+			.map_err(|e| anyhow!("Failed to parse events line 426: {:?}, ibc_events: {:?}, new_height: {:?}", e, ibc_events, new_height))?;
 	let (latest_height, _) = source.latest_height_and_timestamp().await?;
 	for (msg_update_client, h) in mandatory_updates {
 		log::debug!(target: "hyperspace", "Received client update message for {}: {}, latest height: {latest_height}", source.name(), h);

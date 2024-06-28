@@ -104,9 +104,15 @@ pub fn ibc_event_try_from_abci_event(
 		Ok(IbcEventType::CreateClient) => Ok(IbcEvent::CreateClient(
 			create_client_try_from_abci_event(abci_event, height).map_err(IbcEventError::client)?,
 		)),
-		Ok(IbcEventType::UpdateClient) => Ok(IbcEvent::UpdateClient(
-			update_client_try_from_abci_event(abci_event, height).map_err(IbcEventError::client)?,
-		)),
+		Ok(IbcEventType::UpdateClient) => {
+			println!("UpdateClient in ibc_event_try_from_abci_event");
+			let ret = update_client_try_from_abci_event(abci_event, height).map_err(IbcEventError::client);
+			println!("ret: {:?}", ret);
+			println!("UpdateClient in ibc_event_try_from_abci_event after");
+			return Ok(IbcEvent::UpdateClient(
+				ret?
+			))
+		},
 		Ok(IbcEventType::UpdateClientProposal) => Ok(IbcEvent::UpdateClientProposal(
 			update_client_proposal_try_from_abci_event(abci_event, height)
 				.map_err(IbcEventError::client)?,
@@ -408,6 +414,7 @@ pub fn client_extract_attributes_from_tx(
 	for tag in &event.attributes {
 		let key = tag.key.as_str();
 		let value = tag.value.as_str();
+		println!("client_extract_attributes_from_tx: key: {}, value: {}", key, value);
 		match key {
 			client_events::CLIENT_ID_ATTRIBUTE_KEY =>
 				attr.client_id = value.parse().map_err(ClientError::invalid_client_identifier)?,
@@ -415,10 +422,18 @@ pub fn client_extract_attributes_from_tx(
 				attr.client_type = value
 					.parse()
 					.map_err(|_| ClientError::unknown_client_type(value.to_string()))?,
-			client_events::CONSENSUS_HEIGHT_ATTRIBUTE_KEY =>
-				attr.consensus_height = value
-					.parse()
-					.map_err(|e| ClientError::invalid_string_as_height(value.to_string(), e))?,
+			client_events::CONSENSUS_HEIGHT_ATTRIBUTE_KEY => {
+				let r = value
+				.parse()
+				.map_err(|e| ClientError::invalid_string_as_height(value.to_string(), e));
+				match r {
+					Ok(r) => attr.consensus_height = r,
+					Err(e) => {
+						// attr.consensus_height = height;
+						println!("client_extract_attributes_from_tx: e: {:?}", e)
+					},
+				}
+			},
 			client_events::HEIGHT_ATTRIBUTE_KEY =>
 				attr.height = value.parse().map_err(|e| {
 					ClientError::invalid_string_as_height(
@@ -433,6 +448,8 @@ pub fn client_extract_attributes_from_tx(
 	if attr.height == Height::default() {
 		attr.height = height;
 	}
+
+	println!("client_extract_attributes_from_tx: {:?}", attr);
 
 	Ok(attr)
 }

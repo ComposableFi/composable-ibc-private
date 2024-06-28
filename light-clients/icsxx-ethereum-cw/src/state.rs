@@ -39,7 +39,7 @@ pub fn get_consensus_state<H: Clone>(
 	height: Height,
 	deps: Deps,
 ) -> Result<icsxx_ethereum::consensus_state::ConsensusState, Error> {
-	let client_states = ReadonlyConsensusStates::new(deps.storage);
-	let data = client_states.get(height).ok_or_else(|| Error::client_not_found(client_id))?;
+	let consensus_states = ReadonlyConsensusStates::new(deps.storage);
+	let data = consensus_states.get(height).ok_or_else(|| Error::client_not_found(client_id))?;
 	Context::<H>::decode_consensus_state(&data)
 }
