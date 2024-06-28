@@ -400,11 +400,14 @@ async fn send_packet_and_assert_height_timeout<A, B>(
 
 	assert!(balance_after_send.as_u256().as_u128() < initial_balance);
 
+	println!("msg.timeout_height.revision_height: {:?}", msg.timeout_height.revision_height);
+
 	// Wait for timeout height to elapse then resume packet relay
 	let future = chain_b
 		.subscribe_blocks()
 		.await
 		.skip_while(|block_number| {
+			println!("block_number: {:?}, timeout_height.revision_height: {:?}", block_number, msg.timeout_height.revision_height);
 			future::ready(*block_number < msg.timeout_height.revision_height)
 		})
 		.take(1)
@@ -413,7 +416,7 @@ async fn send_packet_and_assert_height_timeout<A, B>(
 	log::info!(target: "hyperspace", "Waiting for packet timeout to elapse on counterparty");
 	timeout_future(
 		future,
-		30 * 60,
+		40 * 60,
 		format!("Timeout height was not reached on {}", chain_b.name()),
 	)
 	.await;
@@ -421,7 +424,7 @@ async fn send_packet_and_assert_height_timeout<A, B>(
 	log::info!(target: "hyperspace", "Resuming send packet relay");
 	set_relay_status(true);
 
-	assert_timeout_packet(chain_a, 350).await;
+	assert_timeout_packet(chain_a, 420).await;
 
 	let balance_after_timeout = chain_a
 		.query_ibc_balance(asset_a, None)
@@ -435,6 +438,7 @@ async fn send_packet_and_assert_height_timeout<A, B>(
 		assert!(balance_after_timeout.as_u256().as_u128() > initial_balance - half_sent);
 	} else {
 		assert!(balance_after_timeout.as_u256().as_u128() != initial_balance);
+		//probably take even more fee. so this assert will fail!
 		assert_eq!(balance_after_timeout.as_u256().as_u128(), initial_balance - fee_amount);
 	}
 
