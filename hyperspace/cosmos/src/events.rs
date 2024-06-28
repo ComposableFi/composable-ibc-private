@@ -430,7 +430,7 @@ pub fn client_extract_attributes_from_tx(
 					Ok(r) => attr.consensus_height = r,
 					Err(e) => {
 						// attr.consensus_height = height;
-						println!("client_extract_attributes_from_tx: e: {:?}", e)
+						// println!("client_extract_attributes_from_tx: e: {:?}", e)
 					},
 				}
 			},
