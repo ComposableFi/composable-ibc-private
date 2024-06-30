@@ -375,8 +375,20 @@ pub fn query(deps: Deps, env: Env, msg: QueryMsg) -> StdResult<Binary> {
 				}
 			}
 		},
+		// QueryMsg::CheckForMisbehaviour(msg) => {
+		// 	to_binary(&QueryResponse::success().misbehaviour(false))
+		// },
 		QueryMsg::CheckForMisbehaviour(msg) => {
-			to_binary(&QueryResponse::success().misbehaviour(false))
+			let client_id = ClientId::from_str("08-wasm-0").expect("client id is valid");
+
+			// let client_id = ClientId::from_str("00-unknown-0").expect("VerifyClientMessage. client id 00-unknown-0 is valid");
+			let client = EthereumClient::<HostFunctions>::default();
+			let client_state =
+				get_client_state::<HostFunctions>(client_id.clone(), deps).map_err(|e| ContractError::Client(e.to_string()))?;
+			let msg = CheckForMisbehaviourMsg::try_from(msg)?;
+			check_for_misbehaviour(msg.client_message)
+				.map_err(|e| ContractError::Client("failed to check for misbehaviour".to_string()))
+				.map(|result| to_binary(&ContractResult::success().misbehaviour(result)))?
 		},
 		QueryMsg::TimestampAtHeight (msg) => {
 
@@ -397,11 +409,11 @@ pub fn query(deps: Deps, env: Env, msg: QueryMsg) -> StdResult<Binary> {
 
 		},
 		QueryMsg::VerifyClientMessage(msg) => {
-			to_binary(&ContractResult::success())
-			/* 
-			// let client_id = ClientId::from_str("08-wasm-0").expect("client id is valid");
+			// to_binary(&ContractResult::success())
+			
+			let client_id = ClientId::from_str("08-wasm-0").expect("client id is valid");
 
-			let client_id = ClientId::from_str("00-unknown-0").expect("VerifyClientMessage. client id 00-unknown-0 is valid");
+			// let client_id = ClientId::from_str("00-unknown-0").expect("VerifyClientMessage. client id 00-unknown-0 is valid");
 			let client = EthereumClient::<HostFunctions>::default();
 			let client_state =
 				get_client_state::<HostFunctions>(client_id.clone(), deps).map_err(|e| ContractError::Client(e.to_string()))?;
@@ -410,7 +422,6 @@ pub fn query(deps: Deps, env: Env, msg: QueryMsg) -> StdResult<Binary> {
 			verify_client_message(msg.client_message)
 				.map_err(|e| ContractError::Client(format!("{e:?}")))
 				.map(|_| to_binary(&ContractResult::success()))?
-			*/
 		},
 	}
 }
@@ -502,4 +513,14 @@ fn verify_client_message(
 	}
 
 	Ok(())
+}
+
+fn check_for_misbehaviour(
+	client_message: ClientMessage,
+) -> Result<bool, ()> {
+	if matches!(client_message, ClientMessage::Misbehaviour(_)) {
+		return Ok(true)
+	}
+
+	Ok(false)
 }
