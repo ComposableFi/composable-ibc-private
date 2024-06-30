@@ -148,7 +148,7 @@ impl EthereumClient {
 						ClientError::Other(format!("failed to get transaction: {}", err))
 					})?
 					.ok_or_else(|| {
-						ClientError::Other(format!("transaction not found 8: {}", tx_hash))
+						ClientError::Other(format!("query_client_state_exact_token. transaction not found : {}", tx_hash))
 					})?;
 				let Token::Array(batch_calldata) =
 					batch_func
@@ -232,7 +232,7 @@ impl EthereumClient {
 						ClientError::Other(format!("failed to get transaction: {}", err))
 					})?
 					.ok_or_else(|| {
-						ClientError::Other(format!("transaction not found 9: {}", tx_hash))
+						ClientError::Other(format!("query_client_state_exact_token. transaction not found : {}", tx_hash))
 					})?;
 
 				let Token::Array(batch_calldata) =
@@ -519,7 +519,7 @@ impl IbcProvider for EthereumClient {
 				let func = self.yui.function("updateClient")?;
 				let tx =
 					self.client().get_transaction(tx_hash).await.unwrap().ok_or_else(|| {
-						ClientError::Other(format!("transaction not found 10: {}", tx_hash))
+						ClientError::Other(format!("query_client_consensus. transaction not found : {}", tx_hash))
 					})?;
 				let Token::Array(batch_calldata) =
 					batch_func.decode_input(&tx.input[4..])?.pop().unwrap()
@@ -591,7 +591,7 @@ impl IbcProvider for EthereumClient {
 			.get_transaction(tx_hash)
 			.await
 			.unwrap()
-			.ok_or_else(|| ClientError::Other(format!("transaction not found: {}", tx_hash)))?;
+			.ok_or_else(|| ClientError::Other(format!("query_client_consensus. transaction not found: {}", tx_hash)))?;
 
 		let Token::Array(batch_calldata) = batch_func.decode_input(&tx.input[4..])?.pop().unwrap()
 		else {
@@ -664,7 +664,7 @@ impl IbcProvider for EthereumClient {
 						ClientError::Other(format!("failed to get transaction: {}", err))
 					})?
 					.ok_or_else(|| {
-						ClientError::Other(format!("transaction not found 11: {}", tx_hash))
+						ClientError::Other(format!("query_client_state. transaction not found : {}", tx_hash))
 					})?;
 				let Token::Array(batch_calldata) =
 					batch_func

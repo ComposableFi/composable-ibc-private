@@ -1292,9 +1292,6 @@ where
 								Height::new(self.chain_id.version(), height),
 								Timestamp::from_nanoseconds(timestamp)?,
 							)),
-						Err(err) => {
-							// log::error!(target: "hyperspace_cosmos", "Failed to parse event: {err}");
-						},
 						_ => (),
 					}
 				}

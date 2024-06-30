@@ -57,10 +57,6 @@ pub struct GenesisMetadata {
 
 #[cw_serde]
 pub struct QueryResponse {
-	// pub status: String,
-	// #[serde(skip_serializing_if = "Option::is_none")]
-	// pub genesis_metadata: Option<Vec<GenesisMetadata>>,
-
 	pub is_valid: bool,
 	#[serde(skip_serializing_if = "Option::is_none")]
 	pub status: Option<String>,

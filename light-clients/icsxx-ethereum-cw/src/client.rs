@@ -354,26 +354,6 @@ impl<'a, H: Clone> Context<'a, H> {
 		Ok(any_consensus_state)
 	}
 
-	// pub fn encode_client_state(
-	// 	client_state: ClientState<H>,
-	// 	encoded_wasm_client_state: Vec<u8>,
-	// ) -> Result<Vec<u8>, Error> {
-	// 	let any = Any::decode(&*encoded_wasm_client_state).map_err(Error::decode)?;
-	// 	let mut wasm_client_state =
-	// 		ics08_wasm::client_state::ClientState::<FakeInner, FakeInner, FakeInner>::decode_vec(
-	// 			&any.value,
-	// 		)
-	// 		.map_err(|e| {
-	// 			Error::implementation_specific(format!(
-	// 				"[client_state]: error decoding client state bytes to WasmConsensusState {e}"
-	// 			))
-	// 		})?;
-	// 	wasm_client_state.data = client_state.to_any().encode_to_vec();
-	// 	wasm_client_state.latest_height = client_state.latest_height();
-	// 	let vec1 = wasm_client_state.to_any().encode_to_vec();
-	// 	Ok(vec1)
-	// }
-
 	pub fn encode_client_state(
 		client_state: ClientState<H>,
 		encoded_wasm_client_state: Vec<u8>,

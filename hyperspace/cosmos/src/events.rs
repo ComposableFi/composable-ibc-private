@@ -105,10 +105,11 @@ pub fn ibc_event_try_from_abci_event(
 			create_client_try_from_abci_event(abci_event, height).map_err(IbcEventError::client)?,
 		)),
 		Ok(IbcEventType::UpdateClient) => {
-			println!("UpdateClient in ibc_event_try_from_abci_event");
 			let ret = update_client_try_from_abci_event(abci_event, height).map_err(IbcEventError::client);
 			println!("ret: {:?}", ret);
-			println!("UpdateClient in ibc_event_try_from_abci_event after");
+			if ret.is_err() {
+				log::error!(target: "hyperspace", "update_client_try_from_abci_event result: {:?}", ret);
+			}
 			return Ok(IbcEvent::UpdateClient(
 				ret?
 			))

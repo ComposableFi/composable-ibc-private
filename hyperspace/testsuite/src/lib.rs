@@ -400,14 +400,11 @@ async fn send_packet_and_assert_height_timeout<A, B>(
 
 	assert!(balance_after_send.as_u256().as_u128() < initial_balance);
 
-	println!("msg.timeout_height.revision_height: {:?}", msg.timeout_height.revision_height);
-
 	// Wait for timeout height to elapse then resume packet relay
 	let future = chain_b
 		.subscribe_blocks()
 		.await
 		.skip_while(|block_number| {
-			println!("block_number: {:?}, timeout_height.revision_height: {:?}", block_number, msg.timeout_height.revision_height);
 			future::ready(*block_number < msg.timeout_height.revision_height)
 		})
 		.take(1)

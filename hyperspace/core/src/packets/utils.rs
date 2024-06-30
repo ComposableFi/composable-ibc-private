@@ -65,9 +65,6 @@ pub async fn get_timeout_proof_height(
 					.revision_height
 					.max(latest_client_height_on_source.revision_height - 10000);
 			}
-			// start_height.revision_height = start_height
-			// 	.revision_height
-			// 	.max(latest_client_height_on_source.revision_height - 10000);
 			find_suitable_proof_height_for_client(
 				sink,
 				source,
