@@ -340,6 +340,15 @@ impl TryFrom<VerifyClientMessageRaw> for VerifyClientMessage {
 	}
 }
 
+impl TryFrom<VerifyClientMessageRaw2> for VerifyClientMessage {
+	type Error = ContractError;
+
+	fn try_from(raw: VerifyClientMessageRaw2) -> Result<Self, Self::Error> {
+		let client_message = Self::decode_client_message_raw(raw.client_message)?;
+		Ok(Self { client_message })
+	}
+}
+
 impl VerifyClientMessage {
 	fn decode_client_message(raw: ClientMessageRaw) -> Result<ClientMessage, ContractError> {
 		let client_message = match raw {
@@ -387,6 +396,15 @@ impl TryFrom<CheckForMisbehaviourMsgRaw> for CheckForMisbehaviourMsg {
 
 	fn try_from(raw: CheckForMisbehaviourMsgRaw) -> Result<Self, Self::Error> {
 		let client_message = VerifyClientMessage::decode_client_message(raw.client_message)?;
+		Ok(Self { client_message })
+	}
+}
+
+impl TryFrom<CheckForMisbehaviourMsgRaw2> for CheckForMisbehaviourMsg {
+	type Error = ContractError;
+
+	fn try_from(raw: CheckForMisbehaviourMsgRaw2) -> Result<Self, Self::Error> {
+		let client_message = VerifyClientMessage::decode_client_message_raw(raw.client_message)?;
 		Ok(Self { client_message })
 	}
 }
