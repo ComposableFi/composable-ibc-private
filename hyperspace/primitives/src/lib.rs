@@ -1025,20 +1025,39 @@ pub fn filter_events_by_ids(
 		ics03_connection::events::Attributes as ConnectionAttributes,
 		ics04_channel::events::Attributes as ChannelAttributes,
 	};
+
 	let channel_ids = channel_and_port_ids
 		.iter()
 		.map(|(channel_id, _)| channel_id)
 		.collect::<Vec<_>>();
 
 	let filter_packet = |packet: &Packet| {
-		channel_and_port_ids.contains(&(packet.source_channel.clone(), packet.source_port.clone())) ||
+		let ret = channel_and_port_ids.contains(&(packet.source_channel.clone(), packet.source_port.clone())) ||
 			channel_and_port_ids
-				.contains(&(packet.destination_channel.clone(), packet.destination_port.clone()))
+				.contains(&(packet.destination_channel.clone(), packet.destination_port.clone()));
+		if !ret {
+			log::error!(target: "hyperspace", "Filtered out packet: {:?}", packet);
+			log::error!(target: "hyperspace", "client_ids: {:?}", client_ids);
+			log::error!(target: "hyperspace", "connection_ids: {:?}", connection_ids);
+			log::error!(target: "hyperspace", "channel_and_port_ids: {:?}", channel_and_port_ids);
+			log::error!(target: "hyperspace", "filter_events_by_ids: {:?}", ev);
+		}
+		return ret;
 	};
 	let filter_client_attributes =
-		|packet: &ClientAttributes| client_ids.contains(&packet.client_id);
+		|packet: &ClientAttributes| { 
+			let ret = client_ids.contains(&packet.client_id);
+			if !ret {
+				log::error!(target: "hyperspace", "Filtered out client 1: {:?}", packet);
+				log::error!(target: "hyperspace", "client_ids: {:?}", client_ids);
+				log::error!(target: "hyperspace", "connection_ids: {:?}", connection_ids);
+				log::error!(target: "hyperspace", "channel_and_port_ids: {:?}", channel_and_port_ids);
+				log::error!(target: "hyperspace", "filter_events_by_ids: {:?}", ev);
+			}
+			return ret;
+		};
 	let filter_connection_attributes = |packet: &ConnectionAttributes| {
-		packet
+		let ret = packet
 			.connection_id
 			.as_ref()
 			.map(|id| connection_ids.contains(&id))
@@ -1047,51 +1066,77 @@ pub fn filter_events_by_ids(
 				.counterparty_connection_id
 				.as_ref()
 				.map(|id| connection_ids.contains(&id))
-				.unwrap_or(false)
+				.unwrap_or(false);
+		if !ret {
+			log::error!(target: "hyperspace", "Filtered out connection: {:?}", packet);
+			log::error!(target: "hyperspace", "client_ids: {:?}", client_ids);
+			log::error!(target: "hyperspace", "connection_ids: {:?}", connection_ids);
+			log::error!(target: "hyperspace", "channel_and_port_ids: {:?}", channel_and_port_ids);
+			log::error!(target: "hyperspace", "filter_events_by_ids: {:?}", ev);
+		}
+		return ret;
 	};
 	let filter_channel_attributes = |packet: &ChannelAttributes| {
-		packet.channel_id.as_ref().map(|id| channel_ids.contains(&id)).unwrap_or(false) ||
+		let ret = packet.channel_id.as_ref().map(|id| channel_ids.contains(&id)).unwrap_or(false) ||
 			packet
 				.counterparty_channel_id
 				.as_ref()
 				.map(|id| channel_ids.contains(&id))
-				.unwrap_or(false)
+				.unwrap_or(false);
+		if !ret {
+			log::error!(target: "hyperspace", "Filtered out channel: {:?}", packet);
+			log::error!(target: "hyperspace", "client_ids: {:?}", client_ids);
+			log::error!(target: "hyperspace", "connection_ids: {:?}", connection_ids);
+			log::error!(target: "hyperspace", "channel_and_port_ids: {:?}", channel_and_port_ids);
+			log::error!(target: "hyperspace", "filter_events_by_ids: {:?}", ev);
+		}
+		return ret;
 	};
 
 	let v = match ev {
-		// IbcEvent::SendPacket(e) => filter_packet(&e.packet),
-		// IbcEvent::WriteAcknowledgement(e) => filter_packet(&e.packet),
-		// IbcEvent::TimeoutPacket(e) => filter_packet(&e.packet),
-		// IbcEvent::ReceivePacket(e) => filter_packet(&e.packet),
-		// IbcEvent::AcknowledgePacket(e) => filter_packet(&e.packet),
-		// IbcEvent::TimeoutOnClosePacket(e) => filter_packet(&e.packet),
-		// IbcEvent::CreateClient(e) => filter_client_attributes(&e.0),
-		// IbcEvent::UpdateClient(e) => filter_client_attributes(&e.common),
-		// IbcEvent::UpdateClientProposal(e) => client_ids.contains(&e.client_id),
-		// IbcEvent::UpgradeClient(e) => filter_client_attributes(&e.0),
-		// IbcEvent::ClientMisbehaviour(e) => filter_client_attributes(&e.0),
-		// IbcEvent::OpenInitConnection(e) => filter_connection_attributes(&e.0),
-		// IbcEvent::OpenTryConnection(e) => filter_connection_attributes(&e.0),
-		// IbcEvent::OpenAckConnection(e) => filter_connection_attributes(&e.0),
-		// IbcEvent::OpenConfirmConnection(e) => filter_connection_attributes(&e.0),
-		// IbcEvent::OpenInitChannel(e) =>
-		// 	filter_channel_attributes(&ChannelAttributes::from(e.clone())),
-		// IbcEvent::OpenTryChannel(e) =>
-		// 	filter_channel_attributes(&ChannelAttributes::from(e.clone())),
-		// IbcEvent::OpenAckChannel(e) =>
-		// 	filter_channel_attributes(&ChannelAttributes::from(e.clone())),
-		// IbcEvent::OpenConfirmChannel(e) =>
-		// 	filter_channel_attributes(&ChannelAttributes::from(e.clone())),
-		// IbcEvent::CloseInitChannel(e) =>
-		// 	filter_channel_attributes(&ChannelAttributes::from(e.clone())),
-		// IbcEvent::CloseConfirmChannel(e) =>
-		// 	filter_channel_attributes(&ChannelAttributes::from(e.clone())),
+		IbcEvent::SendPacket(e) => filter_packet(&e.packet),
+		IbcEvent::WriteAcknowledgement(e) => filter_packet(&e.packet),
+		IbcEvent::TimeoutPacket(e) => filter_packet(&e.packet),
+		IbcEvent::ReceivePacket(e) => filter_packet(&e.packet),
+		IbcEvent::AcknowledgePacket(e) => filter_packet(&e.packet),
+		IbcEvent::TimeoutOnClosePacket(e) => filter_packet(&e.packet),
+		IbcEvent::CreateClient(e) => filter_client_attributes(&e.0),
+		IbcEvent::UpdateClient(e) => filter_client_attributes(&e.common),
+		IbcEvent::UpdateClientProposal(e) => {
+			let ret = client_ids.contains(&e.client_id);
+			if !ret {
+				log::error!(target: "hyperspace", "Filtered out client 2: {:?}", e);
+				log::error!(target: "hyperspace", "client_ids: {:?}", client_ids);
+				log::error!(target: "hyperspace", "connection_ids: {:?}", connection_ids);
+				log::error!(target: "hyperspace", "channel_and_port_ids: {:?}", channel_and_port_ids);
+				log::error!(target: "hyperspace", "filter_events_by_ids: {:?}", ev);
+			}
+			ret
+		},
+		IbcEvent::UpgradeClient(e) => filter_client_attributes(&e.0),
+		IbcEvent::ClientMisbehaviour(e) => filter_client_attributes(&e.0),
+		IbcEvent::OpenInitConnection(e) => filter_connection_attributes(&e.0),
+		IbcEvent::OpenTryConnection(e) => filter_connection_attributes(&e.0),
+		IbcEvent::OpenAckConnection(e) => filter_connection_attributes(&e.0),
+		IbcEvent::OpenConfirmConnection(e) => filter_connection_attributes(&e.0),
+		IbcEvent::OpenInitChannel(e) =>
+			filter_channel_attributes(&ChannelAttributes::from(e.clone())),
+		IbcEvent::OpenTryChannel(e) =>
+			filter_channel_attributes(&ChannelAttributes::from(e.clone())),
+		IbcEvent::OpenAckChannel(e) =>
+			filter_channel_attributes(&ChannelAttributes::from(e.clone())),
+		IbcEvent::OpenConfirmChannel(e) =>
+			filter_channel_attributes(&ChannelAttributes::from(e.clone())),
+		IbcEvent::CloseInitChannel(e) =>
+			filter_channel_attributes(&ChannelAttributes::from(e.clone())),
+		IbcEvent::CloseConfirmChannel(e) =>
+			filter_channel_attributes(&ChannelAttributes::from(e.clone())),
 		IbcEvent::PushWasmCode(_) => true,
 		IbcEvent::NewBlock(_) |
 		IbcEvent::AppModule(_) |
 		IbcEvent::Empty(_) |
 		IbcEvent::ChainError(_) => true,
-		_ => true
+		// _ => true
 	};
 	if !v {
 		log::debug!(target: "hyperspace", "Filtered out event: {:?}", ev);
@@ -1118,58 +1163,120 @@ pub fn filter_events_by_ids_strict(
 			Some((destination_channel_id, destination_port_id)),
 		) = (channel_and_port_ids.0.as_ref(), channel_and_port_ids.1.as_ref())
 		else {
+			log::error!(target: "hyperspace_cosmos", "filter_events_by_ids_strict Channel and port ids are not set");
+			log::error!(target: "hyperspace", "filter_events_by_ids: {:?}", ev);
 			return false
 		};
-		(packet.source_channel == *source_channel_id && packet.source_port == *source_port_id) &&
+		let ret = (packet.source_channel == *source_channel_id && packet.source_port == *source_port_id) &&
 			(packet.destination_channel == *destination_channel_id &&
-				packet.destination_port == *destination_port_id)
+				packet.destination_port == *destination_port_id);
+		if !ret {
+			log::error!(target: "hyperspace_cosmos", "filter_events_by_ids_strict");
+			log::error!(target: "hyperspace_cosmos", "Filtered out packet: {:?}", packet);
+			log::error!(target: "hyperspace_cosmos", "client_ids: {:?}", client_ids);
+			log::error!(target: "hyperspace_cosmos", "channel_and_port_ids: {:?}", channel_and_port_ids);
+			log::error!(target: "hyperspace", "filter_events_by_ids: {:?}", ev);
+		}
+		ret
 	};
 	let filter_client_attributes =
 		|attrs: &ClientAttributes| [&client_ids.0, &client_ids.1].contains(&&attrs.client_id);
 	let filter_connection_attributes = |packet: &ConnectionAttributes| {
-		// TODO: implement filter_connection_attributes
-		false
+		//collect options into a vector
+		let mut connection_ids = vec![];
+		if let Some(id) = &_connection_ids.0 {
+			connection_ids.push(id);
+		}
+		if let Some(id) = &_connection_ids.1 {
+			connection_ids.push(id);
+		}
+		let ret = packet
+			.connection_id
+			.as_ref()
+			.map(|id| connection_ids.contains(&id))
+			.unwrap_or(false) ||
+			packet
+				.counterparty_connection_id
+				.as_ref()
+				.map(|id| connection_ids.contains(&id))
+				.unwrap_or(false);
+		if !ret {
+			log::error!(target: "hyperspace_cosmos", "filter_events_by_ids_strict");
+			log::error!(target: "hyperspace_cosmos", "Filtered out connection: {:?}", packet);
+			log::error!(target: "hyperspace_cosmos", "client_ids: {:?}", client_ids);
+			log::error!(target: "hyperspace_cosmos", "channel_and_port_ids: {:?}", channel_and_port_ids);
+			log::error!(target: "hyperspace", "filter_events_by_ids: {:?}", ev);
+		}
+		ret
 	};
 	let filter_channel_attributes = |packet: &ChannelAttributes| {
-		// TODO: implement filter_channel_attributes
-		false
+		let mut channel_ids = vec![];
+		if let Some((channel_id, _)) = &channel_and_port_ids.0 {
+			channel_ids.push(channel_id);
+		}
+		if let Some((channel_id, _)) = &channel_and_port_ids.1 {
+			channel_ids.push(channel_id);
+		}
+		let ret = packet.channel_id.as_ref().map(|id| channel_ids.contains(&id)).unwrap_or(false) ||
+			packet
+				.counterparty_channel_id
+				.as_ref()
+				.map(|id| channel_ids.contains(&id))
+				.unwrap_or(false);
+		if !ret {
+			log::error!(target: "hyperspace_cosmos", "filter_events_by_ids_strict");
+			log::error!(target: "hyperspace_cosmos", "Filtered out channel: {:?}", packet);
+			log::error!(target: "hyperspace_cosmos", "client_ids: {:?}", client_ids);
+			log::error!(target: "hyperspace_cosmos", "channel_and_port_ids: {:?}", channel_and_port_ids);
+			log::error!(target: "hyperspace", "filter_events_by_ids: {:?}", ev);
+		}
+		ret
 	};
 
 	let v = match ev.clone() {
-		// IbcEvent::SendPacket(e) => filter_packet(&e.packet),
-		// IbcEvent::WriteAcknowledgement(e) => filter_packet(&e.packet),
-		// IbcEvent::TimeoutPacket(e) => filter_packet(&e.packet),
-		// IbcEvent::ReceivePacket(e) => filter_packet(&e.packet),
-		// IbcEvent::AcknowledgePacket(e) => filter_packet(&e.packet),
-		// IbcEvent::TimeoutOnClosePacket(e) => filter_packet(&e.packet),
-		// IbcEvent::CreateClient(e) => filter_client_attributes(&e.0),
-		// IbcEvent::UpdateClient(e) => filter_client_attributes(&e.common),
-		// IbcEvent::UpdateClientProposal(e) =>
-		// 	e.client_id == client_ids.0 || e.client_id == client_ids.1,
-		// IbcEvent::UpgradeClient(e) => filter_client_attributes(&e.0),
-		// IbcEvent::ClientMisbehaviour(e) => filter_client_attributes(&e.0),
-		// IbcEvent::OpenInitConnection(e) => filter_connection_attributes(&e.0),
-		// IbcEvent::OpenTryConnection(e) => filter_connection_attributes(&e.0),
-		// IbcEvent::OpenAckConnection(e) => filter_connection_attributes(&e.0),
-		// IbcEvent::OpenConfirmConnection(e) => filter_connection_attributes(&e.0),
-		// IbcEvent::OpenInitChannel(e) =>
-		// 	filter_channel_attributes(&ChannelAttributes::from(e.clone())),
-		// IbcEvent::OpenTryChannel(e) =>
-		// 	filter_channel_attributes(&ChannelAttributes::from(e.clone())),
-		// IbcEvent::OpenAckChannel(e) =>
-		// 	filter_channel_attributes(&ChannelAttributes::from(e.clone())),
-		// IbcEvent::OpenConfirmChannel(e) =>
-		// 	filter_channel_attributes(&ChannelAttributes::from(e.clone())),
-		// IbcEvent::CloseInitChannel(e) =>
-		// 	filter_channel_attributes(&ChannelAttributes::from(e.clone())),
-		// IbcEvent::CloseConfirmChannel(e) =>
-		// 	filter_channel_attributes(&ChannelAttributes::from(e.clone())),
+		IbcEvent::SendPacket(e) => filter_packet(&e.packet),
+		IbcEvent::WriteAcknowledgement(e) => filter_packet(&e.packet),
+		IbcEvent::TimeoutPacket(e) => filter_packet(&e.packet),
+		IbcEvent::ReceivePacket(e) => filter_packet(&e.packet),
+		IbcEvent::AcknowledgePacket(e) => filter_packet(&e.packet),
+		IbcEvent::TimeoutOnClosePacket(e) => filter_packet(&e.packet),
+		IbcEvent::CreateClient(e) => filter_client_attributes(&e.0),
+		IbcEvent::UpdateClient(e) => filter_client_attributes(&e.common),
+		IbcEvent::UpdateClientProposal(e) => {
+			let ret = e.client_id == client_ids.0 || e.client_id == client_ids.1;
+			if !ret {
+				log::error!(target: "hyperspace_cosmos", "filter_events_by_ids_strict UpdateClientProposal");
+				log::error!(target: "hyperspace_cosmos", "Filtered out client: {:?}", e);
+				log::error!(target: "hyperspace_cosmos", "client_ids: {:?}", client_ids);
+				log::error!(target: "hyperspace_cosmos", "channel_and_port_ids: {:?}", channel_and_port_ids);
+				log::error!(target: "hyperspace", "filter_events_by_ids: {:?}", ev);
+			}
+			ret
+		}
+		IbcEvent::UpgradeClient(e) => filter_client_attributes(&e.0),
+		IbcEvent::ClientMisbehaviour(e) => filter_client_attributes(&e.0),
+		IbcEvent::OpenInitConnection(e) => filter_connection_attributes(&e.0),
+		IbcEvent::OpenTryConnection(e) => filter_connection_attributes(&e.0),
+		IbcEvent::OpenAckConnection(e) => filter_connection_attributes(&e.0),
+		IbcEvent::OpenConfirmConnection(e) => filter_connection_attributes(&e.0),
+		IbcEvent::OpenInitChannel(e) =>
+			filter_channel_attributes(&ChannelAttributes::from(e.clone())),
+		IbcEvent::OpenTryChannel(e) =>
+			filter_channel_attributes(&ChannelAttributes::from(e.clone())),
+		IbcEvent::OpenAckChannel(e) =>
+			filter_channel_attributes(&ChannelAttributes::from(e.clone())),
+		IbcEvent::OpenConfirmChannel(e) =>
+			filter_channel_attributes(&ChannelAttributes::from(e.clone())),
+		IbcEvent::CloseInitChannel(e) =>
+			filter_channel_attributes(&ChannelAttributes::from(e.clone())),
+		IbcEvent::CloseConfirmChannel(e) =>
+			filter_channel_attributes(&ChannelAttributes::from(e.clone())),
 		IbcEvent::PushWasmCode(_) => false,
 		IbcEvent::NewBlock(_) |
 		IbcEvent::AppModule(_) |
 		IbcEvent::Empty(_) |
 		IbcEvent::ChainError(_) => false,
-		_ => true,
+		// _ => true,
 	};
 	if !v {
 		log::debug!(target: "hyperspace_cosmos", "Filtered out event (strict): {:?}", ev);

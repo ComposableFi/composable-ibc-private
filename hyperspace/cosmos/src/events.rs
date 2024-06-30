@@ -414,7 +414,7 @@ pub fn client_extract_attributes_from_tx(
 	for tag in &event.attributes {
 		let key = tag.key.as_str();
 		let value = tag.value.as_str();
-		println!("client_extract_attributes_from_tx: key: {}, value: {}", key, value);
+		// println!("client_extract_attributes_from_tx: key: {}, value: {}", key, value);
 		match key {
 			client_events::CLIENT_ID_ATTRIBUTE_KEY =>
 				attr.client_id = value.parse().map_err(ClientError::invalid_client_identifier)?,
@@ -449,7 +449,7 @@ pub fn client_extract_attributes_from_tx(
 		attr.height = height;
 	}
 
-	println!("client_extract_attributes_from_tx: {:?}", attr);
+	// println!("client_extract_attributes_from_tx: {:?}", attr);
 
 	Ok(attr)
 }
