@@ -223,7 +223,7 @@ where
 		Ok(())
 	}
 
-	fn store_client_state_2(
+	fn store_client_state_with_checksum(
 		&mut self,
 		client_id: ClientId,
 		client_state: Self::AnyClientState,
@@ -231,7 +231,7 @@ where
 	) -> Result<(), Error> {
 		log!(self, "in client : [store_client_state]");
 		let client_states = ReadonlyClientStates::new(self.storage());
-		let vec1 = Self::encode_client_state_2(client_state, vec![], check_sum)?;
+		let vec1 = Self::encode_client_state_with_checksum(client_state, vec![], check_sum)?;
 		// log!(self, "in cliden : [store_client_state] >> wasm client state (raw)");
 		let mut client_state_storage = ClientStates::new(self.storage_mut());
 		client_state_storage.insert(vec1);
@@ -389,7 +389,7 @@ impl<'a, H: Clone> Context<'a, H> {
 		Ok(vec1)
 	}
 
-	pub fn encode_client_state_2(
+	pub fn encode_client_state_with_checksum(
 		client_state: ClientState<H>,
 		encoded_wasm_client_state: Vec<u8>,
 		check_sum: Vec<u8>,

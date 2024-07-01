@@ -430,8 +430,6 @@ pub fn client_extract_attributes_from_tx(
 				match r {
 					Ok(r) => attr.consensus_height = r,
 					Err(e) => {
-						// attr.consensus_height = height;
-						// println!("client_extract_attributes_from_tx: e: {:?}", e)
 					},
 				}
 			},
@@ -449,8 +447,6 @@ pub fn client_extract_attributes_from_tx(
 	if attr.height == Height::default() {
 		attr.height = height;
 	}
-
-	// println!("client_extract_attributes_from_tx: {:?}", attr);
 
 	Ok(attr)
 }
