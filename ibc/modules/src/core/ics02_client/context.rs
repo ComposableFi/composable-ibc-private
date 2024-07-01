@@ -235,7 +235,7 @@ where
 		client_state: Self::AnyClientState,
 	) -> Result<(), Error>;
 
-	fn store_client_state_2(
+	fn store_client_state_with_checksum(
 		&mut self,
 		client_id: ClientId,
 		client_state: Self::AnyClientState,

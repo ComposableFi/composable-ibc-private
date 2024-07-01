@@ -51,6 +51,7 @@ use crate::{migrate::MigrateMsg, state::get_consensus_state};
 use ibc::timestamp::Timestamp;
 use icsxx_ethereum::verify::{verify_ibc_proof, Verified};
 use std::{collections::BTreeSet, str::FromStr};
+use icsxx_ethereum::client_message::{ClientMessage, Misbehaviour};
 
 /*
 // version info for migration info
@@ -104,7 +105,7 @@ pub fn instantiate(
 
 	let consensys_state_update = ConsensusUpdateResult::Single(consensus_state);
 
-	let _ = store_client_and_consensus_states_2(&mut ctx, client_id.clone(), client_state, consensys_state_update, _msg.checksum)?;
+	let _ = store_client_and_consensus_states_with_checksum(&mut ctx, client_id.clone(), client_state, consensys_state_update, _msg.checksum)?;
 	
 	Ok(Response::default())
 }
@@ -116,7 +117,7 @@ pub fn sudo(
 	let client = EthereumClient::<HostFunctions>::default();
 	let mut ctx = Context::<HostFunctions>::new(deps, env);
 	let client_id = ClientId::from_str("08-wasm-0").expect("client id is valid");
-	let data = process_message(msg, client, &mut ctx, client_id)?; //TODO
+	let data = process_message(msg, client, &mut ctx, client_id)?;
 	let mut response = Response::default();
 	response.data = Some(data);
 	Ok(response)
@@ -412,7 +413,7 @@ where
 	Ok(to_binary(&ContractResult::success()))
 }
 
-fn store_client_and_consensus_states_2<H>(
+fn store_client_and_consensus_states_with_checksum<H>(
 	ctx: &mut Context<H>,
 	client_id: ClientId,
 	client_state: ClientState<H>,
@@ -423,7 +424,7 @@ where
 	H: Clone + Eq + Send + Sync + Debug + Default + 'static,
 {
 	let height = client_state.latest_height();
-	log!(ctx, "store_client_and_consensus_states_2 Storing consensus state: {:?}", height);
+	log!(ctx, "store_client_and_consensus_states_with_checksum. Storing consensus state: {:?}", height);
 	let consensus_states = match consensus_update {
 		ConsensusUpdateResult::Single(cs) => {
 			vec![(height, cs)]
@@ -438,7 +439,7 @@ where
 	}
 
 	log!(ctx, "Storing client state with height: {:?}", height);
-	ctx.store_client_state_2(client_id.clone(), client_state, checksum)
+	ctx.store_client_state_with_checksum(client_id.clone(), client_state, checksum)
 		.map_err(|e| ContractError::Client(e.to_string()))?;
 
 	ctx.store_update_time(client_id.clone(), height, ctx.host_timestamp())
@@ -449,8 +450,6 @@ where
 	Ok(to_binary(&ContractResult::success()))
 }
 
-
-use icsxx_ethereum::client_message::{ClientMessage, Misbehaviour};
 fn verify_client_message(
 	client_message: ClientMessage,
 ) -> Result<(), ()> {

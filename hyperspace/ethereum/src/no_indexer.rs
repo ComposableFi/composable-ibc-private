@@ -747,7 +747,7 @@ impl IbcProvider for EthereumClient {
 						ClientError::Other(format!("failed to get transaction: {}", err))
 					})?
 					.ok_or_else(|| {
-						ClientError::Other(format!("transaction not found 12: {}", tx_hash))
+						ClientError::Other(format!("transaction not found query_client_state: {}", tx_hash))
 					})?;
 
 				let Token::Array(batch_calldata) =
