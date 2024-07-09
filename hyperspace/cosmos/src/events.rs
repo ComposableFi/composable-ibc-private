@@ -424,6 +424,7 @@ pub fn client_extract_attributes_from_tx(
 				match r {
 					Ok(r) => attr.consensus_height = r,
 					Err(e) => {
+						//skip error. This is a workaround for the fact that the height is not always present in the event and is just a empty string
 					},
 				}
 			},
