@@ -426,8 +426,7 @@ where
 
 			if update_type == UpdateType::Mandatory || height == max_event_height {
 				// TODO: implement mock ZK prover mode
-				// if mock_zk_prover {
-				if true {
+				if mock_zk_prover {
 					let mut zk_proover = self.mock_zk_prover.lock().await;
 					zk_proover.request(height);
 					is_request_ready = zk_proover.poll(height);
@@ -1281,7 +1280,6 @@ where
 			}
 		}
 
-		println!("client_id : {:?}", client_id);
 		let query_update = Query::eq("update_client.client_id", client_id.to_string())
 		.and_eq("update_client.consensus_heights", "".to_string());
 		for query_str in [query_update] {
