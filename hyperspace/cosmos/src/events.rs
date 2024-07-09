@@ -105,13 +105,8 @@ pub fn ibc_event_try_from_abci_event(
 			create_client_try_from_abci_event(abci_event, height).map_err(IbcEventError::client)?,
 		)),
 		Ok(IbcEventType::UpdateClient) => {
-			let ret = update_client_try_from_abci_event(abci_event, height).map_err(IbcEventError::client);
-			println!("ret: {:?}", ret);
-			if ret.is_err() {
-				log::error!(target: "hyperspace", "update_client_try_from_abci_event result: {:?}", ret);
-			}
 			return Ok(IbcEvent::UpdateClient(
-				ret?
+				update_client_try_from_abci_event(abci_event, height).map_err(IbcEventError::client)?
 			))
 		},
 		Ok(IbcEventType::UpdateClientProposal) => Ok(IbcEvent::UpdateClientProposal(
@@ -415,7 +410,6 @@ pub fn client_extract_attributes_from_tx(
 	for tag in &event.attributes {
 		let key = tag.key.as_str();
 		let value = tag.value.as_str();
-		// println!("client_extract_attributes_from_tx: key: {}, value: {}", key, value);
 		match key {
 			client_events::CLIENT_ID_ATTRIBUTE_KEY =>
 				attr.client_id = value.parse().map_err(ClientError::invalid_client_identifier)?,
