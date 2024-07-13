@@ -84,8 +84,8 @@ pub async fn create_clients(
 
 	let msg = Any { type_url: msg.type_url(), value: msg.encode_vec() };
 
-	let tx_id = chain_a.submit(vec![msg]).await.expect("Failed to submit create client message 1");
-	let client_id_b_on_a = chain_a.query_client_id_from_tx_hash(tx_id).await.expect("Failed to query client id from tx hash 1");
+	let tx_id = chain_a.submit(vec![msg]).await?;
+	let client_id_b_on_a = chain_a.query_client_id_from_tx_hash(tx_id).await?;
 	chain_a.set_client_id(client_id_b_on_a.clone());
 
 	let msg = MsgCreateAnyClient::<LocalClientTypes> {

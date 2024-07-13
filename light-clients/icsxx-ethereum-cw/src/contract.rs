@@ -260,7 +260,7 @@ fn process_message(
 
 #[cfg_attr(not(feature = "library"), entry_point)]
 pub fn query(deps: Deps, env: Env, msg: QueryMsg) -> StdResult<Binary> {
-	let _client_id = ClientId::from_str("08-wasm-0").expect("client id is valid");
+	let client_id = ClientId::from_str("08-wasm-0").expect("client id is valid");
 	match msg {
 		QueryMsg::ClientTypeMsg(_) => unimplemented!("ClientTypeMsg"),
 		QueryMsg::GetLatestHeightsMsg(_) => unimplemented!("GetLatestHeightsMsg"),
@@ -322,7 +322,6 @@ pub fn query(deps: Deps, env: Env, msg: QueryMsg) -> StdResult<Binary> {
 					return to_binary(&QueryResponse::success().status("Expired".to_string()))
 				};
 				if client_state.expired(duration_since_last_update) {
-					//log that the client is expired
 					(|| {
 						deps.api.debug(&format!(
 							"Client {client_id} is expired at height {height}",
@@ -335,8 +334,6 @@ pub fn query(deps: Deps, env: Env, msg: QueryMsg) -> StdResult<Binary> {
 			}
 		},
 		QueryMsg::CheckForMisbehaviour(msg) => {
-			let client_id = ClientId::from_str("08-wasm-0").expect("client id is valid");
-
 			let client = EthereumClient::<HostFunctions>::default();
 			let client_state =
 				get_client_state::<HostFunctions>(client_id.clone(), deps).map_err(|e| ContractError::Client(e.to_string()))?;

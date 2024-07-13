@@ -231,7 +231,7 @@ where
 	) -> Result<(), Error> {
 		log!(self, "in client : [store_client_state]");
 		let client_states = ReadonlyClientStates::new(self.storage());
-		let vec1 = Self::encode_client_state_with_checksum(client_state, vec![], check_sum)?;
+		let vec1 = Self::encode_client_state_with_checksum(client_state, check_sum)?;
 		// log!(self, "in cliden : [store_client_state] >> wasm client state (raw)");
 		let mut client_state_storage = ClientStates::new(self.storage_mut());
 		client_state_storage.insert(vec1);
@@ -358,30 +358,16 @@ impl<'a, H: Clone> Context<'a, H> {
 		client_state: ClientState<H>,
 		encoded_wasm_client_state: Vec<u8>,
 	) -> Result<Vec<u8>, Error> {
-		let mut wasm_client_state ;
-		if encoded_wasm_client_state.is_empty() {
-			let any = client_state.to_any();
-			wasm_client_state =
-				ics08_wasm::client_state::ClientState::<FakeInner, FakeInner, FakeInner> {
-					data: any.encode_to_vec(),
-					latest_height: client_state.latest_height(),
-					inner: Box::new(FakeInner),
-					_phantom: Default::default(),
-					checksum: Default::default(),
-				};
-		}
-		else{
-			let any = Any::decode(&*encoded_wasm_client_state).map_err(Error::decode)?;
-			wasm_client_state =
-			ics08_wasm::client_state::ClientState::<FakeInner, FakeInner, FakeInner>::decode_vec(
-				&any.value,
-			)
-			.map_err(|e| {
-				Error::implementation_specific(format!(
-					"[client_state]: error decoding client state bytes to WasmConsensusState {e}"
-				))
-			})?;
-		}
+		let any = Any::decode(&*encoded_wasm_client_state).map_err(Error::decode)?;
+		let mut wasm_client_state =
+		ics08_wasm::client_state::ClientState::<FakeInner, FakeInner, FakeInner>::decode_vec(
+			&any.value,
+		)
+		.map_err(|e| {
+			Error::implementation_specific(format!(
+				"[client_state]: error decoding client state bytes to WasmConsensusState {e}"
+			))
+		})?;
 		
 		wasm_client_state.data = client_state.to_any().encode_to_vec();
 		wasm_client_state.latest_height = client_state.latest_height();
@@ -391,35 +377,17 @@ impl<'a, H: Clone> Context<'a, H> {
 
 	pub fn encode_client_state_with_checksum(
 		client_state: ClientState<H>,
-		encoded_wasm_client_state: Vec<u8>,
 		check_sum: Vec<u8>,
 	) -> Result<Vec<u8>, Error> {
-		let mut wasm_client_state ;
-		if encoded_wasm_client_state.is_empty() {
-			let any = client_state.to_any();
-			// let inner_client_state = client_state.inner;
-			wasm_client_state =
-				ics08_wasm::client_state::ClientState::<FakeInner, FakeInner, FakeInner> {
-					data: any.encode_to_vec(),
-					latest_height: client_state.latest_height(),
-					inner: Box::new(FakeInner),
-					_phantom: Default::default(),
-					checksum: check_sum,
-				};
-		}
-		else{
-			let any = Any::decode(&*encoded_wasm_client_state).map_err(Error::decode)?;
-			wasm_client_state =
-			ics08_wasm::client_state::ClientState::<FakeInner, FakeInner, FakeInner>::decode_vec(
-				&any.value,
-			)
-			.map_err(|e| {
-				Error::implementation_specific(format!(
-					"[client_state]: error decoding client state bytes to WasmConsensusState {e}"
-				))
-			})?;
-		}
-		
+		let any = client_state.to_any();
+		let mut wasm_client_state =
+		ics08_wasm::client_state::ClientState::<FakeInner, FakeInner, FakeInner> {
+			data: any.encode_to_vec(),
+			latest_height: client_state.latest_height(),
+			inner: Box::new(FakeInner),
+			_phantom: Default::default(),
+			checksum: check_sum,
+		};
 		wasm_client_state.data = client_state.to_any().encode_to_vec();
 		wasm_client_state.latest_height = client_state.latest_height();
 		let vec1 = wasm_client_state.to_any().encode_to_vec();
