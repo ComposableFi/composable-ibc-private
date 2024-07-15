@@ -267,7 +267,7 @@ pub fn query(deps: Deps, env: Env, msg: QueryMsg) -> StdResult<Binary> {
 		QueryMsg::ExportMetadata(ExportMetadataMsg {}) =>
 			to_binary(&QueryResponse::success().genesis_metadata(None)),
 		QueryMsg::Status(StatusMsg {}) => {
-			let client_id = ClientId::from_str("00-unknown-0").unwrap(); //? why is this hardcoded
+			let client_id = ClientId::from_str("08-wasm-0").unwrap(); //? why is this hardcoded
 			let client_state = match get_client_state::<HostFunctions>(client_id.clone(), deps) {
 				Ok(client_state) => client_state,
 				Err(_) => return to_binary(&QueryResponse::success().status("Unknown".to_string())),
@@ -305,11 +305,8 @@ pub fn query(deps: Deps, env: Env, msg: QueryMsg) -> StdResult<Binary> {
 						},
 					};
 				
-				let ten_seconds = 10 * 1_000_000_000; //dirty fix to add 10 sec to the timestamp because env block time 
-				//nanos by some reason earlyer for few nanos then last update time. 
-				//at least with this hack checked that the client is not expired and it works.
 				let mut host_timestamp =
-					Timestamp::from_nanoseconds(env.block.time.nanos() + ten_seconds).expect("invalid timestamp");
+					Timestamp::from_nanoseconds(env.block.time.nanos()).expect("invalid timestamp");
 			
 				let Some(duration_since_last_update) =
 					host_timestamp.duration_since(&last_update_time)
