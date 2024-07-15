@@ -806,6 +806,8 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	.await;
 	handle.abort();
 
+	log::info!(target: "hyperspace", "✅ assert_send_transfer ✅ passed");
+
 	// assert_eq!(query_fee_collector_balance(&chain_a, &asset_id_native_a).await, 0u32.into());
 	//
 	// // Run tests sequentially
@@ -874,6 +876,8 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	)
 	.await;
 
+	log::info!(target: "hyperspace", "✅ chain_b, chain_a ibc_messaging_packet_height_timeout_with_connection_delay ✅ passed.");
+
 	// timeouts + connection delay
 	ibc_messaging_packet_height_timeout_with_connection_delay_native(
 		&mut chain_a,
@@ -885,6 +889,8 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	)
 	.await;
 
+	log::info!(target: "hyperspace", "✅ chain_a, chain_b ibc_messaging_packet_height_timeout_with_connection_delay_native ✅ passed.");
+
 	ibc_messaging_packet_height_timeout_with_connection_delay(
 		&mut chain_a,
 		&mut chain_b,
@@ -894,6 +900,8 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 		Some(FEE_PERCENTAGE),
 	)
 	.await;
+
+	log::info!(target: "hyperspace", "✅ chain_a, chain_b ibc_messaging_packet_height_timeout_with_connection_delay ✅ passed.");
 
 	ibc_messaging_packet_height_timeout_with_connection_delay(
 		&mut chain_a,
@@ -905,6 +913,8 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	)
 	.await;
 
+	log::info!(target: "hyperspace", "✅ chain_a, chain_b ibc_messaging_packet_height_timeout_with_connection_delay ✅ passed.");
+
 	ibc_messaging_packet_timestamp_timeout_with_connection_delay(
 		&mut chain_b,
 		&mut chain_a,
@@ -915,6 +925,8 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	)
 	.await;
 
+	log::info!(target: "hyperspace", "✅ chain_b, chain_a ibc_messaging_packet_timestamp_timeout_with_connection_delay ✅ passed.");
+
 	ibc_messaging_packet_timestamp_timeout_with_connection_delay_native(
 		&mut chain_a,
 		&mut chain_b,
@@ -924,6 +936,10 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 		Some(FEE_PERCENTAGE),
 	)
 	.await;
+
+	log::info!(target: "hyperspace", "✅ chain_a, chain_b ibc_messaging_packet_timestamp_timeout_with_connection_delay_native ✅ passed.");
+
+	
 
 	/*
 	// channel closing semantics
