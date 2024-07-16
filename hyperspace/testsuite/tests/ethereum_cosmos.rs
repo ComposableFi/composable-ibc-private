@@ -292,7 +292,8 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 				deploy.client.clone(),
 				1,
 				FEE_PERCENTAGE,
-				FEE_COLLECTOR,
+				// FEE_COLLECTOR,
+				None
 			)
 			.await
 			.unwrap();

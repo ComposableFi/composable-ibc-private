@@ -1396,7 +1396,7 @@ pub async fn deploy_transfer_module<M: Middleware, S: Signer>(
 	client: Arc<SignerMiddleware<M, S>>,
 	min_timeout_timestamp: u64,
 	fee_percentage: u32,
-	fee_collector: Address,
+	fee_collector: Option<Address>,
 ) -> Result<
 	(
 		ContractInstance<Arc<SignerMiddleware<M, S>>, SignerMiddleware<M, S>>,
@@ -1450,6 +1450,24 @@ pub async fn deploy_transfer_module<M: Middleware, S: Signer>(
 
 	yui_ibc.ibc_transfer_diamond = Some(ibc_transfer_diamond.clone());
 	yui_ibc.ibc_transfer_facets = ibc_transfer_facets.clone();
+
+	let fee_collector = match fee_collector{
+		Some(fee_collector) => {
+			fee_collector
+		}
+		None => {
+			log::error!("Fee collector not provided, deploying FeeCollector contract");
+			log::error!("ibc_core_diamond_address: {:?}", ibc_core_diamond_address);
+			log::error!("bank_diamond: {:?}", bank_diamond.address());
+			log::error!("ibc_transfer_diamond: {:?}", ibc_transfer_diamond.address());
+			log::error!("address: {:?}", client.address());
+			let project_output_apps = compile_yui(&yui_solidity_path, "contracts/apps");
+			let construct = (ibc_transfer_diamond.clone().address(), ibc_transfer_diamond.clone().address());
+			let fee_collector =
+				deploy_contract("FeeCollector", &[&project_output_apps], construct, client.clone()).await;
+			fee_collector.address()
+		}
+	};
 	let method = yui_ibc.method_diamond::<_, ()>(
 		"init",
 		(
