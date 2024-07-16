@@ -1456,11 +1456,6 @@ pub async fn deploy_transfer_module<M: Middleware, S: Signer>(
 			fee_collector
 		}
 		None => {
-			log::error!("Fee collector not provided, deploying FeeCollector contract");
-			log::error!("ibc_core_diamond_address: {:?}", ibc_core_diamond_address);
-			log::error!("bank_diamond: {:?}", bank_diamond.address());
-			log::error!("ibc_transfer_diamond: {:?}", ibc_transfer_diamond.address());
-			log::error!("address: {:?}", client.address());
 			let project_output_apps = compile_yui(&yui_solidity_path, "contracts/apps");
 			let construct = (ibc_transfer_diamond.clone().address(), ibc_transfer_diamond.clone().address());
 			let fee_collector =
