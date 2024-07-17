@@ -336,14 +336,14 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 			)
 			.await;
 
-			// let method = yui_ibc
-			// 	.method_diamond::<_, ()>(
-			// 		"whitelistToken",
-			// 		(erc20_token.address(), "TST".to_string()),
-			// 		ContractName::BankDiamond,
-			// 	)
-			// 	.unwrap();
-			// send_retrying(&method).await.unwrap();
+			let method = yui_ibc
+				.method_diamond::<_, ()>(
+					"whitelistToken",
+					(erc20_token.address(), "TST".to_string(), true),
+					ContractName::BankDiamond,
+				)
+				.unwrap();
+			send_retrying(&method).await.unwrap();
 		}
 
 		// yui_ibc = hyperspace_ethereum::utils::deploy_governance(
@@ -728,7 +728,7 @@ async fn test_decode_u256() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 10)]
 #[ignore]
 async fn decode_yui_error() {
-	let error = "08c379a00000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000008f6661696c656420746f2076657269667920636f6e73656e737573207374617465207265766973696f6e5f6865696768743a20353470726f6f6648656967687420726576206e756d6265723a2031636c69656e745f69643a2030372d74656e6465726d696e742d3070726f6f664865696768743a20343570726f6f6648656967687420726576206e756d6265723a20310000000000000000000000000000000000";
+	let error = "08c379a00000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000000b6469646e27742073656e64000000000000000000000000000000000000000000";
 	let error = hex::decode(error).unwrap();
 	let s = String::from_utf8_lossy(&error);
 	println!("s: {:?}", s);
@@ -889,6 +889,7 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 		Some(FEE_PERCENTAGE),
 	)
 	.await;
+
 
 	log::info!(target: "hyperspace", "✅ chain_a, chain_b ibc_messaging_packet_height_timeout_with_connection_delay_native ✅ passed.");
 
