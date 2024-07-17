@@ -1211,7 +1211,6 @@ impl Chain for EthereumClient {
 	}
 
 	async fn is_acceptable_packet(&self, packet: &Packet) -> bool {
-		return true;
 		if let Ok(transfer_data) = serde_json::from_slice::<PacketData>(&packet.data) {
 			let amount = transfer_data.token.amount.as_u256().as_u128();
 			let price_usd =
