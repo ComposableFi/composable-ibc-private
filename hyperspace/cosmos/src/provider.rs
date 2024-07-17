@@ -194,7 +194,7 @@ where
 		let str_hash = hex::encode(latest_trusted_header_hash);
 
 		let max_timeout_proof_height =
-			query_maximum_height_for_timeout_proofs(self, counterparty).await;
+			query_maximum_height_for_timeout_proofs(counterparty, self).await;
 
 		if let Some(h) = max_timeout_proof_height {
 			log::info!(target: "hyperspace_cosmos", "Max timeout proof height: {:?}", h);
