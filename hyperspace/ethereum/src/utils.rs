@@ -828,7 +828,7 @@ pub async fn deploy_contract<M, T>(
 	name: &str,
 	artifacts: &[&ProjectCompileOutput],
 	constructor_args: T,
-	client: Arc<M>,
+	client: Arc<M>
 ) -> ContractInstance<Arc<M>, M>
 where
 	M: Middleware,
@@ -847,6 +847,40 @@ where
 	let (contract, receipt) = deploy_retrying(deployer).await.unwrap();
 	info!("Deployed contract {} ({:?}), estimated gas price: {}", name, contract.address(), gas);
 	handle_gas_usage(&receipt);
+	contract
+}
+
+pub async fn deploy_contract_and_call<M, T, TT>(
+	name: &str,
+	artifacts: &[&ProjectCompileOutput],
+	constructor_args: T,
+	client: Arc<M>,
+	method: String,
+	args: TT,
+) -> ContractInstance<Arc<M>, M>
+where
+	M: Middleware,
+	T: Tokenize + std::fmt::Debug + Clone,
+	TT: Tokenize + std::fmt::Debug + Clone,
+{
+	info!("Deploying contract {} with args {:?}", name, constructor_args);
+	let contract = artifacts.into_iter().filter_map(|x| x.find_first(name)).next().unwrap();
+	let (abi, bytecode, _) = contract.clone().into_parts();
+	let mut factory = ContractFactory::new(
+		abi.unwrap(),
+		bytecode.expect(&format!("{name} bytecode not found")),
+		client.clone(),
+	);
+	let deployer = factory.deploy(constructor_args).unwrap();
+	let gas = client.estimate_gas(&deployer.tx, None).await.unwrap();
+	let (contract, receipt) = deploy_retrying(deployer).await.unwrap();
+	info!("Deployed contract {} ({:?}), estimated gas price: {}", name, contract.address(), gas);
+	handle_gas_usage(&receipt);
+
+	let method = contract.method::<_, bool>(method.as_str(), args).expect("method not found");
+	// let _x = send_retrying(&method).await.unwrap();
+	let result  = method.call().await.unwrap_contract_error();
+	assert_eq!(result, true);
 	contract
 }
 
