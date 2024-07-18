@@ -38,14 +38,10 @@ use hyperspace_cosmos::{
 };
 use hyperspace_ethereum::{
 	client::{ClientError, EthereumClient},
-	config::{ContractName, ContractName::ICS20Bank},
-	ibc_provider,
-	ibc_provider::PublicKeyData,
-	mock::{
-		utils,
-		utils::{hyperspace_ethereum_client_fixture, ETH_NODE_PORT, USE_GETH},
-	},
-	utils::{compile_yui, deploy_contract, send_retrying, DeployYuiIbc, ProviderImpl},
+	config::ContractName::{self, ICS20Bank},
+	ibc_provider::{self, PublicKeyData},
+	mock::utils::{self, hyperspace_ethereum_client_fixture, ETH_NODE_PORT, USE_GETH},
+	utils::{compile_yui, deploy_contract, deploy_contract_and_call, send_retrying, DeployYuiIbc, ProviderImpl},
 	yui_types::IntoToken,
 };
 use hyperspace_primitives::{
@@ -306,6 +302,7 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 		} = deploy;
 		let tendermint_address = yui_ibc.tendermint_diamond.as_ref().map(|x| x.address()).unwrap();
 
+		let need_give_allowance_to_bank = bank_diamond.address();
 		info!(target: "hyperspace", "Deployed diamond: {:?}, tendermint client: {:?}, bank: {:?}", yui_ibc.ibc_core_diamond.address(), tendermint_client.address(), bank_diamond.address());
 		info!(target: "hyperspace", "Using addr = {:?}", deploy.client.address());
 		yui_ibc.ibc_transfer_diamond = Some(ibc_transfer_diamond);
@@ -324,26 +321,44 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 			.await
 			.unwrap();
 
+		println!("TST addr: {:?}", addr);
+
 		if addr == Address::zero() {
 			let client = deploy.client.clone();
 			let path = utils::yui_ibc_solidity_path();
 			let project_output = compile_yui(&path, "contracts/apps/20-transfer");
-			let erc20_token = deploy_contract(
+			let args = (Token::Address(need_give_allowance_to_bank), Token::Uint(5000.into()));
+			let erc20_token = deploy_contract_and_call(
 				"ERC20Token",
 				&[&project_output],
 				("Test Token".to_string(), "TST".to_string(), 10000u32, 0u8),
 				client,
+				"approve".to_string(),
+				args
 			)
 			.await;
 
 			let method = yui_ibc
 				.method_diamond::<_, ()>(
 					"whitelistToken",
-					(erc20_token.address(), "TST".to_string(), true),
+					(erc20_token.address(), "TST".to_string(), false),
 					ContractName::BankDiamond,
 				)
 				.unwrap();
 			send_retrying(&method).await.unwrap();
+
+			let addr = yui_ibc
+			.method_diamond::<_, Address>(
+				"queryTokenContractFromDenom",
+				"TST".to_string(),
+				ContractName::BankDiamond,
+			)
+			.unwrap()
+			.call()
+			.await
+			.unwrap();
+			
+			assert_eq!(erc20_token.address(), addr);
 		}
 
 		// yui_ibc = hyperspace_ethereum::utils::deploy_governance(
