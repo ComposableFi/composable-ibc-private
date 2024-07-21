@@ -335,14 +335,14 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 			)
 			.await;
 
-			let method = yui_ibc
-				.method_diamond::<_, ()>(
-					"whitelistToken",
-					(erc20_token.address(), "TST".to_string()),
-					ContractName::BankDiamond,
-				)
-				.unwrap();
-			send_retrying(&method).await.unwrap();
+			// let method = yui_ibc
+			// 	.method_diamond::<_, ()>(
+			// 		"whitelistToken",
+			// 		(erc20_token.address(), "TST".to_string()),
+			// 		ContractName::BankDiamond,
+			// 	)
+			// 	.unwrap();
+			// send_retrying(&method).await.unwrap();
 		}
 
 		// yui_ibc = hyperspace_ethereum::utils::deploy_governance(
@@ -398,18 +398,18 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 	let db_url = config_a.indexer_pg_url.clone();
 	let redis_url = config_a.indexer_redis_url.clone();
 	let indexer_handle = tokio::spawn(async move {
-		indexer::run_indexer(db_url, redis_url, config_a.ibc_core_diamond_address).await;
+		// indexer::run_indexer(db_url, redis_url, config_a.ibc_core_diamond_address).await;
 	});
 
 	let mut config_b = CosmosClientConfig {
 		name: "centauri".to_string(),
 		rpc_url: args.chain_b.clone().parse().unwrap(),
-		grpc_url: Some(args.cosmos_grpc.clone().parse().unwrap()),
+		grpc_url: Some("http://127.0.0.1:9090".to_string().clone().parse().unwrap()),
 		websocket_url: Some(args.cosmos_ws.clone().parse().unwrap()),
 		chain_id: "centauri-1".to_string(),
 		client_id: None,
 		connection_id: None,
-		account_prefix: "centauri".to_string(),
+		account_prefix: "pica".to_string(),
 		fee_denom: "pica".to_string(),
 		fee_amount: "4000".to_string(),
 		gas_limit: (i64::MAX - 1) as u64,
@@ -437,7 +437,9 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 		signed_message_len_2: 111 + 9,
 		tester_accounts: vec![],
 	};
+	println!("config_b: {:?}", config_b);
 	let chain_b = CosmosClient::<()>::new(config_b.clone()).await.unwrap();
+	
 
 	let wasm_data = tokio::fs::read(&args.wasm_path).await.expect("Failed to read wasm file");
 	let code_id = match chain_b.upload_wasm(wasm_data.clone()).await {
