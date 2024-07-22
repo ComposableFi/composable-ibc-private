@@ -398,7 +398,7 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 	let db_url = config_a.indexer_pg_url.clone();
 	let redis_url = config_a.indexer_redis_url.clone();
 	let indexer_handle = tokio::spawn(async move {
-		// indexer::run_indexer(db_url, redis_url, config_a.ibc_core_diamond_address).await;
+		indexer::run_indexer(db_url, redis_url, config_a.ibc_core_diamond_address).await;
 	});
 
 	let mut config_b = CosmosClientConfig {
