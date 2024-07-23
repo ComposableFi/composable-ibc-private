@@ -1130,7 +1130,7 @@ pub fn filter_events_by_ids_strict(
 		if let Some(id) = &_connection_ids.1 {
 			connection_ids.push(id);
 		}
-		let ret = packet
+		packet
 		.connection_id
 			.as_ref()
 			.map(|id| connection_ids.contains(&id))
@@ -1139,15 +1139,7 @@ pub fn filter_events_by_ids_strict(
 				.counterparty_connection_id
 				.as_ref()
 				.map(|id| connection_ids.contains(&id))
-				.unwrap_or(false);
-		if !ret {
-			log::error!(target: "hyperspace_cosmos", "filter_events_by_ids_strict");
-			log::error!(target: "hyperspace_cosmos", "Filtered out connection: {:?}", packet);
-			log::error!(target: "hyperspace_cosmos", "client_ids: {:?}", client_ids);
-			log::error!(target: "hyperspace_cosmos", "channel_and_port_ids: {:?}", channel_and_port_ids);
-			log::error!(target: "hyperspace", "filter_events_by_ids: {:?}", ev);
-		}
-		ret
+				.unwrap_or(false)?
 	};
 	let filter_channel_attributes = |packet: &ChannelAttributes| {
 		let mut channel_ids = vec![];
@@ -1157,20 +1149,12 @@ pub fn filter_events_by_ids_strict(
 		if let Some((channel_id, _)) = &channel_and_port_ids.1 {
 			channel_ids.push(channel_id);
 		}
-		let ret = packet.channel_id.as_ref().map(|id| channel_ids.contains(&id)).unwrap_or(false) ||
+		packet.channel_id.as_ref().map(|id| channel_ids.contains(&id)).unwrap_or(false) ||
 			packet
 				.counterparty_channel_id
 				.as_ref()
 				.map(|id| channel_ids.contains(&id))
-				.unwrap_or(false);
-		if !ret {
-			log::error!(target: "hyperspace_cosmos", "filter_events_by_ids_strict");
-			log::error!(target: "hyperspace_cosmos", "Filtered out channel: {:?}", packet);
-			log::error!(target: "hyperspace_cosmos", "client_ids: {:?}", client_ids);
-			log::error!(target: "hyperspace_cosmos", "channel_and_port_ids: {:?}", channel_and_port_ids);
-			log::error!(target: "hyperspace", "filter_events_by_ids: {:?}", ev);
-		}
-		ret
+				.unwrap_or(false)?
 	};
 
 	let v = match ev.clone() {

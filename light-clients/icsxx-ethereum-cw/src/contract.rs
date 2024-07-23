@@ -294,10 +294,9 @@ pub fn query(deps: Deps, env: Env, msg: QueryMsg) -> StdResult<Binary> {
 						},
 					};
 
-				let ten_sec_in_nanos = 10_000_000_000;
 
 				let host_timestamp =
-					Timestamp::from_nanoseconds(env.block.time.nanos() + ten_sec_in_nanos).expect("invalid timestamp");
+					Timestamp::from_nanoseconds(env.block.time.nanos()).expect("invalid timestamp");
 
 				let Some(duration_since_last_update) =
 					host_timestamp.duration_since(&last_update_time)

@@ -36,6 +36,7 @@ use hyperspace_cosmos::{
 	client::{CosmosClient, CosmosClientConfig},
 	eth_zk_utils::{CreateProofInput, ZKProver},
 };
+use ibc::core::ics24_host::identifier::ClientId;
 use hyperspace_ethereum::{
 	client::{ClientError, EthereumClient},
 	config::{ContractName, ContractName::ICS20Bank},
@@ -401,7 +402,7 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 		indexer::run_indexer(db_url, redis_url, config_a.ibc_core_diamond_address).await;
 	});	
 
-	use ibc::core::ics24_host::identifier::ClientId;
+	
 
 	let mut config_b = CosmosClientConfig {
 		name: "centauri".to_string(),
@@ -439,7 +440,6 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 		signed_message_len_2: 111 + 9,
 		tester_accounts: vec![],
 	};
-	println!("config_b: {:?}", config_b);
 	let chain_b = CosmosClient::<()>::new(config_b.clone()).await.unwrap();
 	
 
