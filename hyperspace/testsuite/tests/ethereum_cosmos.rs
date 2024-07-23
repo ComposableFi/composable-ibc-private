@@ -288,8 +288,7 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 				deploy.client.clone(),
 				1,
 				FEE_PERCENTAGE,
-				// FEE_COLLECTOR,
-				None
+				None //need to pass the fee collector address as None so it will be deployed automatically and used for the fee collection in yui ibc contracts
 			)
 			.await
 			.unwrap();
@@ -320,8 +319,6 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 			.call()
 			.await
 			.unwrap();
-
-		println!("TST addr: {:?}", addr);
 
 		if addr == Address::zero() {
 			let client = deploy.client.clone();
@@ -417,10 +414,6 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 		indexer::run_indexer(db_url, redis_url, config_a.ibc_core_diamond_address).await;
 	});
 	
-	println!("args.chain_b: {:?}", args.chain_b);
-	println!("cosmos_grpc: {:?}", args.cosmos_grpc);
-	println!("cosmos_ws: {:?}", args.cosmos_ws);
-	// panic!("stop");
 	use ibc::core::ics24_host::identifier::ClientId;
 	let mut config_b = CosmosClientConfig {
 		name: "centauri".to_string(),

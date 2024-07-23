@@ -397,7 +397,6 @@ impl TryFrom<UpdateStateOnMisbehaviourMsgRaw> for UpdateStateOnMisbehaviourMsg {
 
 #[cw_serde]
 pub struct UpdateStateMsgRaw {
-	// pub client_state: ClientState<FakeInner>,
 	pub client_message: ClientMessageRaw,
 }
 

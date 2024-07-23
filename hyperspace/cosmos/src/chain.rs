@@ -143,11 +143,6 @@ where
 	}
 
 	async fn submit(&self, messages: Vec<Any>) -> Result<Self::TransactionId, Error> {
-		// println!("submitting messages: {:?}", messages);
-		for i in messages.iter() {
-			println!("message type_url: {:?}", i.type_url);
-			// println!("message value: {:?}", i.value);
-		}
 		let hash = self.submit_call(messages).await?;
 		log::debug!(target: "hyperspace_cosmos", "Submitted. Tx hash: {}", hash);
 		Ok(Self::TransactionId { hash })

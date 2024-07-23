@@ -19,7 +19,7 @@ use crate::{
 	log,
 	msg::{
 		CheckForMisbehaviourMsg, CheckSubstituteAndUpdateStateMsg, ContractResult, SudoMsg as ExecuteMsg,
-		ExportMetadataMsg, /* InstantiateMsg, */ QueryMsg, QueryResponse, StatusMsg, UpdateStateMsg,
+		ExportMetadataMsg, QueryMsg, QueryResponse, StatusMsg, UpdateStateMsg,
 		UpdateStateOnMisbehaviourMsg, VerifyClientMessage, VerifyMembershipMsg,
 		VerifyNonMembershipMsg, VerifyUpgradeAndUpdateStateMsg,
 	},
@@ -85,7 +85,6 @@ pub fn instantiate(
 	deps: DepsMut,
 	env: Env,
 	_info: MessageInfo,
-	// _msg: InstantiateMsg,
 	_msg: InstantiateMessage,
 ) -> Result<Response, ContractError> {
 

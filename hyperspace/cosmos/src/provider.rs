@@ -1296,7 +1296,6 @@ where
 				.map_err(|e| Error::RpcError(format!("{e:?}")))?;
 
 			for tx in response.txs {
-				// println!("tx : {:?}", tx);
 				for ev in &tx.tx_result.events {
 					let height = tx.height.value();
 					println!("new height : {:?}", height);

@@ -198,7 +198,7 @@ pub fn check_substitute_and_update_state<H: HostFunctionsProvider + 'static>(
 
 	let mut process_states = ProcessedStates::new(ctx.storage_mut());
 	let substitute_processed_time =
-		process_states.get_processed_time(height, SUBSTITUTE_PREFIX_STR.to_string().as_str()).unwrap();
+		process_states.get_processed_time(height, SUBSTITUTE_PREFIX_STR).unwrap();
 	let substitute_processed_height =
 		process_states.get_processed_height(height, SUBSTITUTE_PREFIX_STR).unwrap();
 	let substitute_iteration_key =

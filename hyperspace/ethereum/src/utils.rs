@@ -878,7 +878,6 @@ where
 	handle_gas_usage(&receipt);
 
 	let method = contract.method::<_, bool>(method.as_str(), args).expect("method not found");
-	// let _x = send_retrying(&method).await.unwrap();
 	let result  = method.call().await.unwrap_contract_error();
 	assert_eq!(result, true);
 	contract

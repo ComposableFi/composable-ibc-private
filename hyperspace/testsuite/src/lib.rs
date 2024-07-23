@@ -435,10 +435,6 @@ async fn send_packet_and_assert_height_timeout<A, B>(
 		assert!(balance_after_timeout.as_u256().as_u128() > initial_balance - half_sent);
 	} else {
 		assert!(balance_after_timeout.as_u256().as_u128() != initial_balance);
-		log::info!(target: "hyperspace", "initial_balance: {:?}", initial_balance);
-		log::info!(target: "hyperspace", "balance_after_timeout: {:?}", balance_after_timeout);
-		log::info!(target: "hyperspace", "fee_percentage: {:?}", fee_percentage);
-		log::info!(target: "hyperspace", "fee_amount: {:?}", fee_amount);
 
 		let dif = initial_balance - balance_after_timeout.as_u256().as_u128();
 		//if diff is less then 30000, it is just the tx fee. so we can ignore the difference.

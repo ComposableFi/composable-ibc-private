@@ -217,7 +217,6 @@ where
 			client_state.latest_height()
 		);
 		let vec1 = Self::encode_client_state(client_state, data)?;
-		// log!(self, "in cliden : [store_client_state] >> wasm client state (raw)");
 		let mut client_state_storage = ClientStates::new(self.storage_mut());
 		client_state_storage.insert(vec1);
 		Ok(())
@@ -397,7 +396,6 @@ impl<'a, H: Clone> Context<'a, H> {
 	pub fn encode_consensus_state(consensus_state: ConsensusState) -> Vec<u8> {
 		let wasm_consensus_state = ics08_wasm::consensus_state::ConsensusState {
 			data: consensus_state.to_any().encode_to_vec(),
-			// timestamp: consensus_state.timestamp().nanoseconds(),
 			inner: Box::new(FakeInner),
 		};
 		wasm_consensus_state.to_any().encode_to_vec()

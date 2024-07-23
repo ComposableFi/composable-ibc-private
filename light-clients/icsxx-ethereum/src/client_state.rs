@@ -91,7 +91,7 @@ impl<H: Clone> ClientState<H> {
 
 impl<H> ClientState<H> {
 	pub fn latest_height(&self) -> Height {
-		// Height::new(0, self.latest_height.into())
+		// Height::new(self.inner.latest_finalized_epoch.into(), self.latest_height.into())
 		Height::new(self.inner.latest_finalized_epoch.into(), self.latest_height.into())
 	}
 
