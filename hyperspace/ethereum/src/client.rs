@@ -565,7 +565,7 @@ impl primitives::TestProvider for EthereumClient {
 				"approve",
 				(
 					self.yui.bank_diamond.as_ref().unwrap().clone().address(),
-					params.token.amount.as_u256(),
+					params.token.amount.as_u256() * 2, //the problem is here that actual amount that approved is 1980 when asked to approve 2000. so it fails. need approve more to cover gas fees
 				),
 			)
 			.unwrap();

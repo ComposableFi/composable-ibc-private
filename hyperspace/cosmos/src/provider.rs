@@ -414,8 +414,8 @@ where
 
 			if update_type == UpdateType::Mandatory || height == max_event_height {
 				// TODO: implement mock ZK prover mode
-				// if mock_zk_prover {
-				if false {
+				if mock_zk_prover {
+				// if false {
 					let mut zk_proover = self.mock_zk_prover.lock().await;
 					zk_proover.request(height);
 					is_request_ready = zk_proover.poll(height);

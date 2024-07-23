@@ -1123,12 +1123,54 @@ pub fn filter_events_by_ids_strict(
 	let filter_client_attributes =
 		|attrs: &ClientAttributes| [&client_ids.0, &client_ids.1].contains(&&attrs.client_id);
 	let filter_connection_attributes = |packet: &ConnectionAttributes| {
-		// TODO: implement filter_connection_attributes
-		false
+		let mut connection_ids = vec![];
+		if let Some(id) = &_connection_ids.0 {
+			connection_ids.push(id);
+		}
+		if let Some(id) = &_connection_ids.1 {
+			connection_ids.push(id);
+		}
+		let ret = packet
+		.connection_id
+			.as_ref()
+			.map(|id| connection_ids.contains(&id))
+			.unwrap_or(false) ||
+			packet
+				.counterparty_connection_id
+				.as_ref()
+				.map(|id| connection_ids.contains(&id))
+				.unwrap_or(false);
+		if !ret {
+			log::error!(target: "hyperspace_cosmos", "filter_events_by_ids_strict");
+			log::error!(target: "hyperspace_cosmos", "Filtered out connection: {:?}", packet);
+			log::error!(target: "hyperspace_cosmos", "client_ids: {:?}", client_ids);
+			log::error!(target: "hyperspace_cosmos", "channel_and_port_ids: {:?}", channel_and_port_ids);
+			log::error!(target: "hyperspace", "filter_events_by_ids: {:?}", ev);
+		}
+		ret
 	};
 	let filter_channel_attributes = |packet: &ChannelAttributes| {
-		// TODO: implement filter_channel_attributes
-		false
+		let mut channel_ids = vec![];
+		if let Some((channel_id, _)) = &channel_and_port_ids.0 {
+			channel_ids.push(channel_id);
+		}
+		if let Some((channel_id, _)) = &channel_and_port_ids.1 {
+			channel_ids.push(channel_id);
+		}
+		let ret = packet.channel_id.as_ref().map(|id| channel_ids.contains(&id)).unwrap_or(false) ||
+			packet
+				.counterparty_channel_id
+				.as_ref()
+				.map(|id| channel_ids.contains(&id))
+				.unwrap_or(false);
+		if !ret {
+			log::error!(target: "hyperspace_cosmos", "filter_events_by_ids_strict");
+			log::error!(target: "hyperspace_cosmos", "Filtered out channel: {:?}", packet);
+			log::error!(target: "hyperspace_cosmos", "client_ids: {:?}", client_ids);
+			log::error!(target: "hyperspace_cosmos", "channel_and_port_ids: {:?}", channel_and_port_ids);
+			log::error!(target: "hyperspace", "filter_events_by_ids: {:?}", ev);
+		}
+		ret
 	};
 
 	let v = match ev.clone() {

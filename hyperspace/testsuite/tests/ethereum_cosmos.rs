@@ -292,7 +292,7 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 				deploy.client.clone(),
 				1,
 				FEE_PERCENTAGE,
-				FEE_COLLECTOR,
+				None,
 			)
 			.await
 			.unwrap();
@@ -335,14 +335,14 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 			)
 			.await;
 
-			// let method = yui_ibc
-			// 	.method_diamond::<_, ()>(
-			// 		"whitelistToken",
-			// 		(erc20_token.address(), "TST".to_string()),
-			// 		ContractName::BankDiamond,
-			// 	)
-			// 	.unwrap();
-			// send_retrying(&method).await.unwrap();
+			let method = yui_ibc
+				.method_diamond::<_, ()>(
+					"whitelistToken",
+					(erc20_token.address(), "TST".to_string(), false),
+					ContractName::BankDiamond,
+				)
+				.unwrap();
+			send_retrying(&method).await.unwrap();
 		}
 
 		// yui_ibc = hyperspace_ethereum::utils::deploy_governance(
@@ -399,7 +399,9 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 	let redis_url = config_a.indexer_redis_url.clone();
 	let indexer_handle = tokio::spawn(async move {
 		indexer::run_indexer(db_url, redis_url, config_a.ibc_core_diamond_address).await;
-	});
+	});	
+
+	use ibc::core::ics24_host::identifier::ClientId;
 
 	let mut config_b = CosmosClientConfig {
 		name: "centauri".to_string(),
@@ -407,7 +409,7 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 		grpc_url: Some("http://127.0.0.1:9090".to_string().clone().parse().unwrap()),
 		websocket_url: Some(args.cosmos_ws.clone().parse().unwrap()),
 		chain_id: "centauri-1".to_string(),
-		client_id: None,
+		client_id: Some(ClientId::from_str("08-wasm-0").unwrap()),
 		connection_id: None,
 		account_prefix: "pica".to_string(),
 		fee_denom: "pica".to_string(),
