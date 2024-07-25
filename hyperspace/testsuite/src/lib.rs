@@ -722,6 +722,7 @@ pub async fn ibc_messaging_packet_height_timeout_with_connection_delay<A, B>(
 	channel_a: ChannelId,
 	_channel_b: ChannelId,
 	fee_percentage: Option<u32>,
+	is_native_asset: bool,
 ) where
 	A: TestProvider,
 	A::FinalityEvent: Send + Sync,
@@ -742,7 +743,7 @@ pub async fn ibc_messaging_packet_height_timeout_with_connection_delay<A, B>(
 		chain_b,
 		asset_a,
 		channel_a,
-		false,
+		is_native_asset,
 		fee_percentage,
 	)
 	.await;
