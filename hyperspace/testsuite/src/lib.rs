@@ -437,10 +437,7 @@ async fn send_packet_and_assert_height_timeout<A, B>(
 	} else {
 		assert!(balance_after_timeout.as_u256().as_u128() != initial_balance);
 		let dif = initial_balance - balance_after_timeout.as_u256().as_u128();
-		//if diff is less then 30000, it is just the tx fee. so we can ignore the difference.
-		if dif > 30000{
-			assert_eq!(balance_after_timeout.as_u256().as_u128(), initial_balance - fee_amount);
-		}
+		assert_eq!(balance_after_timeout.as_u256().as_u128(), initial_balance - fee_amount);
 	}
 
 	log::info!(target: "hyperspace", "🚀🚀 Timeout packet successfully processed for height timeout");
@@ -527,10 +524,7 @@ async fn send_packet_and_assert_timestamp_timeout<A, B>(
 		let half_sent = (initial_balance * 10) / 100;
 		assert!(balance_after_timeout.as_u256().as_u128() > initial_balance - half_sent);
 	} else {
-		let dif = initial_balance - balance_after_timeout.as_u256().as_u128();
-		if dif > 30000{
-			assert_eq!(balance_after_timeout.as_u256().as_u128(), initial_balance - fee_amount);
-		}
+		assert_eq!(balance_after_timeout.as_u256().as_u128(), initial_balance - fee_amount);
 	}
 
 	log::info!(target: "hyperspace", "🚀🚀 Timeout packet successfully processed for timeout timestamp");
@@ -796,6 +790,7 @@ pub async fn ibc_messaging_packet_timestamp_timeout_with_connection_delay<A, B>(
 	channel_a: ChannelId,
 	_channel_b: ChannelId,
 	fee_percentage: Option<u32>,
+	is_native_asset: bool,
 ) where
 	A: TestProvider,
 	A::FinalityEvent: Send + Sync,
@@ -816,7 +811,7 @@ pub async fn ibc_messaging_packet_timestamp_timeout_with_connection_delay<A, B>(
 		chain_b,
 		asset_a,
 		channel_a,
-		false,
+		is_native_asset,
 		fee_percentage,
 	)
 	.await;

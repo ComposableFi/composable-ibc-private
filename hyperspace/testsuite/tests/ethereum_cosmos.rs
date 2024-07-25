@@ -913,6 +913,7 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 		channel_b,
 		channel_a,
 		None,
+		true,
 	)
 	.await;
 
