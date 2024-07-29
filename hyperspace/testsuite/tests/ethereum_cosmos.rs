@@ -273,11 +273,12 @@ async fn test_tx(
 	method.tx
 }
 use hyperspace_ethereum::config::EthereumClientConfig;
-async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>, EthereumClientConfig, ethers::abi::ethereum_types::Address, ethers::abi::ethereum_types::Address) {
+async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>, EthereumClientConfig, ethers::abi::ethereum_types::Address, ethers::abi::ethereum_types::Address, Arc<ProviderImpl>) {
 	info!(target: "hyperspace", "=========================== Starting Test ===========================");
 	let args = Args::default();
 	let mut pub_address: Option<ethers::abi::ethereum_types::Address> = None;
 	let mut mock_on_receive_transfer_addr: Option<ethers::abi::ethereum_types::Address> = None;
+	let mut client: Option<Arc<ProviderImpl>> = None;
 
 	// Create client configurations
 	let config_a = if USE_CONFIG {
@@ -328,6 +329,7 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>, EthereumClientC
 		let path = utils::yui_ibc_solidity_path();
 		let project_output = compile_yui(&path, "contracts/apps/hooks");
 
+		client = Some(deploy.client.clone());
 		let mock_on_receive_transfer = deploy_contract(
 			"MockOnReceiveTransfer",
 			&[&project_output],
@@ -499,7 +501,7 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>, EthereumClientC
 
 	chain_a_wrapped.set_client_id(client_id_a.unwrap());
 	chain_b_wrapped.set_client_id(client_id_b.unwrap());
-	(chain_a_wrapped, chain_b_wrapped, indexer_handle, config_a, pub_address.unwrap(), mock_on_receive_transfer_addr.unwrap())
+	(chain_a_wrapped, chain_b_wrapped, indexer_handle, config_a, pub_address.unwrap(), mock_on_receive_transfer_addr.unwrap(), client.unwrap())
 }
 
 async fn query_fee_collector_balance<C: Chain>(chain: &C, asset_id: &C::AssetId) -> U256 {
@@ -764,7 +766,7 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	let asset_native_str = "ETH".to_string();
 	let asset_id_a = AnyAssetId::Ethereum("TST".to_string());
 	let asset_id_native_a = AnyAssetId::Ethereum(asset_native_str.clone());
-	let (mut chain_a, mut chain_b, _indexer_handle, yui_ibc, eth_pub_address, mock_hook_on_transfer_addr) = setup_clients().await;
+	let (mut chain_a, mut chain_b, _indexer_handle, yui_ibc, eth_pub_address, mock_hook_on_transfer_addr, client) = setup_clients().await;
 	sleep(Duration::from_secs(12)).await;
 
 	let (handle, channel_a, channel_b, connection_id_a, connection_id_b) =
@@ -822,9 +824,20 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	)
 	.unwrap();
 
+	let path = utils::yui_ibc_solidity_path();
+	let project_output = compile_yui(&path, "contracts/apps/hooks");
+
+	let mock_on_receive_transfer = deploy_contract(
+		"MockOnReceiveTransfer",
+		&[&project_output],
+		(),
+		client.clone(),
+	)
+	.await;
+
 	let method_exclude_payer = yui_ibc.clone().yui.unwrap().method_diamond::<_, ()>(
 		"setHook",
-		Token::Address(mock_hook_on_transfer_addr),
+		Token::Address(mock_on_receive_transfer.address()),
 		ContractName::IbcTransferDiamond,
 	)
 	.unwrap();
@@ -847,6 +860,14 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	)
 	.await;
 
+	let method = mock_on_receive_transfer.method::<_, bool>(
+		"getOnReceiveTransferCalled",
+		(),
+	).unwrap();
+
+	use hyperspace_ethereum::contract::UnwrapContractError;
+	let is_hooked : bool = method.call().await.unwrap_contract_error();
+	assert!(is_hooked);
 
 	return;
 
@@ -1379,7 +1400,7 @@ mod xx {
 #[ignore]
 async fn ethereum_to_cosmos_governance_and_filters_test() {
 	logging::setup_logging();
-	let (chain_a, chain_b, indexer_handle, yui, eth_pub_address, mock_hook_on_transfer_addr) = setup_clients().await;
+	let (chain_a, chain_b, indexer_handle, yui, eth_pub_address, mock_hook_on_transfer_addr, client) = setup_clients().await;
 	sleep(Duration::from_secs(12)).await;
 	indexer_handle.abort();
 	use ibc_provider::{
