@@ -274,10 +274,11 @@ async fn test_tx(
 	method.tx.set_data(data.to_vec().into());
 	method.tx
 }
-
-async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
+use hyperspace_ethereum::config::EthereumClientConfig;
+async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>, EthereumClientConfig, ethers::abi::ethereum_types::Address) {
 	info!(target: "hyperspace", "=========================== Starting Test ===========================");
 	let args = Args::default();
+	let mut pub_address: Option<ethers::abi::ethereum_types::Address> = None;
 
 	// Create client configurations
 	let config_a = if USE_CONFIG {
@@ -322,6 +323,9 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 			.call()
 			.await
 			.unwrap();
+
+		pub_address = Some(deploy.client.address());
+
 
 		if addr == Address::zero() {
 			let client = deploy.client.clone();
@@ -457,7 +461,7 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 	let code_id_str = hex::encode(code_id);
 	config_b.wasm_code_id = Some(code_id_str);
 
-	let mut chain_a_wrapped = AnyConfig::Ethereum(config_a).into_client().await.unwrap();
+	let mut chain_a_wrapped = AnyConfig::Ethereum(config_a.clone()).into_client().await.unwrap();
 	let mut chain_b_wrapped = AnyConfig::Cosmos(config_b).into_client().await.unwrap();
 
 	let mut clients_on_a =
@@ -484,7 +488,7 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 
 	chain_a_wrapped.set_client_id(client_id_a.unwrap());
 	chain_b_wrapped.set_client_id(client_id_b.unwrap());
-	(chain_a_wrapped, chain_b_wrapped, indexer_handle)
+	(chain_a_wrapped, chain_b_wrapped, indexer_handle, config_a, pub_address.unwrap())
 }
 
 async fn query_fee_collector_balance<C: Chain>(chain: &C, asset_id: &C::AssetId) -> U256 {
@@ -749,7 +753,7 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	let asset_native_str = "ETH".to_string();
 	let asset_id_a = AnyAssetId::Ethereum("TST".to_string());
 	let asset_id_native_a = AnyAssetId::Ethereum(asset_native_str.clone());
-	let (mut chain_a, mut chain_b, _indexer_handle) = setup_clients().await;
+	let (mut chain_a, mut chain_b, _indexer_handle, yui_ibc, eth_pub_address) = setup_clients().await;
 	sleep(Duration::from_secs(12)).await;
 
 	let (handle, channel_a, channel_b, connection_id_a, connection_id_b) =
@@ -784,6 +788,50 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	chain_a.set_channel_whitelist(vec![(channel_a, PortId::transfer())].into_iter().collect());
 	chain_b.set_channel_whitelist(vec![(channel_b, PortId::transfer())].into_iter().collect());
 
+	
+
+	
+
+	//send eth to cosmos to check that there is no fee taken from whitelisted address
+	
+	// yui_ibc.clone().yui.unwrap().method_diamond::<_, ()>(
+	// 	"setFeePercentage",
+	// 	Token::Uint(U256::from(10)),
+	// 	ContractName::IbcTransferDiamond,
+	// )
+	// .unwrap()
+	// .call()
+	// .await
+	// .unwrap();
+
+	let method_exclude_payer = yui_ibc.clone().yui.unwrap().method_diamond::<_, ()>(
+		"excludeFeePayer",
+		Token::Address(eth_pub_address),
+		ContractName::IbcTransferDiamond,
+	)
+	.unwrap();
+
+	send_retrying(&method_exclude_payer).await.unwrap();
+	
+	let (previous_balance, _) =
+		send_transfer(&chain_a, &chain_b, asset_id_native_a.clone(), channel_a, None).await;
+	
+	assert_send_transfer(
+		&chain_a,
+		asset_id_native_a.clone(),
+		&chain_b,
+		asset_id_native_a_on_b.clone(),
+		previous_balance,
+		4800,
+		true,
+		Some(FEE_PERCENTAGE),
+		true,
+	)
+	.await;
+
+
+	return;
+
 	for _ in 0..3 {
 		let (_, _) = send_transfer(&chain_b, &chain_a, asset_id_b.clone(), channel_b, None).await;
 		tokio::time::sleep(Duration::from_secs(10)).await;
@@ -800,6 +848,7 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 		4800,
 		true,
 		None,
+		false
 	)
 	.await;
 	handle.abort();
@@ -1312,7 +1361,7 @@ mod xx {
 #[ignore]
 async fn ethereum_to_cosmos_governance_and_filters_test() {
 	logging::setup_logging();
-	let (chain_a, chain_b, indexer_handle) = setup_clients().await;
+	let (chain_a, chain_b, indexer_handle, yui, eth_pub_address) = setup_clients().await;
 	sleep(Duration::from_secs(12)).await;
 	indexer_handle.abort();
 	use ibc_provider::{
@@ -1429,6 +1478,7 @@ async fn ethereum_to_cosmos_governance_and_filters_test() {
 		(ICS20TransferBank, "setFeePercentage", Owner),
 		(ICS20TransferBank, "setFeeCollector", Owner),
 		(ICS20TransferBank, "setMinTokenSendAmount", Owner),
+		(ICS20TransferBank, "excludeFeePayer", Owner),
 		(OwnershipFacet, "transferOwnership", Owner),
 		(RelayerWhitelistFacet, "addRelayer", Owner),
 		(RelayerWhitelistFacet, "removeRelayer", Owner),

@@ -296,6 +296,7 @@ pub async fn assert_send_transfer<A, B>(
 	wait_blocks: u64,
 	is_native_asset: bool,
 	fee_percentage: Option<u32>,
+	fee_free: bool,
 ) where
 	A: TestProvider,
 	A::FinalityEvent: Send + Sync,
@@ -346,7 +347,13 @@ pub async fn assert_send_transfer<A, B>(
 		.expect("No Ibc balances")
 		.amount;
 
-	if is_native_asset {
+	if fee_free {
+		assert_eq!(
+			balance_after_receive.as_u256().as_u128(),
+			balance_before_receive.as_u256().as_u128() + sent_amount
+		);
+	} 
+	else if is_native_asset {
 		let half_sent = sent_amount / 2;
 		assert!(
 			balance_after_receive.as_u256().as_u128() >
@@ -359,6 +366,7 @@ pub async fn assert_send_transfer<A, B>(
 		);
 	}
 }
+
 
 /// Send a packet using a height timeout that has already passed
 /// and assert the sending chain sees the timeout packet.
@@ -561,6 +569,7 @@ async fn send_packet_with_connection_delay<A, B>(
 		4800,
 		is_native_asset,
 		fee_percentage_a,
+		false,
 	)
 	.await;
 	log::info!(target: "hyperspace", "Sending transfer from {}", chain_b.name());
@@ -575,6 +584,7 @@ async fn send_packet_with_connection_delay<A, B>(
 		4800,
 		is_native_asset,
 		fee_percentage_b,
+		false,
 	)
 	.await;
 	// now send from chain b.
