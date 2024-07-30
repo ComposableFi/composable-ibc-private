@@ -802,6 +802,8 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	chain_a.set_channel_whitelist(vec![(channel_a, PortId::transfer())].into_iter().collect());
 	chain_b.set_channel_whitelist(vec![(channel_b, PortId::transfer())].into_iter().collect());
 
+
+	/* __________________________Whitelisted Fee Free Sender test case started ____________________ */
 	//send eth to cosmos to check that there is no fee taken from whitelisted address
 	let method_exclude_payer = yui_ibc.clone().yui.unwrap().method_diamond::<_, ()>(
 		"excludeFeePayer",
@@ -811,13 +813,6 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	.unwrap();
 
 	send_retrying(&method_exclude_payer).await.unwrap();
-
-	let path = utils::yui_ibc_solidity_path();
-	let project_output = compile_yui(&path, "contracts/apps/hooks");
-
-	
-
-	
 	
 	let (previous_balance, _) =
 		send_transfer(&chain_a, &chain_b, asset_id_native_a.clone(), channel_a, None).await;
@@ -831,15 +826,28 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 		4800,
 		true,
 		Some(FEE_PERCENTAGE),
-		true,
+		true, //means that zero fee was taken. so balance after should be equal to previous balance + transfer amount
 	)
 	.await;
+
+	//remove whitelisted address from fee free senders list so that fee will be taken for further transfers
+	let method_exclude_payer = yui_ibc.clone().yui.unwrap().method_diamond::<_, ()>(
+		"includeFeePayer",
+		Token::Address(eth_pub_address),
+		ContractName::IbcTransferDiamond,
+	)
+	.unwrap();
+	send_retrying(&method_exclude_payer).await.unwrap();
+	/* __________________________Whitelisted Fee Free Sender test case finished ____________________ */
 
 	for _ in 0..3 {
 		let (_, _) = send_transfer(&chain_b, &chain_a, asset_id_b.clone(), channel_b, None).await;
 		tokio::time::sleep(Duration::from_secs(10)).await;
 	}	
 
+	/* ___________________________  On Recv Transfer hook test case started  ____________________ */
+	let path = utils::yui_ibc_solidity_path();
+	let project_output = compile_yui(&path, "contracts/apps/hooks");
 	let mock_on_receive_transfer = deploy_contract(
 		"MockOnReceiveTransfer",
 		&[&project_output],
@@ -888,6 +896,8 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 
 	let is_hooked : bool = method.call().await.unwrap_contract_error();
 	assert!(is_hooked);
+
+	/* ___________________________ On Recv Transfer hook test case ended  ______________________ */
 
 
 
