@@ -801,28 +801,15 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	chain_a.set_channel_whitelist(vec![(channel_a, PortId::transfer())].into_iter().collect());
 	chain_b.set_channel_whitelist(vec![(channel_b, PortId::transfer())].into_iter().collect());
 
-	
-
-	
-
 	//send eth to cosmos to check that there is no fee taken from whitelisted address
-	
-	// yui_ibc.clone().yui.unwrap().method_diamond::<_, ()>(
-	// 	"setFeePercentage",
-	// 	Token::Uint(U256::from(10)),
-	// 	ContractName::IbcTransferDiamond,
-	// )
-	// .unwrap()
-	// .call()
-	// .await
-	// .unwrap();
-
 	let method_exclude_payer = yui_ibc.clone().yui.unwrap().method_diamond::<_, ()>(
 		"excludeFeePayer",
 		Token::Address(eth_pub_address),
 		ContractName::IbcTransferDiamond,
 	)
 	.unwrap();
+
+	send_retrying(&method_exclude_payer).await.unwrap();
 
 	let path = utils::yui_ibc_solidity_path();
 	let project_output = compile_yui(&path, "contracts/apps/hooks");
@@ -835,19 +822,12 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	)
 	.await;
 
-	let method_exclude_payer = yui_ibc.clone().yui.unwrap().method_diamond::<_, ()>(
-		"setHook",
-		Token::Address(mock_on_receive_transfer.address()),
-		ContractName::IbcTransferDiamond,
-	)
-	.unwrap();
-
-	send_retrying(&method_exclude_payer).await.unwrap();
+	send_retrying(&method_set_hook).await.unwrap();
 	
 	let (previous_balance, _) =
 		send_transfer(&chain_a, &chain_b, asset_id_native_a.clone(), channel_a, None).await;
-	
-	assert_send_transfer(
+	use ibc::core::ics04_channel::events::ReceivePacket;
+	let ack: ReceivePacket = assert_send_transfer(
 		&chain_a,
 		asset_id_native_a.clone(),
 		&chain_b,
@@ -860,21 +840,17 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	)
 	.await;
 
-	let method = mock_on_receive_transfer.method::<_, bool>(
-		"getOnReceiveTransferCalled",
-		(),
-	).unwrap();
-
-	use hyperspace_ethereum::contract::UnwrapContractError;
-	let is_hooked : bool = method.call().await.unwrap_contract_error();
-	assert!(is_hooked);
-
-	return;
-
 	for _ in 0..3 {
 		let (_, _) = send_transfer(&chain_b, &chain_a, asset_id_b.clone(), channel_b, None).await;
 		tokio::time::sleep(Duration::from_secs(10)).await;
 	}
+
+	let method_set_hook = yui_ibc.clone().yui.unwrap().method_diamond::<_, ()>(
+		"setHook",
+		Token::Address(mock_on_receive_transfer.address()),
+		ContractName::IbcTransferDiamond,
+	)
+	.unwrap();
 
 	let (previous_balance, _) =
 		send_transfer(&chain_b, &chain_a, asset_id_b.clone(), channel_b, None).await;
@@ -891,6 +867,17 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	)
 	.await;
 	handle.abort();
+
+	let method = mock_on_receive_transfer.method::<_, bool>(
+		"getOnReceiveTransferCalled",
+		(),
+	).unwrap();
+
+	use hyperspace_ethereum::contract::UnwrapContractError;
+	let is_hooked : bool = method.call().await.unwrap_contract_error();
+	assert!(is_hooked);
+
+
 
 	// assert_eq!(query_fee_collector_balance(&chain_a, &asset_id_native_a).await, 0u32.into());
 	//
