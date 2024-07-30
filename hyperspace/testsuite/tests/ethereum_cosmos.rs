@@ -36,6 +36,7 @@ use hyperspace_cosmos::{
 	client::{CosmosClient, CosmosClientConfig},
 	eth_zk_utils::{CreateProofInput, ZKProver},
 };
+use hyperspace_ethereum::contract::UnwrapContractError;
 use hyperspace_ethereum::{
 	client::{ClientError, EthereumClient},
 	config::ContractName::{self, ICS20Bank},
@@ -814,20 +815,14 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	let path = utils::yui_ibc_solidity_path();
 	let project_output = compile_yui(&path, "contracts/apps/hooks");
 
-	let mock_on_receive_transfer = deploy_contract(
-		"MockOnReceiveTransfer",
-		&[&project_output],
-		(),
-		client.clone(),
-	)
-	.await;
+	
 
-	send_retrying(&method_set_hook).await.unwrap();
+	
 	
 	let (previous_balance, _) =
 		send_transfer(&chain_a, &chain_b, asset_id_native_a.clone(), channel_a, None).await;
-	use ibc::core::ics04_channel::events::ReceivePacket;
-	let ack: ReceivePacket = assert_send_transfer(
+	
+	assert_send_transfer(
 		&chain_a,
 		asset_id_native_a.clone(),
 		&chain_b,
@@ -843,7 +838,23 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	for _ in 0..3 {
 		let (_, _) = send_transfer(&chain_b, &chain_a, asset_id_b.clone(), channel_b, None).await;
 		tokio::time::sleep(Duration::from_secs(10)).await;
-	}
+	}	
+
+	let mock_on_receive_transfer = deploy_contract(
+		"MockOnReceiveTransfer",
+		&[&project_output],
+		(),
+		client.clone(),
+	)
+	.await;
+
+	let method = mock_on_receive_transfer.method::<_, bool>(
+		"getOnReceiveTransferCalled",
+		(),
+	).unwrap();
+
+	let is_hooked : bool = method.call().await.unwrap_contract_error();
+	assert!(!is_hooked);
 
 	let method_set_hook = yui_ibc.clone().yui.unwrap().method_diamond::<_, ()>(
 		"setHook",
@@ -851,6 +862,8 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 		ContractName::IbcTransferDiamond,
 	)
 	.unwrap();
+
+	send_retrying(&method_set_hook).await.unwrap();
 
 	let (previous_balance, _) =
 		send_transfer(&chain_b, &chain_a, asset_id_b.clone(), channel_b, None).await;
@@ -873,7 +886,6 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 		(),
 	).unwrap();
 
-	use hyperspace_ethereum::contract::UnwrapContractError;
 	let is_hooked : bool = method.call().await.unwrap_contract_error();
 	assert!(is_hooked);
 
