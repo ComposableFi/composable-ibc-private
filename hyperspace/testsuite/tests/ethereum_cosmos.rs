@@ -1001,7 +1001,7 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	)
 	.await;
 
-	
+	// timeouts + connection delay
 	ibc_messaging_packet_height_timeout_with_connection_delay_native(
 		&mut chain_a,
 		&mut chain_b,
