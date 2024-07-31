@@ -31,7 +31,6 @@ impl Database {
 		info!("Starting EVM database service");
 
 		let mut connect_options: PgConnectOptions = db_url.parse().unwrap();
-		println!("Connecting to database: {:?}", connect_options);
 
 		connect_options = connect_options.disable_statement_logging();
 
