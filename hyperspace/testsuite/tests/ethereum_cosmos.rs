@@ -1059,7 +1059,6 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	/*______________________  Timeout Refund netive ETH to contract test case started  _________________ */
 	let ibc_sender_contract_address = yui_ibc.yui.unwrap().ibc_sender_contract.unwrap().address();
 	let ibc_sender_contract_str_address = format!("{:?}", ibc_sender_contract_address);
-	println!("ibc_sender_contract: {:?}", ibc_sender_contract_str_address);
 	// timeouts + connection delay
 	ibc_messaging_packet_height_timeout_with_connection_delay_native_from_contract(
 		&mut chain_a,
