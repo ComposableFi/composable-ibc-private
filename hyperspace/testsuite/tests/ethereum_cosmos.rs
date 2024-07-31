@@ -80,6 +80,9 @@ use tendermint::{validator::Set, PublicKey};
 use tendermint_proto::Protobuf;
 use tokio::{task::JoinHandle, time::sleep};
 
+use hyperspace_ethereum::config::EthereumClientConfig;
+use ethers::abi::ethereum_types::Address as EthAddress;
+
 const USE_CONFIG: bool = false;
 const SAVE_TO_CONFIG: bool = true;
 
@@ -274,8 +277,8 @@ async fn test_tx(
 	method.tx.set_data(data.to_vec().into());
 	method.tx
 }
-use hyperspace_ethereum::config::EthereumClientConfig;
-async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>, EthereumClientConfig, ethers::abi::ethereum_types::Address, ethers::abi::ethereum_types::Address, Arc<ProviderImpl>) {
+
+async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>, EthereumClientConfig, EthAddress, EthAddress, Arc<ProviderImpl>) {
 	info!(target: "hyperspace", "=========================== Starting Test ===========================");
 	let args = Args::default();
 	let mut pub_address: Option<ethers::abi::ethereum_types::Address> = None;
