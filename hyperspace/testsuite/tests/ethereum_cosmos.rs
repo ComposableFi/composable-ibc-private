@@ -856,6 +856,22 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 		let (_, _) = send_transfer(&chain_b, &chain_a, asset_id_b.clone(), channel_b, None).await;
 		tokio::time::sleep(Duration::from_secs(10)).await;
 	}	
+	let (previous_balance, _) =
+		send_transfer(&chain_b, &chain_a, asset_id_b.clone(), channel_b, None).await;
+
+	assert_send_transfer(
+		&chain_b,
+		asset_id_b.clone(),
+		&chain_a,
+		asset_id_b_on_a.clone(),
+		previous_balance,
+		4800,
+		true,
+		None,
+		false
+	)
+	.await;
+	handle.abort();
 
 	/* ___________________________  On Recv Transfer hook test case started  ____________________ */
 	let path = utils::yui_ibc_solidity_path();
