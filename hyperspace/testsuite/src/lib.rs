@@ -460,7 +460,7 @@ async fn send_packet_and_assert_height_timeout<A, B>(
 		chain_b,
 		asset_a.clone(),
 		channel_id.clone(),
-		Some(Timeout::Offset { timestamp: Some(60 * 60), height: Some(20) }),
+		Some(Timeout::Offset { timestamp: Some(2 * 60), height: Some(20) }),
 	)
 	.await;
 	let sent_amount = (initial_balance * 20) / 100;
@@ -650,7 +650,7 @@ async fn send_packet_and_assert_timestamp_timeout<A, B>(
 		chain_b,
 		asset_a.clone(),
 		channel_id,
-		Some(Timeout::Offset { timestamp: Some(60 * 2), height: Some(400) }),
+		Some(Timeout::Offset { timestamp: Some(60 * 2), height: Some(20) }),
 	)
 	.await;
 	let sent_amount = (initial_balance * 20) / 100;
@@ -828,7 +828,7 @@ async fn send_packet_and_assert_timeout_on_channel_close<A, B>(
 		chain_b,
 		asset_a.clone(),
 		channel_id,
-		Some(Timeout::Offset { timestamp: Some(60 * 2), height: Some(400) }),
+		Some(Timeout::Offset { timestamp: Some(60 * 2), height: Some(20) }),
 	)
 	.await;
 
