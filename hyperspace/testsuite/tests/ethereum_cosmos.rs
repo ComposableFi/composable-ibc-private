@@ -54,6 +54,7 @@ use hyperspace_primitives::{
 use hyperspace_testsuite::{
 	assert_send_transfer, ibc_messaging_packet_height_timeout_with_connection_delay,
 	ibc_messaging_packet_height_timeout_with_connection_delay_native,
+	ibc_messaging_packet_height_timeout_with_connection_delay_native_from_contract,
 	ibc_messaging_packet_timestamp_timeout_with_connection_delay,
 	ibc_messaging_packet_timestamp_timeout_with_connection_delay_native,
 	ibc_messaging_with_connection_delay, ibc_messaging_with_connection_delay_native, send_transfer,
@@ -325,7 +326,19 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>, EthereumClientC
 			.await
 			.unwrap();
 
-		pub_address = Some(deploy.client.address());
+		pub_address = Some(deploy.client.clone().address());
+		
+		let path = utils::yui_ibc_solidity_path();
+		let project_output = compile_yui(&path, "contracts/apps/hooks");
+		
+		let ibc_sender_contract = deploy_contract(
+			"IbcSenderContract",
+			&[&project_output],
+			(),
+			deploy.client.clone(),
+		)
+		.await;
+		yui_ibc.ibc_sender_contract = Some(ibc_sender_contract);
 
 		let path = utils::yui_ibc_solidity_path();
 		let project_output = compile_yui(&path, "contracts/apps/hooks");
@@ -802,7 +815,6 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	chain_a.set_channel_whitelist(vec![(channel_a, PortId::transfer())].into_iter().collect());
 	chain_b.set_channel_whitelist(vec![(channel_b, PortId::transfer())].into_iter().collect());
 
-
 	/* __________________________Whitelisted Fee Free Sender test case started ____________________ */
 	//send eth to cosmos to check that there is no fee taken from whitelisted address
 	let method_exclude_payer = yui_ibc.clone().yui.unwrap().method_diamond::<_, ()>(
@@ -970,7 +982,7 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	)
 	.await;
 
-	// timeouts + connection delay
+	
 	ibc_messaging_packet_height_timeout_with_connection_delay_native(
 		&mut chain_a,
 		&mut chain_b,
@@ -1023,6 +1035,25 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 		Some(FEE_PERCENTAGE),
 	)
 	.await;
+
+
+	/*______________________  Timeout Refund netive ETH to contract test case started  _________________ */
+	let ibc_sender_contract_address = yui_ibc.yui.unwrap().ibc_sender_contract.unwrap().address();
+	let ibc_sender_contract_str_address = format!("{:?}", ibc_sender_contract_address);
+	println!("ibc_sender_contract: {:?}", ibc_sender_contract_str_address);
+	// timeouts + connection delay
+	ibc_messaging_packet_height_timeout_with_connection_delay_native_from_contract(
+		&mut chain_a,
+		&mut chain_b,
+		asset_id_native_a.clone(),
+		channel_a,
+		channel_b,
+		Some(FEE_PERCENTAGE),
+		ibc_sender_contract_str_address,
+	)
+	.await;
+
+	/*______________________  Timeout Refund netive ETH to contract test case ended  _________________ */
 
 	/*
 	// channel closing semantics
