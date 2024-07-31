@@ -36,14 +36,13 @@ use hyperspace_cosmos::{
 	client::{CosmosClient, CosmosClientConfig},
 	eth_zk_utils::{CreateProofInput, ZKProver},
 };
+use hyperspace_ethereum::contract::UnwrapContractError;
 use hyperspace_ethereum::{
 	client::{ClientError, EthereumClient},
-	config::{ContractName, ContractName::ICS20Bank},
-	ibc_provider,
-	ibc_provider::PublicKeyData,
+	config::ContractName::{self, ICS20Bank},
+	ibc_provider::{self, PublicKeyData},
 	mock::{
-		utils,
-		utils::{hyperspace_ethereum_client_fixture, ETH_NODE_PORT, USE_GETH},
+		self, utils::{self, hyperspace_ethereum_client_fixture, ETH_NODE_PORT, USE_GETH}
 	},
 	utils::{compile_yui, deploy_contract, send_retrying, DeployYuiIbc, ProviderImpl},
 	yui_types::IntoToken,
@@ -55,6 +54,7 @@ use hyperspace_primitives::{
 use hyperspace_testsuite::{
 	assert_send_transfer, ibc_messaging_packet_height_timeout_with_connection_delay,
 	ibc_messaging_packet_height_timeout_with_connection_delay_native,
+	ibc_messaging_packet_height_timeout_with_connection_delay_native_from_contract,
 	ibc_messaging_packet_timestamp_timeout_with_connection_delay,
 	ibc_messaging_packet_timestamp_timeout_with_connection_delay_native,
 	ibc_messaging_with_connection_delay, ibc_messaging_with_connection_delay_native, send_transfer,
@@ -79,6 +79,9 @@ use std::{
 use tendermint::{validator::Set, PublicKey};
 use tendermint_proto::Protobuf;
 use tokio::{task::JoinHandle, time::sleep};
+
+use hyperspace_ethereum::config::EthereumClientConfig;
+use ethers::abi::ethereum_types::Address as EthAddress;
 
 const USE_CONFIG: bool = false;
 const SAVE_TO_CONFIG: bool = true;
@@ -275,9 +278,12 @@ async fn test_tx(
 	method.tx
 }
 
-async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
+async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>, EthereumClientConfig, EthAddress, EthAddress, Arc<ProviderImpl>) {
 	info!(target: "hyperspace", "=========================== Starting Test ===========================");
 	let args = Args::default();
+	let mut pub_address: Option<ethers::abi::ethereum_types::Address> = None;
+	let mut mock_on_receive_transfer_addr: Option<ethers::abi::ethereum_types::Address> = None;
+	let mut client: Option<Arc<ProviderImpl>> = None;
 
 	// Create client configurations
 	let config_a = if USE_CONFIG {
@@ -323,10 +329,38 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 			.await
 			.unwrap();
 
+		pub_address = Some(deploy.client.clone().address());
+		
+		let path = utils::yui_ibc_solidity_path();
+		let project_output = compile_yui(&path, "contracts/apps/hooks");
+		
+		let ibc_sender_contract = deploy_contract(
+			"IbcSenderContract",
+			&[&project_output],
+			(),
+			deploy.client.clone(),
+		)
+		.await;
+		yui_ibc.ibc_sender_contract = Some(ibc_sender_contract);
+
+		let path = utils::yui_ibc_solidity_path();
+		let project_output = compile_yui(&path, "contracts/apps/hooks");
+
+		client = Some(deploy.client.clone());
+		let mock_on_receive_transfer = deploy_contract(
+			"MockOnReceiveTransfer",
+			&[&project_output],
+			(),
+			deploy.client.clone(),
+		)
+		.await;
+		
+		mock_on_receive_transfer_addr = Some(mock_on_receive_transfer.address());
+
 		if addr == Address::zero() {
-			let client = deploy.client.clone();
-			let path = utils::yui_ibc_solidity_path();
 			let project_output = compile_yui(&path, "contracts/apps/20-transfer");
+			let client = deploy.client.clone();
+			
 			let erc20_token = deploy_contract(
 				"ERC20Token",
 				&[&project_output],
@@ -457,7 +491,7 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 	let code_id_str = hex::encode(code_id);
 	config_b.wasm_code_id = Some(code_id_str);
 
-	let mut chain_a_wrapped = AnyConfig::Ethereum(config_a).into_client().await.unwrap();
+	let mut chain_a_wrapped = AnyConfig::Ethereum(config_a.clone()).into_client().await.unwrap();
 	let mut chain_b_wrapped = AnyConfig::Cosmos(config_b).into_client().await.unwrap();
 
 	let mut clients_on_a =
@@ -484,7 +518,7 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 
 	chain_a_wrapped.set_client_id(client_id_a.unwrap());
 	chain_b_wrapped.set_client_id(client_id_b.unwrap());
-	(chain_a_wrapped, chain_b_wrapped, indexer_handle)
+	(chain_a_wrapped, chain_b_wrapped, indexer_handle, config_a, pub_address.unwrap(), mock_on_receive_transfer_addr.unwrap(), client.unwrap())
 }
 
 async fn query_fee_collector_balance<C: Chain>(chain: &C, asset_id: &C::AssetId) -> U256 {
@@ -749,7 +783,7 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	let asset_native_str = "ETH".to_string();
 	let asset_id_a = AnyAssetId::Ethereum("TST".to_string());
 	let asset_id_native_a = AnyAssetId::Ethereum(asset_native_str.clone());
-	let (mut chain_a, mut chain_b, _indexer_handle) = setup_clients().await;
+	let (mut chain_a, mut chain_b, _indexer_handle, yui_ibc, eth_pub_address, mock_hook_on_transfer_addr, client) = setup_clients().await;
 	sleep(Duration::from_secs(12)).await;
 
 	let (handle, channel_a, channel_b, connection_id_a, connection_id_b) =
@@ -784,10 +818,91 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	chain_a.set_channel_whitelist(vec![(channel_a, PortId::transfer())].into_iter().collect());
 	chain_b.set_channel_whitelist(vec![(channel_b, PortId::transfer())].into_iter().collect());
 
+	/* __________________________Whitelisted Fee Free Sender test case started ____________________ */
+	//send eth to cosmos to check that there is no fee taken from whitelisted address
+	let method_exclude_payer = yui_ibc.clone().yui.unwrap().method_diamond::<_, ()>(
+		"excludeFeePayer",
+		Token::Address(eth_pub_address),
+		ContractName::IbcTransferDiamond,
+	)
+	.unwrap();
+
+	send_retrying(&method_exclude_payer).await.unwrap();
+	
+	let (previous_balance, _) =
+		send_transfer(&chain_a, &chain_b, asset_id_native_a.clone(), channel_a, None).await;
+	
+	assert_send_transfer(
+		&chain_a,
+		asset_id_native_a.clone(),
+		&chain_b,
+		asset_id_native_a_on_b.clone(),
+		previous_balance,
+		4800,
+		true,
+		Some(FEE_PERCENTAGE),
+		true, //means that zero fee was taken. so balance after should be equal to previous balance + transfer amount
+	)
+	.await;
+
+	//remove whitelisted address from fee free senders list so that fee will be taken for further transfers
+	let method_exclude_payer = yui_ibc.clone().yui.unwrap().method_diamond::<_, ()>(
+		"includeFeePayer",
+		Token::Address(eth_pub_address),
+		ContractName::IbcTransferDiamond,
+	)
+	.unwrap();
+	send_retrying(&method_exclude_payer).await.unwrap();
+	/* __________________________Whitelisted Fee Free Sender test case finished ____________________ */
+
 	for _ in 0..3 {
 		let (_, _) = send_transfer(&chain_b, &chain_a, asset_id_b.clone(), channel_b, None).await;
 		tokio::time::sleep(Duration::from_secs(10)).await;
-	}
+	}	
+	let (previous_balance, _) =
+		send_transfer(&chain_b, &chain_a, asset_id_b.clone(), channel_b, None).await;
+
+	assert_send_transfer(
+		&chain_b,
+		asset_id_b.clone(),
+		&chain_a,
+		asset_id_b_on_a.clone(),
+		previous_balance,
+		4800,
+		true,
+		None,
+		false
+	)
+	.await;
+	handle.abort();
+
+	/* ___________________________  On Recv Transfer hook test case started  ____________________ */
+	let path = utils::yui_ibc_solidity_path();
+	let project_output = compile_yui(&path, "contracts/apps/hooks");
+	let mock_on_receive_transfer = deploy_contract(
+		"MockOnReceiveTransfer",
+		&[&project_output],
+		(),
+		client.clone(),
+	)
+	.await;
+
+	let method = mock_on_receive_transfer.method::<_, bool>(
+		"getOnReceiveTransferCalled",
+		(),
+	).unwrap();
+
+	let is_hooked : bool = method.call().await.unwrap_contract_error();
+	assert!(!is_hooked);
+
+	let method_set_hook = yui_ibc.clone().yui.unwrap().method_diamond::<_, ()>(
+		"setHook",
+		Token::Address(mock_on_receive_transfer.address()),
+		ContractName::IbcTransferDiamond,
+	)
+	.unwrap();
+
+	send_retrying(&method_set_hook).await.unwrap();
 
 	let (previous_balance, _) =
 		send_transfer(&chain_b, &chain_a, asset_id_b.clone(), channel_b, None).await;
@@ -800,9 +915,22 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 		4800,
 		true,
 		None,
+		false
 	)
 	.await;
 	handle.abort();
+
+	let method = mock_on_receive_transfer.method::<_, bool>(
+		"getOnReceiveTransferCalled",
+		(),
+	).unwrap();
+
+	let is_hooked : bool = method.call().await.unwrap_contract_error();
+	assert!(is_hooked);
+
+	/* ___________________________ On Recv Transfer hook test case ended  ______________________ */
+
+
 
 	// assert_eq!(query_fee_collector_balance(&chain_a, &asset_id_native_a).await, 0u32.into());
 	//
@@ -873,7 +1001,7 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	)
 	.await;
 
-	// timeouts + connection delay
+	
 	ibc_messaging_packet_height_timeout_with_connection_delay_native(
 		&mut chain_a,
 		&mut chain_b,
@@ -926,6 +1054,25 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 		Some(FEE_PERCENTAGE),
 	)
 	.await;
+
+
+	/*______________________  Timeout Refund netive ETH to contract test case started  _________________ */
+	let ibc_sender_contract_address = yui_ibc.yui.unwrap().ibc_sender_contract.unwrap().address();
+	let ibc_sender_contract_str_address = format!("{:?}", ibc_sender_contract_address);
+	println!("ibc_sender_contract: {:?}", ibc_sender_contract_str_address);
+	// timeouts + connection delay
+	ibc_messaging_packet_height_timeout_with_connection_delay_native_from_contract(
+		&mut chain_a,
+		&mut chain_b,
+		asset_id_native_a.clone(),
+		channel_a,
+		channel_b,
+		Some(FEE_PERCENTAGE),
+		ibc_sender_contract_str_address,
+	)
+	.await;
+
+	/*______________________  Timeout Refund netive ETH to contract test case ended  _________________ */
 
 	/*
 	// channel closing semantics
@@ -1312,7 +1459,7 @@ mod xx {
 #[ignore]
 async fn ethereum_to_cosmos_governance_and_filters_test() {
 	logging::setup_logging();
-	let (chain_a, chain_b, indexer_handle) = setup_clients().await;
+	let (chain_a, chain_b, indexer_handle, yui, eth_pub_address, mock_hook_on_transfer_addr, client) = setup_clients().await;
 	sleep(Duration::from_secs(12)).await;
 	indexer_handle.abort();
 	use ibc_provider::{
@@ -1429,6 +1576,7 @@ async fn ethereum_to_cosmos_governance_and_filters_test() {
 		(ICS20TransferBank, "setFeePercentage", Owner),
 		(ICS20TransferBank, "setFeeCollector", Owner),
 		(ICS20TransferBank, "setMinTokenSendAmount", Owner),
+		(ICS20TransferBank, "excludeFeePayer", Owner),
 		(OwnershipFacet, "transferOwnership", Owner),
 		(RelayerWhitelistFacet, "addRelayer", Owner),
 		(RelayerWhitelistFacet, "removeRelayer", Owner),

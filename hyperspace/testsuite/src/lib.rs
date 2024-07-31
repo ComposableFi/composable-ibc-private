@@ -213,6 +213,73 @@ where
 	(amount, msg)
 }
 
+/// Attempts to send 20% of funds of chain_a's signer to chain b's signer.
+pub async fn send_transfer_from_contract<A, B>(
+	chain_a: &A,
+	chain_b: &B,
+	asset_a: A::AssetId,
+	channel_id: ChannelId,
+	timeout: Option<Timeout>,
+) -> (u128, MsgTransfer<PrefixedCoin>)
+where
+	A: TestProvider,
+	A::FinalityEvent: Send + Sync,
+	A::Error: From<B::Error>,
+	B: TestProvider,
+	B::FinalityEvent: Send + Sync,
+	B::Error: From<A::Error>,
+{
+	let balance = chain_a
+		.query_ibc_balance(asset_a, None)
+		.await
+		.expect("Can't query ibc balance")
+		.pop()
+		.expect("No Ibc balances");
+
+	let amount = balance.amount.as_u256().as_u128();
+	let coin = PrefixedCoin {
+		denom: balance.denom,
+		amount: Amount::from_str(&format!("{}", (amount * 20) / 100)).expect("Infallible"),
+	};
+
+	let (height_offset, time_offset) = if let Some(timeout) = timeout {
+		match timeout {
+			Timeout::Offset { timestamp, height } => (height.unwrap(), timestamp.unwrap()),
+			_ => panic!("Only offset timeouts allowed"),
+		}
+	} else {
+		// Default to 200 blocks and 1 hour offset respectively
+		(20000, 60 * 60)
+	};
+
+	let (mut timeout_height, timestamp) = chain_b
+		.latest_height_and_timestamp()
+		.await
+		.expect("Couldn't fetch latest_height_and_timestamp");
+
+	timeout_height.revision_height += height_offset;
+	log::info!("Chosen timeout_height to: {}", timeout_height.revision_height);
+	let timeout_timestamp =
+		(timestamp + Duration::from_secs(time_offset)).expect("Overflow evaluating timeout");
+
+	let mut msg = MsgTransfer {
+		source_port: PortId::transfer(),
+		source_channel: channel_id,
+		token: coin.clone(),
+		sender: chain_a.account_id(),
+		receiver: chain_b.account_id(),
+		timeout_height,
+		timeout_timestamp,
+		memo: "SEND-FROM-CONTRACT".to_string(),
+	};
+	// chain_a.query_seq_from_tx_hash();
+	chain_a.send_transfer(msg.clone()).await.expect("Failed to send transfer: ");
+	msg.memo = "".to_string();
+	log::info!(target: "hyperspace", "🚀 Token Transfer initiated from {}: {}", chain_a.name(), coin);
+	(amount, msg)
+}
+
+
 pub async fn send_transfer_to<A, B>(
 	chain_a: &A,
 	to: &str,
@@ -296,6 +363,7 @@ pub async fn assert_send_transfer<A, B>(
 	wait_blocks: u64,
 	is_native_asset: bool,
 	fee_percentage: Option<u32>,
+	fee_free: bool,
 ) where
 	A: TestProvider,
 	A::FinalityEvent: Send + Sync,
@@ -346,7 +414,13 @@ pub async fn assert_send_transfer<A, B>(
 		.expect("No Ibc balances")
 		.amount;
 
-	if is_native_asset {
+	if fee_free {
+		assert_eq!(
+			balance_after_receive.as_u256().as_u128(),
+			balance_before_receive.as_u256().as_u128() + sent_amount
+		);
+	} 
+	else if is_native_asset {
 		let half_sent = sent_amount / 2;
 		assert!(
 			balance_after_receive.as_u256().as_u128() >
@@ -359,6 +433,7 @@ pub async fn assert_send_transfer<A, B>(
 		);
 	}
 }
+
 
 /// Send a packet using a height timeout that has already passed
 /// and assert the sending chain sees the timeout packet.
@@ -442,6 +517,113 @@ async fn send_packet_and_assert_height_timeout<A, B>(
 
 	log::info!(target: "hyperspace", "🚀🚀 Timeout packet successfully processed for height timeout");
 }
+
+/// Send a packet using a height timeout that has already passed
+/// and assert the sending chain sees the timeout packet.
+async fn send_packet_and_assert_height_timeout_from_contract<A, B>(
+	chain_a: &A,
+	chain_b: &B,
+	asset_a: A::AssetId,
+	channel_id: ChannelId,
+	is_native_asset: bool,
+	fee_percentage: Option<u32>,
+	sender: String
+) where
+	A: TestProvider,
+	A::FinalityEvent: Send + Sync,
+	A::Error: From<B::Error>,
+	B: TestProvider,
+	B::FinalityEvent: Send + Sync,
+	B::Error: From<A::Error>,
+{
+	log::info!(target: "hyperspace", "Suspending send packet relay");
+	set_relay_status(false);
+
+	let s: &'static str = Box::leak(sender.into_boxed_str());
+	let signer = Signer::from_str(s).expect("Invalid signer");
+	let signer_object = signer.clone();
+	let box_signer = Box::new(signer);
+	let static_signer : &'static Signer = Box::leak(box_signer);
+	let signer_ref = Some(static_signer);
+
+	let initial_balance = chain_a
+		.query_ibc_balance(asset_a.clone(), signer_ref)
+		.await
+		.expect("Can't query ibc balance")
+		.pop()
+		.expect("No Ibc balances")
+		.amount;
+
+	let initial_balance_of_contract = initial_balance.as_u256().as_u128();
+	//contract should not have any balance before real signer send the token to the contract 
+	//to use it as a sender contract to cover case with 
+	//no refund on timeout when contract not able to accept the native currency eth.
+	assert_eq!(initial_balance_of_contract, 0);
+
+
+	let (initial_balance, msg) = send_transfer_from_contract(
+		chain_a,
+		chain_b,
+		asset_a.clone(),
+		channel_id.clone(),
+		Some(Timeout::Offset { timestamp: Some(2 * 60), height: Some(20) }),
+	)
+	.await;
+	let sent_amount = (initial_balance * 20) / 100;
+	let fee_amount = fee_percentage.map(|p| (sent_amount * p as u128) / 100_00).unwrap_or_default();
+
+	let balance_after_send = chain_a
+		.query_ibc_balance(asset_a.clone(), signer_ref)
+		.await
+		.expect("Can't query ibc balance")
+		.pop()
+		.expect("No Ibc balances")
+		.amount;
+
+	// assert!(balance_after_send.as_u256().as_u128() < initial_balance);
+
+	// Wait for timeout height to elapse then resume packet relay
+	let future = chain_b
+		.subscribe_blocks()
+		.await
+		.skip_while(|block_number| {
+			future::ready(*block_number < msg.timeout_height.revision_height)
+		})
+		.take(1)
+		.collect::<Vec<_>>();
+
+	log::info!(target: "hyperspace", "Waiting for packet timeout to elapse on counterparty");
+	timeout_future(
+		future,
+		40 * 60,
+		format!("Timeout height was not reached on {}", chain_b.name()),
+	)
+	.await;
+
+	log::info!(target: "hyperspace", "Resuming send packet relay");
+	set_relay_status(true);
+
+	assert_timeout_packet(chain_a, 350).await;
+
+	let balance_after_timeout = chain_a
+		.query_ibc_balance(asset_a, signer_ref)
+		.await
+		.expect("Can't query ibc balance")
+		.pop()
+		.expect("No Ibc balances")
+		.amount;
+	if is_native_asset {
+		let half_sent = (initial_balance * 10) / 100;
+		assert_eq!(balance_after_timeout.as_u256().as_u128(), balance_after_send.as_u256().as_u128());
+	} else {
+		assert!(balance_after_timeout.as_u256().as_u128() != initial_balance);
+		let dif = initial_balance - balance_after_timeout.as_u256().as_u128();
+		assert_eq!(balance_after_timeout.as_u256().as_u128(), initial_balance - fee_amount);
+	}
+
+	log::info!(target: "hyperspace", "🚀🚀 Timeout packet successfully processed for height timeout");
+}
+
 
 /// Send a packet using a timestamp timeout that has already passed
 /// and assert the sending chain sees the timeout packet.
@@ -561,6 +743,7 @@ async fn send_packet_with_connection_delay<A, B>(
 		4800,
 		is_native_asset,
 		fee_percentage_a,
+		false,
 	)
 	.await;
 	log::info!(target: "hyperspace", "Sending transfer from {}", chain_b.name());
@@ -575,6 +758,7 @@ async fn send_packet_with_connection_delay<A, B>(
 		4800,
 		is_native_asset,
 		fee_percentage_b,
+		false,
 	)
 	.await;
 	// now send from chain b.
@@ -782,7 +966,44 @@ pub async fn ibc_messaging_packet_height_timeout_with_connection_delay_native<A,
 	handle.abort()
 }
 
-///
+pub async fn ibc_messaging_packet_height_timeout_with_connection_delay_native_from_contract<A, B>(
+	chain_a: &mut A,
+	chain_b: &mut B,
+	asset_a: A::AssetId,
+	channel_a: ChannelId,
+	_channel_b: ChannelId,
+	fee_percentage: Option<u32>,
+	sender: String,
+) where
+	A: TestProvider,
+	A::FinalityEvent: Send + Sync,
+	A::Error: From<B::Error>,
+	B: TestProvider,
+	B::FinalityEvent: Send + Sync,
+	B::Error: From<A::Error>,
+{
+	let client_a_clone = chain_a.clone();
+	let client_b_clone = chain_b.clone();
+	let handle = tokio::task::spawn(async move {
+		hyperspace_core::relay(client_a_clone, client_b_clone, None, None, None)
+			.await
+			.unwrap()
+	});
+	send_packet_and_assert_height_timeout_from_contract(
+		chain_a,
+		chain_b,
+		asset_a,
+		channel_a,
+		true,
+		fee_percentage,
+		sender
+	)
+	.await;
+	tokio::time::sleep(Duration::from_secs(12)).await;
+
+	handle.abort()
+}
+
 pub async fn ibc_messaging_packet_timestamp_timeout_with_connection_delay<A, B>(
 	chain_a: &mut A,
 	chain_b: &mut B,

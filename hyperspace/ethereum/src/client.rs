@@ -547,6 +547,13 @@ impl primitives::TestProvider for EthereumClient {
 	async fn send_transfer(&self, params: MsgTransfer<PrefixedCoin>) -> Result<(), Self::Error> {
 		log::info!(target: "hyperspace_ethereum", "Sending transfer: {:?}", params);
 		if params.token.denom.to_string() == "ETH".to_string() {
+			if params.memo == "SEND-FROM-CONTRACT" {
+				log::info!("Send native ETH via contract {}", self.yui.ibc_sender_contract.as_ref().unwrap().clone().address());
+				let mut params = params.clone();
+				params.memo = "".to_string();
+				return send_native_eth_from_contract(&self, params).await;
+			}
+
 			return send_native_eth(&self, params).await
 		}
 		let method = self.yui.method_diamond::<_, Address>(
@@ -659,5 +666,36 @@ async fn send_native_eth(
 	let receipt = send_retrying(&method).await.unwrap();
 	assert_eq!(receipt.status, Some(1.into()));
 	log::info!("Sent ETH transfer. Tx hash: {:?}", receipt.transaction_hash);
+	Ok(())
+}
+
+async fn send_native_eth_from_contract(
+	eth_client: &EthereumClient,
+	params: MsgTransfer<PrefixedCoin>,
+) -> Result<(), ClientError> {
+	let amount = params.token.amount.as_u256();
+
+	let dest_address = eth_client.yui.ibc_transfer_diamond.clone().unwrap().clone().address();
+
+	let params = (
+		Token::Address(dest_address),
+		params.receiver.to_string(),
+		params.source_port.to_string(),
+		params.source_channel.to_string(),
+		params.timeout_height.revision_height,
+		params.timeout_timestamp.nanoseconds(),
+		params.memo,
+	);
+
+	let method = eth_client.yui.ibc_sender_contract.as_ref().unwrap().method::<_, ()>(
+		"callSendTransferNativeToken",
+		params,
+	).unwrap();
+
+	let method = method.value(amount);
+	let _ = method.call().await.unwrap_contract_error();
+	let receipt = send_retrying(&method).await.unwrap();
+	assert_eq!(receipt.status, Some(1.into()));
+	log::info!("Sent ETH transfer via contract {:?}. Tx hash: {:?}", dest_address, receipt.transaction_hash);
 	Ok(())
 }
