@@ -480,15 +480,10 @@ async fn send_packet_and_assert_height_timeout_from_contract<A, B>(
 	log::info!(target: "hyperspace", "Suspending send packet relay");
 	set_relay_status(false);
 
-	let s: &'static str = Box::leak(sender.into_boxed_str());
-	let signer = Signer::from_str(s).expect("Invalid signer");
-	let signer_object = signer.clone();
-	let box_signer = Box::new(signer);
-	let static_signer : &'static Signer = Box::leak(box_signer);
-	let signer_ref = Some(static_signer);
+	let signer = Signer::from_str(&sender).expect("Invalid signer");
 
 	let initial_balance = chain_a
-		.query_ibc_balance(asset_a.clone(), signer_ref)
+		.query_ibc_balance(asset_a.clone(), Some(&signer))
 		.await
 		.expect("Can't query ibc balance")
 		.pop()
@@ -515,7 +510,7 @@ async fn send_packet_and_assert_height_timeout_from_contract<A, B>(
 	let fee_amount = fee_percentage.map(|p| (sent_amount * p as u128) / 100_00).unwrap_or_default();
 
 	let balance_after_send = chain_a
-		.query_ibc_balance(asset_a.clone(), signer_ref)
+		.query_ibc_balance(asset_a.clone(), Some(&signer))
 		.await
 		.expect("Can't query ibc balance")
 		.pop()
@@ -548,7 +543,7 @@ async fn send_packet_and_assert_height_timeout_from_contract<A, B>(
 	assert_timeout_packet(chain_a, 350).await;
 
 	let balance_after_timeout = chain_a
-		.query_ibc_balance(asset_a, signer_ref)
+		.query_ibc_balance(asset_a, Some(&signer))
 		.await
 		.expect("Can't query ibc balance")
 		.pop()
