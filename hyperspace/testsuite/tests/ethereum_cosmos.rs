@@ -328,16 +328,6 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 			.unwrap();
 
 		let path = utils::yui_ibc_solidity_path();
-		let project_output = compile_yui(&path, "contracts/apps/hooks");
-		
-		let ibc_sender_contract = deploy_contract(
-			"IbcSenderContract",
-			&[&project_output],
-			(),
-			deploy.client.clone(),
-		)
-		.await;
-		yui_ibc.ibc_sender_contract = Some(ibc_sender_contract);
 
 		if addr == Address::zero() {
 			let project_output = compile_yui(&path, "contracts/apps/20-transfer");
@@ -819,7 +809,7 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	send_retrying(&method_exclude_payer).await.unwrap();
 	
 	let (previous_balance, _) =
-		send_transfer(&chain_a, &chain_b, asset_id_native_a.clone(), channel_a, None, false).await;
+		send_transfer(&chain_a, &chain_b, asset_id_native_a.clone(), channel_a, None, None).await;
 	
 	assert_send_transfer(
 		&chain_a,
@@ -845,11 +835,11 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	/* __________________________Whitelisted Fee Free Sender test case finished ____________________ */
 
 	for _ in 0..3 {
-		let (_, _) = send_transfer(&chain_b, &chain_a, asset_id_b.clone(), channel_b, None, false).await;
+		let (_, _) = send_transfer(&chain_b, &chain_a, asset_id_b.clone(), channel_b, None, None).await;
 		tokio::time::sleep(Duration::from_secs(10)).await;
 	}	
 	let (previous_balance, _) =
-		send_transfer(&chain_b, &chain_a, asset_id_b.clone(), channel_b, None, false).await;
+		send_transfer(&chain_b, &chain_a, asset_id_b.clone(), channel_b, None, None).await;
 
 	assert_send_transfer(
 		&chain_b,
@@ -894,7 +884,7 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	send_retrying(&method_set_hook).await.unwrap();
 
 	let (previous_balance, _) =
-		send_transfer(&chain_b, &chain_a, asset_id_b.clone(), channel_b, None, false).await;
+		send_transfer(&chain_b, &chain_a, asset_id_b.clone(), channel_b, None, None).await;
 	assert_send_transfer(
 		&chain_b,
 		asset_id_b.clone(),
@@ -1046,8 +1036,17 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 
 
 	/*______________________  Timeout Refund netive ETH to contract test case started  _________________ */
-	let ibc_sender_contract_address = yui_ibc.yui.unwrap().ibc_sender_contract.unwrap().address();
-	let ibc_sender_contract_str_address = format!("{:?}", ibc_sender_contract_address);
+
+	let path = utils::yui_ibc_solidity_path();
+	let project_output = compile_yui(&path, "contracts/apps/hooks");
+		
+	let ibc_sender_contract = deploy_contract(
+		"IbcSenderContract",
+		&[&project_output],
+		(),
+		client.clone(),
+	)
+	.await;
 	// timeouts + connection delay
 	ibc_messaging_packet_height_timeout_with_connection_delay_native_from_contract(
 		&mut chain_a,
@@ -1056,7 +1055,7 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 		channel_a,
 		channel_b,
 		Some(FEE_PERCENTAGE),
-		ibc_sender_contract_str_address,
+		ibc_sender_contract,
 	)
 	.await;
 

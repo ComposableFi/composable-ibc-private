@@ -544,16 +544,18 @@ impl EthereumClient {
 // #[cfg(any(test, feature = "testing"))]
 #[async_trait]
 impl primitives::TestProvider for EthereumClient {
+
+	async fn send_transfer_from_contract(&self, params: MsgTransfer<PrefixedCoin>, contract: ContractInstance<Arc<ProviderImpl>, ProviderImpl>) -> Result<(), Self::Error> {
+		log::info!(target: "hyperspace_ethereum", "Sending transfer: {:?}", params);
+		if params.token.denom.to_string() != "ETH".to_string() {
+			return Err(ClientError::Other("only ETH transfers are supported".to_string()));
+		}
+		log::info!("Send native ETH via contract {}", contract.address());
+		return send_native_eth_from_contract(&self, params, contract).await;
+	}
 	async fn send_transfer(&self, params: MsgTransfer<PrefixedCoin>) -> Result<(), Self::Error> {
 		log::info!(target: "hyperspace_ethereum", "Sending transfer: {:?}", params);
 		if params.token.denom.to_string() == "ETH".to_string() {
-			if params.memo == "SEND-FROM-CONTRACT" {
-				log::info!("Send native ETH via contract {}", self.yui.ibc_sender_contract.as_ref().unwrap().clone().address());
-				let mut params = params.clone();
-				params.memo = "".to_string();
-				return send_native_eth_from_contract(&self, params).await;
-			}
-
 			return send_native_eth(&self, params).await
 		}
 		let method = self.yui.method_diamond::<_, Address>(
@@ -672,6 +674,7 @@ async fn send_native_eth(
 async fn send_native_eth_from_contract(
 	eth_client: &EthereumClient,
 	params: MsgTransfer<PrefixedCoin>,
+	contract: ContractInstance<Arc<ProviderImpl>, ProviderImpl>
 ) -> Result<(), ClientError> {
 	let amount = params.token.amount.as_u256();
 
@@ -687,7 +690,7 @@ async fn send_native_eth_from_contract(
 		params.memo,
 	);
 
-	let method = eth_client.yui.ibc_sender_contract.as_ref().unwrap().method::<_, ()>(
+	let method = contract.method::<_, ()>(
 		"callSendTransferNativeToken",
 		params,
 	).unwrap();
