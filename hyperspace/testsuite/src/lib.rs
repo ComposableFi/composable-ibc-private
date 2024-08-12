@@ -155,71 +155,7 @@ pub async fn send_transfer<A, B>(
 	asset_a: A::AssetId,
 	channel_id: ChannelId,
 	timeout: Option<Timeout>,
-) -> (u128, MsgTransfer<PrefixedCoin>)
-where
-	A: TestProvider,
-	A::FinalityEvent: Send + Sync,
-	A::Error: From<B::Error>,
-	B: TestProvider,
-	B::FinalityEvent: Send + Sync,
-	B::Error: From<A::Error>,
-{
-	let balance = chain_a
-		.query_ibc_balance(asset_a, None)
-		.await
-		.expect("Can't query ibc balance")
-		.pop()
-		.expect("No Ibc balances");
-
-	let amount = balance.amount.as_u256().as_u128();
-	let coin = PrefixedCoin {
-		denom: balance.denom,
-		amount: Amount::from_str(&format!("{}", (amount * 20) / 100)).expect("Infallible"),
-	};
-
-	let (height_offset, time_offset) = if let Some(timeout) = timeout {
-		match timeout {
-			Timeout::Offset { timestamp, height } => (height.unwrap(), timestamp.unwrap()),
-			_ => panic!("Only offset timeouts allowed"),
-		}
-	} else {
-		// Default to 200 blocks and 1 hour offset respectively
-		(20000, 60 * 60)
-	};
-
-	let (mut timeout_height, timestamp) = chain_b
-		.latest_height_and_timestamp()
-		.await
-		.expect("Couldn't fetch latest_height_and_timestamp");
-
-	timeout_height.revision_height += height_offset;
-	log::info!("Chosen timeout_height to: {}", timeout_height.revision_height);
-	let timeout_timestamp =
-		(timestamp + Duration::from_secs(time_offset)).expect("Overflow evaluating timeout");
-
-	let msg = MsgTransfer {
-		source_port: PortId::transfer(),
-		source_channel: channel_id,
-		token: coin.clone(),
-		sender: chain_a.account_id(),
-		receiver: chain_b.account_id(),
-		timeout_height,
-		timeout_timestamp,
-		memo: "".to_string(),
-	};
-	// chain_a.query_seq_from_tx_hash();
-	chain_a.send_transfer(msg.clone()).await.expect("Failed to send transfer: ");
-	log::info!(target: "hyperspace", "🚀 Token Transfer initiated from {}: {}", chain_a.name(), coin);
-	(amount, msg)
-}
-
-/// Attempts to send 20% of funds of chain_a's signer to chain b's signer.
-pub async fn send_transfer_from_contract<A, B>(
-	chain_a: &A,
-	chain_b: &B,
-	asset_a: A::AssetId,
-	channel_id: ChannelId,
-	timeout: Option<Timeout>,
+	send_from_contract: bool,
 ) -> (u128, MsgTransfer<PrefixedCoin>)
 where
 	A: TestProvider,
@@ -270,15 +206,19 @@ where
 		receiver: chain_b.account_id(),
 		timeout_height,
 		timeout_timestamp,
-		memo: "SEND-FROM-CONTRACT".to_string(),
+		memo: if send_from_contract {"SEND-FROM-CONTRACT".to_string()} else {"".to_string()},
 	};
 	// chain_a.query_seq_from_tx_hash();
 	chain_a.send_transfer(msg.clone()).await.expect("Failed to send transfer: ");
-	msg.memo = "".to_string();
-	log::info!(target: "hyperspace", "🚀 Token Transfer initiated from {}: {}", chain_a.name(), coin);
+	if send_from_contract {
+		msg.memo = "".to_string();
+		log::info!(target: "hyperspace", "🚀 Token Transfer initiated from contract {}: {}", chain_a.name(), coin);
+	} else {
+		log::info!(target: "hyperspace", "🚀 Token Transfer initiated from {}: {}", chain_a.name(), coin);
+	}
+	
 	(amount, msg)
 }
-
 
 pub async fn send_transfer_to<A, B>(
 	chain_a: &A,
@@ -461,6 +401,7 @@ async fn send_packet_and_assert_height_timeout<A, B>(
 		asset_a.clone(),
 		channel_id.clone(),
 		Some(Timeout::Offset { timestamp: Some(60 * 60), height: Some(20) }),
+		false,
 	)
 	.await;
 	let sent_amount = (initial_balance * 20) / 100;
@@ -561,12 +502,13 @@ async fn send_packet_and_assert_height_timeout_from_contract<A, B>(
 	assert_eq!(initial_balance_of_contract, 0);
 
 
-	let (initial_balance, msg) = send_transfer_from_contract(
+	let (initial_balance, msg) = send_transfer(
 		chain_a,
 		chain_b,
 		asset_a.clone(),
 		channel_id.clone(),
 		Some(Timeout::Offset { timestamp: Some(2 * 60), height: Some(20) }),
+		true,
 	)
 	.await;
 	let sent_amount = (initial_balance * 20) / 100;
@@ -651,6 +593,7 @@ async fn send_packet_and_assert_timestamp_timeout<A, B>(
 		asset_a.clone(),
 		channel_id,
 		Some(Timeout::Offset { timestamp: Some(60 * 2), height: Some(400) }),
+		false
 	)
 	.await;
 	let sent_amount = (initial_balance * 20) / 100;
@@ -733,7 +676,7 @@ async fn send_packet_with_connection_delay<A, B>(
 {
 	log::info!(target: "hyperspace", "Sending transfer from {}", chain_a.name());
 	let (previous_balance, ..) =
-		send_transfer(chain_a, chain_b, asset_a.clone(), channel_id_a, None).await;
+		send_transfer(chain_a, chain_b, asset_a.clone(), channel_id_a, None, false).await;
 	assert_send_transfer(
 		chain_a,
 		asset_a.clone(),
@@ -748,7 +691,7 @@ async fn send_packet_with_connection_delay<A, B>(
 	.await;
 	log::info!(target: "hyperspace", "Sending transfer from {}", chain_b.name());
 	let (previous_balance, ..) =
-		send_transfer(chain_b, chain_a, asset_b.clone(), channel_id_b, None).await;
+		send_transfer(chain_b, chain_a, asset_b.clone(), channel_id_b, None, false).await;
 	assert_send_transfer(
 		chain_b,
 		asset_b,
@@ -829,6 +772,7 @@ async fn send_packet_and_assert_timeout_on_channel_close<A, B>(
 		asset_a.clone(),
 		channel_id,
 		Some(Timeout::Offset { timestamp: Some(60 * 2), height: Some(400) }),
+		false
 	)
 	.await;
 

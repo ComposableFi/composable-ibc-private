@@ -830,7 +830,7 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	send_retrying(&method_exclude_payer).await.unwrap();
 	
 	let (previous_balance, _) =
-		send_transfer(&chain_a, &chain_b, asset_id_native_a.clone(), channel_a, None).await;
+		send_transfer(&chain_a, &chain_b, asset_id_native_a.clone(), channel_a, None, false).await;
 	
 	assert_send_transfer(
 		&chain_a,
@@ -856,11 +856,11 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	/* __________________________Whitelisted Fee Free Sender test case finished ____________________ */
 
 	for _ in 0..3 {
-		let (_, _) = send_transfer(&chain_b, &chain_a, asset_id_b.clone(), channel_b, None).await;
+		let (_, _) = send_transfer(&chain_b, &chain_a, asset_id_b.clone(), channel_b, None, false).await;
 		tokio::time::sleep(Duration::from_secs(10)).await;
 	}	
 	let (previous_balance, _) =
-		send_transfer(&chain_b, &chain_a, asset_id_b.clone(), channel_b, None).await;
+		send_transfer(&chain_b, &chain_a, asset_id_b.clone(), channel_b, None, false).await;
 
 	assert_send_transfer(
 		&chain_b,
@@ -905,7 +905,7 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	send_retrying(&method_set_hook).await.unwrap();
 
 	let (previous_balance, _) =
-		send_transfer(&chain_b, &chain_a, asset_id_b.clone(), channel_b, None).await;
+		send_transfer(&chain_b, &chain_a, asset_id_b.clone(), channel_b, None, false).await;
 	assert_send_transfer(
 		&chain_b,
 		asset_id_b.clone(),
