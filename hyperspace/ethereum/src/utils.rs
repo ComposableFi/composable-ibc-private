@@ -143,7 +143,6 @@ pub struct DeployYuiIbc<B, M> {
 
 	pub gov_proxy: Option<ContractInstance<B, M>>,
 	pub contract_creation_block: Arc<Mutex<Option<BlockNumber>>>,
-	pub ibc_sender_contract: Option<ContractInstance<B, M>>,
 	// pub storage_layout: StorageLayout,
 }
 
@@ -174,7 +173,6 @@ where
 			ibc_core_facets,
 			contract_creation_block: Arc::new(Mutex::new(None)),
 			bank_facets: ics20_bank_facets,
-			ibc_sender_contract: None,
 		};
 		let creation_block: U256 = ibc
 			.method("getContractCreationBlock", ())?
@@ -822,7 +820,6 @@ where
 			contract_creation_block: self.contract_creation_block.clone(),
 			ibc_transfer_facets: self.ibc_transfer_facets.clone(),
 			bank_facets: self.bank_facets.clone(),
-			ibc_sender_contract: self.ibc_sender_contract.clone(),
 		}
 	}
 }
