@@ -436,7 +436,6 @@ async fn send_packet_and_assert_height_timeout<A, B>(
 		assert!(balance_after_timeout.as_u256().as_u128() > initial_balance - half_sent);
 	} else {
 		assert!(balance_after_timeout.as_u256().as_u128() != initial_balance);
-		let dif = initial_balance - balance_after_timeout.as_u256().as_u128();
 		assert_eq!(balance_after_timeout.as_u256().as_u128(), initial_balance - fee_amount);
 	}
 

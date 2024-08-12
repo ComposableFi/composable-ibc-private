@@ -1122,42 +1122,29 @@ pub fn filter_events_by_ids_strict(
 	};
 	let filter_client_attributes =
 		|attrs: &ClientAttributes| [&client_ids.0, &client_ids.1].contains(&&attrs.client_id);
-	let filter_connection_attributes = |packet: &ConnectionAttributes| {
-		packet
-			.connection_id
-			.as_ref()
-			.map(|id| 
-				_connection_ids.0.as_ref().map(|connection_id_0| 
-					connection_id_0 == id)
-					.unwrap_or(false)
-			)
-			.unwrap_or(false) ||
 
-			packet
-				.counterparty_connection_id
-				.as_ref()
-				.map(|id| 
-					_connection_ids.1.as_ref().map(|connection_id_1| 
-						connection_id_1 == id)
-						.unwrap_or(false)
-				)
-				.unwrap_or(false)
+	let filter_connection_attributes = |packet: &ConnectionAttributes| {
+		packet.connection_id.as_ref()
+			.zip(_connection_ids.0.as_ref())
+			.map(|(id1, connection_id_0)| id1 == connection_id_0)
+			.unwrap_or(false)
+		||
+		packet.counterparty_connection_id.as_ref()
+			.zip(_connection_ids.1.as_ref())
+			.map(|(id2, connection_id_1)| id2 == connection_id_1)
+			.unwrap_or(false)
 	};
+	
 	let filter_channel_attributes = |packet: &ChannelAttributes| {
-		packet.channel_id.as_ref().map(|id| 
-			channel_and_port_ids.0.as_ref().map(|(channel_id_0, _)| 
-				channel_id_0 == id)
-				.unwrap_or(false))
-			.unwrap_or(false) ||
-			packet
-				.counterparty_channel_id
-				.as_ref()
-				.map(|id| 
-					channel_and_port_ids.1.as_ref().map(|(channel_id_1, _)| 
-						channel_id_1 == id)
-						.unwrap_or(false)
-				)
-				.unwrap_or(false)
+		packet.channel_id.as_ref()
+			.zip(channel_and_port_ids.0.as_ref())
+			.map(|(id, (channel_id_0, _))| id == channel_id_0)
+			.unwrap_or(false)
+		||
+		packet.counterparty_channel_id.as_ref()
+			.zip(channel_and_port_ids.1.as_ref())
+			.map(|(id, (channel_id_1, _))| id == channel_id_1)
+			.unwrap_or(false)
 	};
 
 	let v = match ev.clone() {
