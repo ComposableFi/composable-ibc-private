@@ -98,6 +98,49 @@ pub struct EthereumClient {
 	pub updates_fetcher_handle: Arc<JoinHandle<()>>,
 }
 
+impl EthereumClient {
+	pub async fn send_transfer_from_contract(&self, params: MsgTransfer<PrefixedCoin>, contract: ContractInstance<Arc<ProviderImpl>, ProviderImpl>) -> Result<(), <EthereumClient as IbcProvider>::Error> {
+		log::info!(target: "hyperspace_ethereum", "Sending transfer: {:?}", params);
+		if params.token.denom.to_string() != "ETH".to_string() {
+			return Err(ClientError::Other("only ETH transfers are supported".to_string()));
+		}
+		log::info!("Send native ETH via contract {}", contract.address());
+		return send_native_eth_from_contract(&self, params, contract).await;
+	}
+
+	async fn send_native_eth_from_contract(
+		eth_client: &EthereumClient,
+		params: MsgTransfer<PrefixedCoin>,
+		contract: ContractInstance<Arc<ProviderImpl>, ProviderImpl>
+	) -> Result<(), <EthereumClient as IbcProvider>::Error> {
+		let amount = params.token.amount.as_u256();
+	
+		let dest_address = eth_client.yui.ibc_transfer_diamond.clone().unwrap().clone().address();
+	
+		let params = (
+			Token::Address(dest_address),
+			params.receiver.to_string(),
+			params.source_port.to_string(),
+			params.source_channel.to_string(),
+			params.timeout_height.revision_height,
+			params.timeout_timestamp.nanoseconds(),
+			params.memo,
+		);
+	
+		let method = contract.method::<_, ()>(
+			"callSendTransferNativeToken",
+			params,
+		).unwrap();
+	
+		let method = method.value(amount);
+		let _ = method.call().await.unwrap_contract_error();
+		let receipt = send_retrying(&method).await.unwrap();
+		assert_eq!(receipt.status, Some(1.into()));
+		log::info!("Sent ETH transfer via contract {:?}. Tx hash: {:?}", dest_address, receipt.transaction_hash);
+		Ok(())
+	}
+}
+
 pub type MiddlewareErrorType =
 	SignerMiddlewareError<Provider<Http>, Wallet<k256::ecdsa::SigningKey>>;
 
@@ -545,14 +588,6 @@ impl EthereumClient {
 #[async_trait]
 impl primitives::TestProvider for EthereumClient {
 
-	async fn send_transfer_from_contract(&self, params: MsgTransfer<PrefixedCoin>, contract: ContractInstance<Arc<ProviderImpl>, ProviderImpl>) -> Result<(), Self::Error> {
-		log::info!(target: "hyperspace_ethereum", "Sending transfer: {:?}", params);
-		if params.token.denom.to_string() != "ETH".to_string() {
-			return Err(ClientError::Other("only ETH transfers are supported".to_string()));
-		}
-		log::info!("Send native ETH via contract {}", contract.address());
-		return send_native_eth_from_contract(&self, params, contract).await;
-	}
 	async fn send_transfer(&self, params: MsgTransfer<PrefixedCoin>) -> Result<(), Self::Error> {
 		log::info!(target: "hyperspace_ethereum", "Sending transfer: {:?}", params);
 		if params.token.denom.to_string() == "ETH".to_string() {

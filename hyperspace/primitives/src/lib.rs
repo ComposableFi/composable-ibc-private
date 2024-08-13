@@ -593,9 +593,6 @@ pub trait IbcProvider {
 	async fn upload_wasm(&self, wasm: Vec<u8>) -> Result<Vec<u8>, Self::Error>;
 }
 
-use ethers::contract::ContractInstance;
-use ethers::prelude::{Provider, LocalWallet, Http};
-pub type ProviderImpl = ethers::prelude::SignerMiddleware<Provider<Http>, LocalWallet>;
 /// Provides an interface that allows us run the hyperspace-testsuite
 /// with [`Chain`] implementations.
 #[cfg(any(feature = "testing", test))]
@@ -603,10 +600,6 @@ pub type ProviderImpl = ethers::prelude::SignerMiddleware<Provider<Http>, LocalW
 pub trait TestProvider: Chain + Clone + 'static {
 	/// Initiate an ibc transfer on chain.
 	async fn send_transfer(&self, params: MsgTransfer<PrefixedCoin>) -> Result<(), Self::Error>;
-
-	async fn send_transfer_from_contract(&self, params: MsgTransfer<PrefixedCoin>, contract: ContractInstance<Arc<ProviderImpl>, ProviderImpl>) -> Result<(), Self::Error> {
-		unimplemented!()
-	}
 
 	/// Send a packet on an ordered channel
 	async fn send_ordered_packet(
