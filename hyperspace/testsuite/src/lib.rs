@@ -43,6 +43,8 @@ use pallet_ibc::Timeout;
 use std::{str::FromStr, sync::Arc, time::Duration};
 use tendermint_proto::Protobuf;
 use tokio::task::JoinHandle;
+use hyperspace_core::chain::AnyChain;
+
 
 pub mod misbehaviour;
 pub mod ordered_channels;
@@ -160,7 +162,7 @@ pub async fn send_transfer<A, B>(
 	contract_sender: Option<ContractInstance<Arc<ProviderImpl>, ProviderImpl>>,
 ) -> (u128, MsgTransfer<PrefixedCoin>)
 where
-	A: TestProvider,
+	A: TestProvider + std::any::Any,
 	A::FinalityEvent: Send + Sync,
 	A::Error: From<B::Error>,
 	B: TestProvider,
@@ -213,7 +215,12 @@ where
 	// chain_a.query_seq_from_tx_hash();
 	match contract_sender{
 		Some(contract_sender) => {
-			chain_a.send_transfer_from_contract(msg.clone(), contract_sender).await.expect("Failed to send transfer: ");
+			use std::any::Any; //declared here to not conflict with other Any trait from proto
+			let value_any = chain_a as &dyn Any;
+			let any_chain = value_any.downcast_ref::<AnyChain>().expect("expected AnyChain");
+
+			let AnyChain::Ethereum(eth_client) = any_chain else { panic!("expected ethereum client") };
+			eth_client.send_transfer_from_contract(msg.clone(), contract_sender).await.expect("Failed to send transfer: ");
 			log::info!(target: "hyperspace", "🚀 Token Transfer initiated from contract {}: {}", chain_a.name(), coin);
 		}
 		_ => {
