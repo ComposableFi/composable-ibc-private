@@ -563,7 +563,6 @@ async fn send_packet_and_assert_height_timeout_from_contract<A, B>(
 		.expect("No Ibc balances")
 		.amount;
 	if is_native_asset {
-		let half_sent = (initial_balance * 10) / 100;
 		assert_eq!(balance_after_timeout.as_u256().as_u128(), balance_after_send.as_u256().as_u128());
 	} else {
 		assert!(balance_after_timeout.as_u256().as_u128() != initial_balance);
