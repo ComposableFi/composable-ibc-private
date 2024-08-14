@@ -36,6 +36,7 @@ use hyperspace_cosmos::{
 	client::{CosmosClient, CosmosClientConfig},
 	eth_zk_utils::{CreateProofInput, ZKProver},
 };
+use ibc::core::ics24_host::identifier::ClientId;
 use hyperspace_ethereum::{
 	client::{ClientError, EthereumClient},
 	config::{ContractName, ContractName::ICS20Bank},
@@ -292,7 +293,7 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 				deploy.client.clone(),
 				1,
 				FEE_PERCENTAGE,
-				FEE_COLLECTOR,
+				None,
 			)
 			.await
 			.unwrap();
@@ -338,7 +339,7 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 			let method = yui_ibc
 				.method_diamond::<_, ()>(
 					"whitelistToken",
-					(erc20_token.address(), "TST".to_string()),
+					(erc20_token.address(), "TST".to_string(), false),
 					ContractName::BankDiamond,
 				)
 				.unwrap();
@@ -399,7 +400,9 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 	let redis_url = config_a.indexer_redis_url.clone();
 	let indexer_handle = tokio::spawn(async move {
 		indexer::run_indexer(db_url, redis_url, config_a.ibc_core_diamond_address).await;
-	});
+	});	
+
+	
 
 	let mut config_b = CosmosClientConfig {
 		name: "centauri".to_string(),
@@ -409,7 +412,7 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 		chain_id: "centauri-1".to_string(),
 		client_id: None,
 		connection_id: None,
-		account_prefix: "centauri".to_string(),
+		account_prefix: "pica".to_string(),
 		fee_denom: "pica".to_string(),
 		fee_amount: "4000".to_string(),
 		gas_limit: (i64::MAX - 1) as u64,
@@ -438,6 +441,7 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 		tester_accounts: vec![],
 	};
 	let chain_b = CosmosClient::<()>::new(config_b.clone()).await.unwrap();
+	
 
 	let wasm_data = tokio::fs::read(&args.wasm_path).await.expect("Failed to read wasm file");
 	let code_id = match chain_b.upload_wasm(wasm_data.clone()).await {
@@ -865,6 +869,7 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 		channel_b,
 		channel_a,
 		None,
+		true
 	)
 	.await;
 
@@ -886,6 +891,7 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 		channel_a,
 		channel_b,
 		Some(FEE_PERCENTAGE),
+		false,
 	)
 	.await;
 
@@ -896,6 +902,7 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 		channel_a,
 		channel_b,
 		Some(FEE_PERCENTAGE),
+		true,
 	)
 	.await;
 
@@ -906,6 +913,7 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 		channel_b,
 		channel_a,
 		None,
+		true,
 	)
 	.await;
 

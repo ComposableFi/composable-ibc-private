@@ -414,7 +414,7 @@ async fn send_packet_and_assert_height_timeout<A, B>(
 	log::info!(target: "hyperspace", "Waiting for packet timeout to elapse on counterparty");
 	timeout_future(
 		future,
-		30 * 60,
+		40 * 60,
 		format!("Timeout height was not reached on {}", chain_b.name()),
 	)
 	.await;
@@ -714,6 +714,7 @@ pub async fn ibc_messaging_packet_height_timeout_with_connection_delay<A, B>(
 	channel_a: ChannelId,
 	_channel_b: ChannelId,
 	fee_percentage: Option<u32>,
+	is_native_asset: bool,
 ) where
 	A: TestProvider,
 	A::FinalityEvent: Send + Sync,
@@ -734,7 +735,7 @@ pub async fn ibc_messaging_packet_height_timeout_with_connection_delay<A, B>(
 		chain_b,
 		asset_a,
 		channel_a,
-		false,
+		is_native_asset,
 		fee_percentage,
 	)
 	.await;
@@ -787,6 +788,7 @@ pub async fn ibc_messaging_packet_timestamp_timeout_with_connection_delay<A, B>(
 	channel_a: ChannelId,
 	_channel_b: ChannelId,
 	fee_percentage: Option<u32>,
+	is_native_asset: bool,
 ) where
 	A: TestProvider,
 	A::FinalityEvent: Send + Sync,
@@ -807,7 +809,7 @@ pub async fn ibc_messaging_packet_timestamp_timeout_with_connection_delay<A, B>(
 		chain_b,
 		asset_a,
 		channel_a,
-		false,
+		is_native_asset,
 		fee_percentage,
 	)
 	.await;

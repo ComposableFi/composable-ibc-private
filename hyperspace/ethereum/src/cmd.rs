@@ -215,7 +215,7 @@ impl DeployTransferModuleCmd {
 				client,
 				self.min_timeout_timestamp,
 				fee_basis_points,
-				self.fee_collector,
+				Some(self.fee_collector),
 			)
 			.await?;
 		config.ibc_transfer_diamond_address = Some(ibc_transfer_bank_diamond.address());
