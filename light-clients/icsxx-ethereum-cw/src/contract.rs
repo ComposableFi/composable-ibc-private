@@ -208,7 +208,7 @@ fn process_message(
 				})
 		},
 		ExecuteMsg::MigrateClientStore(msg) => {
-			// let _msg = CheckSubstituteAndUpdateStateMsg::try_from(msg)?; //maybe need this validation
+			let _msg = CheckSubstituteAndUpdateStateMsg::try_from(msg)?;
 			// manually load both states from the combined storage using the appropriate prefixes
 			let old_client_state = ctx
 				.client_state_prefixed(SUBJECT_PREFIX)
@@ -266,7 +266,6 @@ pub fn query(deps: Deps, env: Env, msg: QueryMsg) -> StdResult<Binary> {
 		QueryMsg::ExportMetadata(ExportMetadataMsg {}) =>
 			to_binary(&QueryResponse::success().genesis_metadata(None)),
 		QueryMsg::Status(StatusMsg {}) => {
-			let client_id = ClientId::from_str("08-wasm-0").unwrap();
 			let client_state = match get_client_state::<HostFunctions>(client_id.clone(), deps) {
 				Ok(client_state) => client_state,
 				Err(_) => return to_binary(&QueryResponse::success().status("Unknown".to_string())),

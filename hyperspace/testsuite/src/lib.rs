@@ -521,10 +521,7 @@ async fn send_packet_and_assert_timestamp_timeout<A, B>(
 		let half_sent = (initial_balance * 10) / 100;
 		assert!(balance_after_timeout.as_u256().as_u128() > initial_balance - half_sent);
 	} else {
-		let dif = initial_balance - balance_after_timeout.as_u256().as_u128();
-		if dif > 30000{
-			assert_eq!(balance_after_timeout.as_u256().as_u128(), initial_balance - fee_amount);
-		}
+		assert_eq!(balance_after_timeout.as_u256().as_u128(), initial_balance - fee_amount);
 	}
 
 	log::info!(target: "hyperspace", "🚀🚀 Timeout packet successfully processed for timeout timestamp");
