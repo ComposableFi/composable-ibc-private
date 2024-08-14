@@ -41,7 +41,7 @@ use hyperspace_ethereum::{
 	config::ContractName::{self, ICS20Bank},
 	ibc_provider::{self, PublicKeyData},
 	mock::utils::{self, hyperspace_ethereum_client_fixture, ETH_NODE_PORT, USE_GETH},
-	utils::{compile_yui, deploy_contract, deploy_contract_and_call, send_retrying, DeployYuiIbc, ProviderImpl},
+	utils::{compile_yui, deploy_contract, send_retrying, DeployYuiIbc, ProviderImpl},
 	yui_types::IntoToken,
 };
 use hyperspace_primitives::{
@@ -325,13 +325,11 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 			let path = utils::yui_ibc_solidity_path();
 			let project_output = compile_yui(&path, "contracts/apps/20-transfer");
 			let args = (Token::Address(need_give_allowance_to_bank), Token::Uint(5000.into()));
-			let erc20_token = deploy_contract_and_call(
+			let erc20_token = deploy_contract(
 				"ERC20Token",
 				&[&project_output],
 				("Test Token".to_string(), "TST".to_string(), 10000u32, 0u8),
 				client,
-				"approve".to_string(),
-				args
 			)
 			.await;
 
@@ -418,10 +416,10 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 	let mut config_b = CosmosClientConfig {
 		name: "centauri".to_string(),
 		rpc_url: args.chain_b.clone().parse().unwrap(),
-		grpc_url: Some("http://127.0.0.1:9090".to_string().clone().parse().unwrap()),
+		grpc_url: Some(args.cosmos_grpc.clone().parse().unwrap()),
 		websocket_url: Some(args.cosmos_ws.clone().parse().unwrap()),
 		chain_id: "centauri-1".to_string(),
-		client_id: Some(ClientId::from_str("08-wasm-0").unwrap()),
+		client_id: None,
 		connection_id: None,
 		account_prefix: "pica".to_string(),
 		fee_denom: "pica".to_string(),

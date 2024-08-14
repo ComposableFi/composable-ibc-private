@@ -139,22 +139,10 @@ pub struct ClientStateCallResponse {
 }
 
 #[cw_serde]
-pub enum ExecuteMsg {
-	VerifyMembership(VerifyMembershipMsgRaw),
-	VerifyNonMembership(VerifyNonMembershipMsgRaw),
-	VerifyClientMessage(VerifyClientMessageRaw),
-	CheckForMisbehaviour(CheckForMisbehaviourMsgRaw),
-	UpdateStateOnMisbehaviour(UpdateStateOnMisbehaviourMsgRaw),
-	UpdateState(UpdateStateMsgRaw),
-	CheckSubstituteAndUpdateState(CheckSubstituteAndUpdateStateMsgRaw),
-	VerifyUpgradeAndUpdateState(VerifyUpgradeAndUpdateStateMsgRaw),
-}
-
-#[cw_serde]
 pub enum SudoMsg {
 	MigrateClientStore(MigrateClientStoreMsg),
 	UpdateStateOnMisbehaviour(UpdateStateOnMisbehaviourMsgRaw),
-	UpdateState(UpdateStateMsgRawSdk50),
+	UpdateState(UpdateStateMsgRaw),
 	VerifyMembership(VerifyMembershipMsgRaw),
 	VerifyNonMembership(VerifyNonMembershipMsgRaw),
 	VerifyUpgradeAndUpdateState(VerifyUpgradeAndUpdateStateMsgRaw),
@@ -162,13 +150,13 @@ pub enum SudoMsg {
 
 #[cw_serde]
 pub enum QueryMsg {
-	CheckForMisbehaviour(CheckForMisbehaviourMsgRaw2),
+	CheckForMisbehaviour(CheckForMisbehaviourMsgRaw),
 	ClientTypeMsg(ClientTypeMsg),
 	GetLatestHeightsMsg(GetLatestHeightsMsg),
 	ExportMetadata(ExportMetadataMsg),
 	Status(StatusMsg),
 	TimestampAtHeight(TimestampAtHeightMsg),
-	VerifyClientMessage(VerifyClientMessageRaw2),
+	VerifyClientMessage(VerifyClientMessageRaw),
 }
 
 
@@ -285,11 +273,6 @@ pub enum ClientMessageRaw {
 
 #[cw_serde]
 pub struct VerifyClientMessageRaw {
-	pub client_message: ClientMessageRaw,
-}
-
-#[cw_serde]
-pub struct VerifyClientMessageRaw2 {
 	#[schemars(with = "String")]
 	#[serde(with = "Base64", default)]
 	pub client_message: Bytes,
@@ -303,15 +286,6 @@ impl TryFrom<VerifyClientMessageRaw> for VerifyClientMessage {
 	type Error = ContractError;
 
 	fn try_from(raw: VerifyClientMessageRaw) -> Result<Self, Self::Error> {
-		let client_message = Self::decode_client_message(raw.client_message)?;
-		Ok(Self { client_message })
-	}
-}
-
-impl TryFrom<VerifyClientMessageRaw2> for VerifyClientMessage {
-	type Error = ContractError;
-
-	fn try_from(raw: VerifyClientMessageRaw2) -> Result<Self, Self::Error> {
 		let client_message = Self::decode_client_message_raw(raw.client_message)?;
 		Ok(Self { client_message })
 	}
@@ -344,16 +318,12 @@ impl VerifyClientMessage {
 	}
 }
 
-#[cw_serde]
-pub struct CheckForMisbehaviourMsgRaw {
-	pub client_message: ClientMessageRaw,
-}
 
 pub struct CheckForMisbehaviourMsg {
 	pub client_message: ClientMessage,
 }
 #[cw_serde]
-pub struct CheckForMisbehaviourMsgRaw2 {
+pub struct CheckForMisbehaviourMsgRaw {
 	#[schemars(with = "String")]
 	#[serde(with = "Base64", default)]
 	pub client_message: Bytes,
@@ -363,15 +333,6 @@ impl TryFrom<CheckForMisbehaviourMsgRaw> for CheckForMisbehaviourMsg {
 	type Error = ContractError;
 
 	fn try_from(raw: CheckForMisbehaviourMsgRaw) -> Result<Self, Self::Error> {
-		let client_message = VerifyClientMessage::decode_client_message(raw.client_message)?;
-		Ok(Self { client_message })
-	}
-}
-
-impl TryFrom<CheckForMisbehaviourMsgRaw2> for CheckForMisbehaviourMsg {
-	type Error = ContractError;
-
-	fn try_from(raw: CheckForMisbehaviourMsgRaw2) -> Result<Self, Self::Error> {
 		let client_message = VerifyClientMessage::decode_client_message_raw(raw.client_message)?;
 		Ok(Self { client_message })
 	}
@@ -397,11 +358,6 @@ impl TryFrom<UpdateStateOnMisbehaviourMsgRaw> for UpdateStateOnMisbehaviourMsg {
 
 #[cw_serde]
 pub struct UpdateStateMsgRaw {
-	pub client_message: ClientMessageRaw,
-}
-
-#[cw_serde]
-pub struct UpdateStateMsgRawSdk50 {
 	#[schemars(with = "String")]
 	#[serde(with = "Base64", default)]
 	pub client_message: Bytes,
@@ -415,15 +371,6 @@ impl TryFrom<UpdateStateMsgRaw> for UpdateStateMsg {
 	type Error = ContractError;
 
 	fn try_from(raw: UpdateStateMsgRaw) -> Result<Self, Self::Error> {
-		let client_message = VerifyClientMessage::decode_client_message(raw.client_message)?;
-		Ok(Self { client_message })
-	}
-}
-
-impl TryFrom<UpdateStateMsgRawSdk50> for UpdateStateMsg {
-	type Error = ContractError;
-
-	fn try_from(raw: UpdateStateMsgRawSdk50) -> Result<Self, Self::Error> {
 		let client_message = VerifyClientMessage::decode_client_message_raw(raw.client_message)?;
 		Ok(Self { client_message })
 	}
@@ -443,6 +390,18 @@ impl TryFrom<CheckSubstituteAndUpdateStateMsgRaw> for CheckSubstituteAndUpdateSt
 		Ok(Self {})
 	}
 }
+
+impl TryFrom<MigrateClientStoreMsg> for CheckSubstituteAndUpdateStateMsg {
+	type Error = ContractError;
+
+	fn try_from(
+		MigrateClientStoreMsg {}: MigrateClientStoreMsg,
+	) -> Result<Self, Self::Error> {
+		Ok(Self {})
+	}
+}
+
+
 
 #[cw_serde]
 pub struct VerifyUpgradeAndUpdateStateMsgRaw {
