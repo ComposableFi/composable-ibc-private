@@ -1,0 +1,120 @@
+[
+  {
+    "type": "function",
+    "name": "getOnReceiveTransferCalled",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "onReceiveTransfer",
+    "inputs": [
+      {
+        "name": "transferData",
+        "type": "tuple",
+        "internalType": "struct ICS20Lib.PacketData",
+        "components": [
+          {
+            "name": "denom",
+            "type": "string",
+            "internalType": "string"
+          },
+          {
+            "name": "sender",
+            "type": "string",
+            "internalType": "string"
+          },
+          {
+            "name": "receiver",
+            "type": "string",
+            "internalType": "string"
+          },
+          {
+            "name": "amount",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "memo",
+            "type": "string",
+            "internalType": "string"
+          }
+        ]
+      },
+      {
+        "name": "packetData",
+        "type": "tuple",
+        "internalType": "struct Packet.Data",
+        "components": [
+          {
+            "name": "sequence",
+            "type": "uint64",
+            "internalType": "uint64"
+          },
+          {
+            "name": "source_port",
+            "type": "string",
+            "internalType": "string"
+          },
+          {
+            "name": "source_channel",
+            "type": "string",
+            "internalType": "string"
+          },
+          {
+            "name": "destination_port",
+            "type": "string",
+            "internalType": "string"
+          },
+          {
+            "name": "destination_channel",
+            "type": "string",
+            "internalType": "string"
+          },
+          {
+            "name": "data",
+            "type": "bytes",
+            "internalType": "bytes"
+          },
+          {
+            "name": "timeout_height",
+            "type": "tuple",
+            "internalType": "struct Height.Data",
+            "components": [
+              {
+                "name": "revision_number",
+                "type": "uint64",
+                "internalType": "uint64"
+              },
+              {
+                "name": "revision_height",
+                "type": "uint64",
+                "internalType": "uint64"
+              }
+            ]
+          },
+          {
+            "name": "timeout_timestamp",
+            "type": "uint64",
+            "internalType": "uint64"
+          }
+        ]
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "nonpayable"
+  }
+]
