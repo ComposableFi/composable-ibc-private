@@ -19,7 +19,6 @@ use std::collections::{HashMap, HashSet};
 
 pub struct RemoteApiPriceClient {
 	api_key: String,
-	// secret_key: String,
 	historical_price_data: HashMap<u64, Option<f64>>,
 }
 
@@ -27,7 +26,6 @@ impl RemoteApiPriceClient {
 	pub fn new(api_key: String) -> Self {
 		Self {
 			api_key,
-			// secret_key,
 			historical_price_data: HashMap::new(),
 		}
 	}
@@ -44,10 +42,8 @@ impl RemoteApiPriceClient {
 
 		let price = price_from_cmc_data(&self.api_key, timestamp_start, timestamp_end).await.unwrap();
 
-		// let price = get_historical_price(timestamp_start, timestamp_end, &self.api_key, &self.secret_key).await?;
 		self.historical_price_data.insert(timestamp_start, Some(price));
 		info!("Price from Binance fetched: {:?}", price);
-		// Ok(price)
 		Ok(Some(price))
 	}
 }
