@@ -7,10 +7,12 @@ use std::path::PathBuf;
 const MIGRATION_PATHS: &[&str] = &[
 	"../../migrations/20230227201309_create_tables.sql",
 	"../../migrations/20240325142500_token_prices.sql",
+	"../../migrations/20240508201309_create_metrics.sql",
 ];
 const MIGRATIONS: &[&str] = &[
 	include_str!("../../migrations/20230227201309_create_tables.sql"),
 	include_str!("../../migrations/20240325142500_token_prices.sql"),
+	include_str!("../../migrations/20240508201309_create_metrics.sql"),
 ];
 
 pub async fn migrate(db_conn: &Pool<Postgres>) -> Result<(), sqlx::Error> {
@@ -20,6 +22,8 @@ pub async fn migrate(db_conn: &Pool<Postgres>) -> Result<(), sqlx::Error> {
 		.map(|(migration, path)| {
 			let path = PathBuf::from(path);
 			let (version, name) = {
+				println!("path: {:?}", path);
+				println!("file_name: {:?}", path.file_name());
 				let file_name =
 					path.file_name().expect("migration file name should be a valid file name");
 				let file_name =

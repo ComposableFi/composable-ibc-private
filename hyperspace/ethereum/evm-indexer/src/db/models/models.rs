@@ -208,6 +208,56 @@ impl DatabaseTransaction {
 }
 
 #[derive(Debug, Clone, FieldCount)]
+pub struct DatabaseRelayerTransaction {
+	pub block_hash: String,
+	pub block_number: i64,
+	pub chain: String,
+	pub from_address: String,
+	pub gas: String,
+	pub gas_price: String,
+	pub fee_usd: String,
+	pub max_priority_fee_per_gas: String,
+	pub max_fee_per_gas: String,
+	pub hash: String,
+	pub input: String,
+	pub method: String,
+	pub call_batch_methods: String,
+	pub nonce: String,
+	pub timestamp: String,
+	pub to_address: String,
+	pub transaction_index: i64,
+	pub transaction_type: i64,
+	pub value: String,
+}
+
+impl DatabaseRelayerTransaction{
+	pub fn new(db_tx: DatabaseTransaction, fee_usd: String, call_batch_methods: String) -> Self{
+		Self{
+			block_hash: db_tx.block_hash,
+			block_number: db_tx.block_number,
+			chain: db_tx.chain,
+			from_address: db_tx.from_address,
+			gas: db_tx.gas,
+			gas_price: db_tx.gas_price,
+			fee_usd: fee_usd,
+			max_priority_fee_per_gas: db_tx.max_priority_fee_per_gas,
+			max_fee_per_gas: db_tx.max_fee_per_gas,
+			hash: db_tx.hash,
+			input: db_tx.input,
+			method: db_tx.method,
+			call_batch_methods,
+			nonce: db_tx.nonce,
+			timestamp: db_tx.timestamp,
+			to_address: db_tx.to_address,
+			transaction_index: db_tx.transaction_index,
+			transaction_type: db_tx.transaction_type,
+			value: db_tx.value,
+		}
+
+	}
+}
+
+#[derive(Debug, Clone, FieldCount)]
 pub struct DatabaseReceipt {
 	pub contract_address: Option<String>,
 	pub cumulative_gas_used: String,
@@ -359,4 +409,37 @@ impl DatabaseContract {
 pub struct DatabaseChainIndexedState {
 	pub chain: String,
 	pub indexed_blocks_amount: i64,
+}
+
+#[derive(Debug, Clone, FieldCount)]
+pub struct DatabaseFeeCollector {
+	pub id: i64,
+	pub token_address: String,
+	pub transaction_hash: String,
+	pub address: String, //this address is the address of who paid the fee or who withdraw the fee depends on the is_withdrawn field
+	pub block_number: i64,
+	pub amount : String,
+	pub fee_usd: String,
+	pub timestamp: String,
+	pub is_withdrawn: bool, //if true, the address is the one who withdraw the fee, if false, the address is the one who paid the fee
+}
+
+
+#[derive(Debug, Clone, FieldCount)]
+pub struct DatabaseSendPacketEvent {
+	pub transaction_hash: String,
+	pub sequence: i64,
+	pub source_port: String,
+    pub source_channel: String,
+    pub source_port_indexed: String,
+    pub source_channel_indexed: String,
+	pub timeout_revision_number: i64,
+	pub timeout_revision_height: i64,
+	pub timeout_timestamp: i64,
+    pub data: String,
+	pub amount: String,
+    pub denom: String,
+    pub receiver: String,
+    pub sender: String,
+    pub memo: String,
 }

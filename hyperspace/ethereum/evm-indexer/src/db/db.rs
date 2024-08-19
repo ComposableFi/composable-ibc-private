@@ -13,8 +13,7 @@ use sqlx::{
 use crate::{chains::chains::Chain, db::migration::migrate};
 
 use super::models::models::{
-	DatabaseBlock, DatabaseChainIndexedState, DatabaseContract, DatabaseContractInformation,
-	DatabaseIBCEventData, DatabaseLog, DatabaseMethod, DatabaseReceipt, DatabaseTransaction,
+	DatabaseBlock, DatabaseChainIndexedState, DatabaseContract, DatabaseContractInformation, DatabaseFeeCollector, DatabaseIBCEventData, DatabaseLog, DatabaseMethod, DatabaseReceipt, DatabaseSendPacketEvent, DatabaseTransaction, DatabaseRelayerTransaction
 };
 
 pub const MAX_DIESEL_PARAM_SIZE: u16 = u16::MAX;
@@ -117,6 +116,9 @@ impl Database {
 		logs: &Vec<DatabaseLog>,
 		contracts: &Vec<DatabaseContract>,
 		ibc_events: &Vec<DatabaseIBCEventData>,
+		store_relayertransactions: &Vec<DatabaseRelayerTransaction>,
+		store_feecollectors: &Vec<DatabaseFeeCollector>,
+		store_sendpacketevents: &Vec<DatabaseSendPacketEvent>,
 	) {
 		if contracts.len() > 0 {
 			self.store_contracts(&contracts).await.unwrap();
@@ -140,6 +142,18 @@ impl Database {
 
 		if ibc_events.len() > 0 {
 			self.store_ibc_events(&ibc_events).await.unwrap();
+		}
+
+		if store_relayertransactions.len() > 0 {
+			self.store_relayertransactions(&store_relayertransactions).await.unwrap();
+		}
+
+		if store_feecollectors.len() > 0 {
+			self.store_feecollectors(&store_feecollectors).await.unwrap();
+		}
+
+		if store_sendpacketevents.len() > 0 {
+			self.store_sendpacketevents(&store_sendpacketevents).await.unwrap();
 		}
 
 		info!(
@@ -230,6 +244,114 @@ impl Database {
 				.execute(connection)
 				.await
 				.expect("Unable to store transactions into database");
+		}
+
+		Ok(())
+	}
+
+	async fn store_relayertransactions(&self, relayertransactions: &Vec<DatabaseRelayerTransaction>) -> Result<()> {
+		let connection = self.get_connection();
+
+		let chunks = get_chunks(relayertransactions.len(), DatabaseRelayerTransaction::field_count());
+
+		for (start, end) in chunks {
+			let mut query_builder = QueryBuilder::new("INSERT INTO relayertransactions (block_hash, block_number, chain, from_address, gas, gas_price, fee_usd, max_priority_fee_per_gas, max_fee_per_gas, hash, input, method, call_batch_methods, nonce, timestamp, to_address, transaction_index, transaction_type, value) ");
+
+			query_builder.push_values(&relayertransactions[start..end], |mut row, transaction| {
+				row.push_bind(transaction.block_hash.clone())
+					.push_bind(transaction.block_number)
+					.push_bind(transaction.chain.clone())
+					.push_bind(transaction.from_address.clone())
+					.push_bind(transaction.gas.clone())
+					.push_bind(transaction.gas_price.clone())
+					.push_bind(transaction.fee_usd.clone())
+					.push_bind(transaction.max_priority_fee_per_gas.clone())
+					.push_bind(transaction.max_fee_per_gas.clone())
+					.push_bind(transaction.hash.clone())
+					.push_bind(transaction.input.clone())
+					.push_bind(transaction.method.clone())
+					.push_bind(transaction.call_batch_methods.clone())
+					.push_bind(transaction.nonce.clone())
+					.push_bind(transaction.timestamp.clone())
+					.push_bind(transaction.to_address.clone())
+					.push_bind(transaction.transaction_index)
+					.push_bind(transaction.transaction_type)
+					.push_bind(transaction.value.clone());
+			});
+
+			let query = query_builder.build();
+
+			query
+				.execute(connection)
+				.await
+				.expect("Unable to store relayertransactions into database");
+		}
+
+		Ok(())
+	}
+
+	async fn store_feecollectors(&self, fee_collector_events: &Vec<DatabaseFeeCollector>) -> Result<()> {
+		let connection = self.get_connection();
+
+		let chunks = get_chunks(fee_collector_events.len(), DatabaseFeeCollector::field_count());
+
+		for (start, end) in chunks {
+			let mut query_builder = QueryBuilder::new("INSERT INTO feecollectors (token_address, transaction_hash, address, block_number, amount, fee_usd, timestamp, is_withdrawn) ");
+
+			query_builder.push_values(&fee_collector_events[start..end], |mut row, transaction| {
+				row.push_bind(transaction.token_address.clone())
+					.push_bind(transaction.transaction_hash.clone())
+					.push_bind(transaction.address.clone())
+					.push_bind(transaction.block_number)
+					.push_bind(transaction.amount.clone())
+					.push_bind(transaction.fee_usd.clone())
+					.push_bind(transaction.timestamp.clone())
+					.push_bind(transaction.is_withdrawn);
+			});
+
+			let query = query_builder.build();
+
+			query
+				.execute(connection)
+				.await
+				.expect("Unable to store feecollectors into database");
+		}
+
+		Ok(())
+	}
+
+	async fn store_sendpacketevents(&self, sendpacketevents: &Vec<DatabaseSendPacketEvent>) -> Result<()> {
+		let connection = self.get_connection();
+
+		let chunks = get_chunks(sendpacketevents.len(), DatabaseSendPacketEvent::field_count());
+
+		for (start, end) in chunks {
+			let mut query_builder = QueryBuilder::new("INSERT INTO sendpacketevents (transaction_hash, sequence, source_port, source_channel, source_port_indexed, source_channel_indexed, timeout_revision_number, timeout_revision_height, timeout_timestamp, data, amount, denom, receiver, sender, memo) ");
+
+			query_builder.push_values(&sendpacketevents[start..end], |mut row, transaction| {
+				row.push_bind(transaction.transaction_hash.clone())
+					.push_bind(transaction.sequence)
+					.push_bind(transaction.source_port.clone())
+					.push_bind(transaction.source_channel.clone())
+					.push_bind(transaction.source_port_indexed.clone())
+					.push_bind(transaction.source_channel_indexed.clone())
+					.push_bind(transaction.timeout_revision_number)
+					.push_bind(transaction.timeout_revision_height)
+					.push_bind(transaction.timeout_timestamp)
+					.push_bind(transaction.data.clone())
+					.push_bind(transaction.amount.clone())
+					.push_bind(transaction.denom.clone())
+					.push_bind(transaction.receiver.clone())
+					.push_bind(transaction.sender.clone())
+					.push_bind(transaction.memo.clone());
+			});
+
+			let query = query_builder.build();
+
+			query
+				.execute(connection)
+				.await
+				.expect("Unable to store sendpacketevents into database");
 		}
 
 		Ok(())
