@@ -240,7 +240,7 @@ where
 		client_id: ClientId,
 		client_state: Self::AnyClientState,
 		checksum: Vec<u8>,
-	) -> Result<(), Error>{
+	) -> Result<(), Error> {
 		unimplemented!()
 	}
 

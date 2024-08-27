@@ -25,12 +25,12 @@ use primitives::{
 	MisbehaviourHandler, PacketPriority,
 };
 use prost::Message;
-use tendermint_proto::blocksync::message;
 use std::{
 	pin::Pin,
 	sync::{Arc, Mutex},
 	time::Duration,
 };
+use tendermint_proto::blocksync::message;
 use tendermint_rpc::{
 	event::{Event, EventData},
 	query::{EventType, Query},

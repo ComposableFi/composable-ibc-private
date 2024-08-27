@@ -90,13 +90,10 @@ impl TryFrom<Any> for ClientMessage {
 impl From<ClientMessage> for Any {
 	fn from(msg: ClientMessage) -> Self {
 		match msg {
-			ClientMessage::Header(header) => Any {
-				value: header.encode_vec(),
-				type_url: TENDERMINT_HEADER_TYPE_URL.to_string(),
-			},
+			ClientMessage::Header(header) =>
+				Any { value: header.encode_vec(), type_url: TENDERMINT_HEADER_TYPE_URL.to_string() },
 			ClientMessage::Misbehaviour(misbheaviour) => Any {
-				value: misbheaviour
-					.encode_vec(),
+				value: misbheaviour.encode_vec(),
 				type_url: TENDERMINT_MISBEHAVIOUR_TYPE_URL.to_string(),
 			},
 		}

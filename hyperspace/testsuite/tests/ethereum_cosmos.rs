@@ -80,7 +80,6 @@ const USE_CONFIG: bool = false;
 const SAVE_TO_CONFIG: bool = true;
 
 pub const FEE_PERCENTAGE: u32 = 1_00; // 1%
-pub const FEE_COLLECTOR: Address = H160([1; 20]);
 
 #[derive(Debug, Clone)]
 pub struct Args {
@@ -280,7 +279,7 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 		toml::from_str(include_str!("../../../config/ethereum-local.toml")).unwrap()
 	} else {
 		let deploy = deploy_yui_ibc_and_tendermint_client_fixture().await;
-		let (ibc_transfer_diamond, ibc_transfer_facets, bank_diamond, bank_facets) =
+		let (ibc_transfer_diamond, ibc_transfer_facets, bank_diamond, bank_facets, fee_collector) =
 			hyperspace_ethereum::utils::deploy_transfer_module(
 				&deploy.path,
 				deploy.yui_ibc.clone(),
@@ -288,7 +287,8 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 				deploy.client.clone(),
 				1,
 				FEE_PERCENTAGE,
-				None //need to pass the fee collector address as None so it will be deployed automatically and used for the fee collection in yui ibc contracts
+				None, /* need to pass the fee collector address as None so it will be deployed
+				       * automatically and used for the fee collection in yui ibc contracts */
 			)
 			.await
 			.unwrap();
@@ -343,16 +343,16 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 			send_retrying(&method).await.unwrap();
 
 			let addr = yui_ibc
-			.method_diamond::<_, Address>(
-				"queryTokenContractFromDenom",
-				"TST".to_string(),
-				ContractName::BankDiamond,
-			)
-			.unwrap()
-			.call()
-			.await
-			.unwrap();
-			
+				.method_diamond::<_, Address>(
+					"queryTokenContractFromDenom",
+					"TST".to_string(),
+					ContractName::BankDiamond,
+				)
+				.unwrap()
+				.call()
+				.await
+				.unwrap();
+
 			assert_eq!(erc20_token.address(), addr);
 		}
 
@@ -380,6 +380,11 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 			.into_iter()
 			.map(|contract| (contract.abi_name(), contract.contract().address()))
 			.collect();
+
+		if config_a.fee_collector_address.is_none() {
+			config_a.fee_collector_address = Some(fee_collector);
+		}
+
 		if !USE_GETH {
 			config_a.ws_rpc_url = "ws://localhost:8545/".parse().unwrap(); //anvil.ws_endpoint().parse().unwrap();
 			config_a.http_rpc_url = "http://localhost:8545/".parse().unwrap(); //anvil.ws_endpoint().parse().unwrap();
@@ -411,45 +416,45 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 	let indexer_handle = tokio::spawn(async move {
 		indexer::run_indexer(db_url, redis_url, config_a.ibc_core_diamond_address).await;
 	});
-	
+
 	use ibc::core::ics24_host::identifier::ClientId;
 	let mut config_b = CosmosClientConfig {
-		name: "centauri".to_string(),
-		rpc_url: args.chain_b.clone().parse().unwrap(),
-		grpc_url: Some(args.cosmos_grpc.clone().parse().unwrap()),
-		websocket_url: Some(args.cosmos_ws.clone().parse().unwrap()),
-		chain_id: "centauri-1".to_string(),
-		client_id: None,
-		connection_id: None,
-		account_prefix: "pica".to_string(),
-		fee_denom: "pica".to_string(),
-		fee_amount: "4000".to_string(),
-		gas_limit: (i64::MAX - 1) as u64,
-		store_prefix: args.connection_prefix_b,
-		max_tx_size: 200000,
-		mnemonic:
-			"sense state fringe stool behind explain area quit ugly affair develop thumb clinic weasel choice atom gesture spare sea renew penalty second upon peace"
-				.to_string(),
-		wasm_checksum: None,
-		channel_whitelist: vec![],
-		common: CommonClientConfig {
-			skip_optional_client_updates: true,
-			max_packets_to_process: 200,
-			client_update_interval_sec: 10,
-			send_forced_update_on_packets_num: 1,
-			skip_unacceptable_packets: false,
-			min_transfer_price_usd: 0.0,
-		},
-		skip_tokens_list: None,
-		zk_prover_remote_uri: "http://127.0.0.1:8000".to_string(),
-		zk_prover_remote_uri_2: "http://127.0.0.1:8000".to_string(),
-		zk_prover_allowed_delay_secs: 160,
-		zk_val_len: 1usize,
-		is_mock_zk: true,
-		signed_message_len: 111,
-		signed_message_len_2: 111 + 9,
-		tester_accounts: vec![],
-	};
+        name: "centauri".to_string(),
+        rpc_url: args.chain_b.clone().parse().unwrap(),
+        grpc_url: Some(args.cosmos_grpc.clone().parse().unwrap()),
+        websocket_url: Some(args.cosmos_ws.clone().parse().unwrap()),
+        chain_id: "centauri-1".to_string(),
+        client_id: None,
+        connection_id: None,
+        account_prefix: "pica".to_string(),
+        fee_denom: "pica".to_string(),
+        fee_amount: "4000".to_string(),
+        gas_limit: (i64::MAX - 1) as u64,
+        store_prefix: args.connection_prefix_b,
+        max_tx_size: 200000,
+        mnemonic:
+        "sense state fringe stool behind explain area quit ugly affair develop thumb clinic weasel choice atom gesture spare sea renew penalty second upon peace"
+            .to_string(),
+        wasm_checksum: None,
+        channel_whitelist: vec![],
+        common: CommonClientConfig {
+            skip_optional_client_updates: true,
+            max_packets_to_process: 200,
+            client_update_interval_sec: 10,
+            send_forced_update_on_packets_num: 1,
+            skip_unacceptable_packets: false,
+            min_transfer_price_usd: 0.0,
+        },
+        skip_tokens_list: None,
+        zk_prover_remote_uri: "http://127.0.0.1:8000".to_string(),
+        zk_prover_remote_uri_2: "http://127.0.0.1:8000".to_string(),
+        zk_prover_allowed_delay_secs: 160,
+        zk_val_len: 1usize,
+        is_mock_zk: true,
+        signed_message_len: 111,
+        signed_message_len_2: 111 + 9,
+        tester_accounts: vec![],
+    };
 	let chain_b = CosmosClient::<()>::new(config_b.clone()).await.unwrap();
 
 	let wasm_data = tokio::fs::read(&args.wasm_path).await.expect("Failed to read wasm file");
@@ -476,7 +481,7 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 	let mut client_id_a = None;
 	let mut client_id_b = None;
 	if !clients_on_a.is_empty() && !clients_on_b.is_empty() {
-		let client_a = clients_on_b.pop().unwrap();
+		clients_on_b.pop().unwrap();
 		let client_b = clients_on_a.pop().unwrap();
 		// info!(target: "hyperspace", "Reusing clients A: {client_a:?} B: {client_b:?}");
 		// client_id_a = Some(client_a);
@@ -496,12 +501,13 @@ async fn setup_clients() -> (AnyChain, AnyChain, JoinHandle<()>) {
 	(chain_a_wrapped, chain_b_wrapped, indexer_handle)
 }
 
-async fn query_fee_collector_balance<C: Chain>(chain: &C, asset_id: &C::AssetId) -> U256 {
+async fn query_fee_collector_balance<C: Chain>(
+	chain: &C,
+	asset_id: &C::AssetId,
+	fee_collector: &ibc::signer::Signer,
+) -> U256 {
 	chain
-		.query_ibc_balance(
-			asset_id.clone(),
-			Some(&ibc::signer::Signer::from_str(&format!("{FEE_COLLECTOR:?}")).unwrap()),
-		)
+		.query_ibc_balance(asset_id.clone(), Some(&fee_collector))
 		.await
 		.expect("Can't query ibc balance")
 		.pop()
@@ -759,6 +765,17 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	let asset_id_a = AnyAssetId::Ethereum("TST".to_string());
 	let asset_id_native_a = AnyAssetId::Ethereum(asset_native_str.clone());
 	let (mut chain_a, mut chain_b, _indexer_handle) = setup_clients().await;
+
+	let AnyChain::Ethereum(eth) = &chain_a else {
+		panic!("Expected Ethereum chain");
+	};
+
+	let fee_collector = ibc::signer::Signer::from_str(&format!(
+		"{:?}",
+		eth.config.fee_collector_address.clone().unwrap()
+	))
+	.unwrap();
+
 	sleep(Duration::from_secs(12)).await;
 
 	let (handle, channel_a, channel_b, connection_id_a, connection_id_b) =
@@ -793,11 +810,6 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	chain_a.set_channel_whitelist(vec![(channel_a, PortId::transfer())].into_iter().collect());
 	chain_b.set_channel_whitelist(vec![(channel_b, PortId::transfer())].into_iter().collect());
 
-	for _ in 0..3 {
-		let (_, _) = send_transfer(&chain_b, &chain_a, asset_id_b.clone(), channel_b, None).await;
-		tokio::time::sleep(Duration::from_secs(10)).await;
-	}
-
 	let (previous_balance, _) =
 		send_transfer(&chain_b, &chain_a, asset_id_b.clone(), channel_b, None).await;
 	assert_send_transfer(
@@ -815,65 +827,85 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 
 	log::info!(target: "hyperspace", "✅ assert_send_transfer ✅ passed");
 
-	// assert_eq!(query_fee_collector_balance(&chain_a, &asset_id_native_a).await, 0u32.into());
-	//
-	// // Run tests sequentially
-	// // no timeouts + connection delay
-	// ibc_messaging_with_connection_delay_native(
-	// 	&mut chain_a,
-	// 	&mut chain_b,
-	// 	asset_id_native_a.clone(),
-	// 	asset_id_native_a_on_b.clone(),
-	// 	channel_a,
-	// 	channel_b,
-	// 	Some(FEE_PERCENTAGE),
-	// 	None,
-	// )
-	// .await;
-	//
-	// assert_ne!(query_fee_collector_balance(&chain_a, &asset_id_native_a).await, 0u32.into());
-	// assert_eq!(query_fee_collector_balance(&chain_a, &asset_id_a).await, 0u32.into());
-	//
-	// ibc_messaging_with_connection_delay(
-	// 	&mut chain_a,
-	// 	&mut chain_b,
-	// 	asset_id_a.clone(),
-	// 	asset_id_a_on_b.clone(),
-	// 	channel_a,
-	// 	channel_b,
-	// 	Some(FEE_PERCENTAGE),
-	// 	None,
-	// )
-	// .await;
-	//
-	// assert_ne!(query_fee_collector_balance(&chain_a, &asset_id_a).await, 0u32.into());
-	//
-	// ibc_messaging_with_connection_delay(
-	// 	&mut chain_b,
-	// 	&mut chain_a,
-	// 	asset_id_b.clone(),
-	// 	asset_id_b_on_a.clone(),
-	// 	channel_b,
-	// 	channel_a,
-	// 	None,
-	// 	Some(FEE_PERCENTAGE),
-	// )
-	// .await;
-	//
-	// ibc_messaging_with_connection_delay(
-	// 	&mut chain_a,
-	// 	&mut chain_b,
-	// 	asset_id_b_on_a.clone(),
-	// 	asset_id_b.clone(),
-	// 	channel_a,
-	// 	channel_b,
-	// 	Some(FEE_PERCENTAGE),
-	// 	None,
-	// )
-	// .await;
+	assert_eq!(
+		query_fee_collector_balance(&chain_a, &asset_id_native_a, &fee_collector).await,
+		0u32.into()
+	);
+
+	// Run tests sequentially
+	// no timeouts + connection delay
+	ibc_messaging_with_connection_delay_native(
+		&mut chain_a,
+		&mut chain_b,
+		asset_id_native_a.clone(),
+		asset_id_native_a_on_b.clone(),
+		channel_a,
+		channel_b,
+		Some(FEE_PERCENTAGE),
+		None,
+	)
+	.await;
+
+	assert_ne!(
+		query_fee_collector_balance(&chain_a, &asset_id_native_a, &fee_collector).await,
+		0u32.into()
+	);
+	// TODO: check the exact collected fee balance
+	assert_eq!(
+		query_fee_collector_balance(&chain_a, &asset_id_a, &fee_collector).await,
+		0u32.into()
+	);
+
+	log::info!(target: "hyperspace", "✅ chain_a, chain_b ibc_messaging_with_connection_delay_native ✅ passed.");
+
+	ibc_messaging_with_connection_delay_native(
+		&mut chain_a,
+		&mut chain_b,
+		asset_id_a.clone(),
+		asset_id_a_on_b.clone(),
+		channel_a,
+		channel_b,
+		Some(FEE_PERCENTAGE),
+		None,
+	)
+	.await;
+	assert_ne!(
+		query_fee_collector_balance(&chain_a, &asset_id_a, &fee_collector).await,
+		0u32.into()
+	);
+
+	log::info!(target: "hyperspace", "✅ chain_a, chain_b ibc_messaging_with_connection_delay ✅ passed.");
+
+	ibc_messaging_with_connection_delay_native(
+		&mut chain_b,
+		&mut chain_a,
+		asset_id_b.clone(),
+		asset_id_b_on_a.clone(),
+		channel_b,
+		channel_a,
+		None,
+		Some(FEE_PERCENTAGE),
+	)
+	.await;
+
+	log::info!(target: "hyperspace", "✅ chain_b, chain_a ibc_messaging_with_connection_delay ✅ passed.");
+
+	ibc_messaging_with_connection_delay_native(
+		&mut chain_a,
+		&mut chain_b,
+		asset_id_b_on_a.clone(),
+		asset_id_b.clone(),
+		channel_a,
+		channel_b,
+		Some(FEE_PERCENTAGE),
+		None,
+	)
+	.await;
+	log::info!(target: "hyperspace", "✅ chain_a, chain_b ibc_messaging_with_connection_delay ✅ passed.");
 
 	// timeouts + connection delay
-	ibc_messaging_packet_height_timeout_with_connection_delay(
+	info!(target: "hyperspace", "IBC_MESSAGING_PACKET_HEIGHT_TIMEOUT_WITH_CONNECTION_DELAY : {asset_id_b:?}");
+	ibc_messaging_packet_height_timeout_with_connection_delay_native(
 		&mut chain_b,
 		&mut chain_a,
 		asset_id_b.clone(),
@@ -895,7 +927,6 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 		Some(FEE_PERCENTAGE),
 	)
 	.await;
-
 
 	log::info!(target: "hyperspace", "✅ chain_a, chain_b ibc_messaging_packet_height_timeout_with_connection_delay_native ✅ passed.");
 
@@ -923,7 +954,7 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 
 	log::info!(target: "hyperspace", "✅ chain_a, chain_b ibc_messaging_packet_height_timeout_with_connection_delay ✅ passed.");
 
-	ibc_messaging_packet_timestamp_timeout_with_connection_delay(
+	ibc_messaging_packet_timestamp_timeout_with_connection_delay_native(
 		&mut chain_b,
 		&mut chain_a,
 		asset_id_b.clone(),
@@ -946,8 +977,6 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	.await;
 
 	log::info!(target: "hyperspace", "✅ chain_a, chain_b ibc_messaging_packet_timestamp_timeout_with_connection_delay_native ✅ passed.");
-
-	
 
 	/*
 	// channel closing semantics

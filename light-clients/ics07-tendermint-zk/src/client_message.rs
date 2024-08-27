@@ -131,13 +131,10 @@ impl TryFrom<Any> for ZkClientMessage {
 impl From<ZkClientMessage> for Any {
 	fn from(msg: ZkClientMessage) -> Self {
 		match msg {
-			ZkClientMessage::Header(header) => Any {
-				value: header.encode_vec(),
-				type_url: TENDERMINT_HEADER_TYPE_URL.to_string(),
-			},
+			ZkClientMessage::Header(header) =>
+				Any { value: header.encode_vec(), type_url: TENDERMINT_HEADER_TYPE_URL.to_string() },
 			ZkClientMessage::Misbehaviour(misbheaviour) => Any {
-				value: misbheaviour
-					.encode_vec(),
+				value: misbheaviour.encode_vec(),
 				type_url: TENDERMINT_MISBEHAVIOUR_TYPE_URL.to_string(),
 			},
 		}

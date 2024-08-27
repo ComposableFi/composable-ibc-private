@@ -207,17 +207,22 @@ impl DeployTransferModuleCmd {
 		if fee_basis_points > 100_00 {
 			bail!("Fee percentage should be between 0.00 and 100.00")
 		}
-		let (ibc_transfer_bank_diamond, transfer_bank_facets, bank_diamond, bank_facets) =
-			deploy_transfer_module::<Provider<_>, _>(
-				path,
-				yui_ibc,
-				diamond_addr,
-				client,
-				self.min_timeout_timestamp,
-				fee_basis_points,
-				Some(self.fee_collector),
-			)
-			.await?;
+		let (
+			ibc_transfer_bank_diamond,
+			transfer_bank_facets,
+			bank_diamond,
+			bank_facets,
+			fee_collector,
+		) = deploy_transfer_module::<Provider<_>, _>(
+			path,
+			yui_ibc,
+			diamond_addr,
+			client,
+			self.min_timeout_timestamp,
+			fee_basis_points,
+			Some(self.fee_collector),
+		)
+		.await?;
 		config.ibc_transfer_diamond_address = Some(ibc_transfer_bank_diamond.address());
 		config.ibc_transfer_facets = transfer_bank_facets
 			.into_iter()
@@ -228,6 +233,7 @@ impl DeployTransferModuleCmd {
 			.into_iter()
 			.map(|f| (f.abi_name(), f.contract().address()))
 			.collect();
+		config.fee_collector_address = Some(fee_collector);
 		Ok(config)
 	}
 }

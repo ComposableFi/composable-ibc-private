@@ -43,6 +43,7 @@ use ibc::{
 	Height,
 };
 use ibc_proto::google::protobuf::Any;
+use log::info;
 use pallet_ibc::light_clients::AnyClientState;
 use primitives::{error::Error, mock::LocalClientTypes, Chain};
 use std::str::FromStr;
@@ -82,13 +83,13 @@ pub async fn parse_events(
 					let connection_response =
 						source.query_connection_end(height, connection_id.clone()).await?;
 					let connection_end = ConnectionEnd::try_from(
-						connection_response.connection.ok_or_else(|| {
-							Error::Custom(format!(
-								"[get_messages_for_events - open_conn_init] Connection end not found for {:?}",
-								open_init.attributes().connection_id
-							))
-						})?,
-					)?;
+                        connection_response.connection.ok_or_else(|| {
+                            Error::Custom(format!(
+                                "[get_messages_for_events - open_conn_init] Connection end not found for {:?}",
+                                open_init.attributes().connection_id
+                            ))
+                        })?,
+                    )?;
 					let counterparty = connection_end.counterparty();
 
 					let connection_proof =
@@ -159,13 +160,13 @@ pub async fn parse_events(
 					let connection_response =
 						source.query_connection_end(height, connection_id.clone()).await?;
 					let connection_end = ConnectionEnd::try_from(
-						connection_response.connection.ok_or_else(|| {
-							Error::Custom(format!(
-								"[get_messages_for_events - open_conn_try] Connection end not found for {:?}",
-								open_try.attributes().connection_id
-							))
-						})?,
-					)?;
+                        connection_response.connection.ok_or_else(|| {
+                            Error::Custom(format!(
+                                "[get_messages_for_events - open_conn_try] Connection end not found for {:?}",
+                                open_try.attributes().connection_id
+                            ))
+                        })?,
+                    )?;
 					let counterparty = connection_end.counterparty();
 
 					let connection_proof =
@@ -182,7 +183,7 @@ pub async fn parse_events(
 					let Some(Ok(client_state)) =
 						client_state_response.client_state.map(AnyClientState::try_from)
 					else {
-						log::debug!(target: "hyperspace", "failed to decode client state at height {}", open_try.height());
+						log::debug!(target: "hyperspace", "failed to decode client state at height {}", height);
 						continue;
 					};
 					let consensus_proof = source
@@ -198,37 +199,37 @@ pub async fn parse_events(
 					log::info!(target: "hyperspace_ethereum", "ph={proof_height}, client_state.latest_height()={}", client_state.latest_height());
 
 					let msg = MsgConnectionOpenAck::<LocalClientTypes> {
-						connection_id: counterparty
-							.connection_id()
-							.ok_or_else(|| {
-								Error::Custom("[get_messages_for_events - open_conn_try] Connection Id not found".to_string())
-							})?
-							.clone(),
-						counterparty_connection_id: connection_id,
-						client_state: Some(client_state.clone()),
-						proofs: Proofs::new(
-							connection_proof,
-							client_state_proof,
-							Some(ConsensusProof::new(
-								CommitmentProofBytes::try_from(consensus_proof.proof)?,
-								client_state.latest_height(),
-							)?),
-							None,
-							proof_height,
-						)?,
-						host_consensus_state_proof,
-						version: connection_end
-							.versions()
-							.get(0)
-							.ok_or_else(|| {
-								Error::Custom(format!(
-									"[get_messages_for_events - open_conn_try] Connection version is missing for  {:?}",
-									open_try.attributes().connection_id
-								))
-							})?
-							.clone(),
-						signer: sink.account_id(),
-					};
+                        connection_id: counterparty
+                            .connection_id()
+                            .ok_or_else(|| {
+                                Error::Custom("[get_messages_for_events - open_conn_try] Connection Id not found".to_string())
+                            })?
+                            .clone(),
+                        counterparty_connection_id: connection_id,
+                        client_state: Some(client_state.clone()),
+                        proofs: Proofs::new(
+                            connection_proof,
+                            client_state_proof,
+                            Some(ConsensusProof::new(
+                                CommitmentProofBytes::try_from(consensus_proof.proof)?,
+                                client_state.latest_height(),
+                            )?),
+                            None,
+                            proof_height,
+                        )?,
+                        host_consensus_state_proof,
+                        version: connection_end
+                            .versions()
+                            .get(0)
+                            .ok_or_else(|| {
+                                Error::Custom(format!(
+                                    "[get_messages_for_events - open_conn_try] Connection version is missing for  {:?}",
+                                    open_try.attributes().connection_id
+                                ))
+                            })?
+                            .clone(),
+                        signer: sink.account_id(),
+                    };
 
 					let value = msg.clone().encode_vec();
 					let msg = Any { value, type_url: msg.type_url() };
@@ -249,21 +250,21 @@ pub async fn parse_events(
 					let connection_response =
 						source.query_connection_end(height, connection_id.clone()).await?;
 					let connection_end = ConnectionEnd::try_from(
-						connection_response.connection.ok_or_else(|| {
-							Error::Custom(format!(
-								"[get_messages_for_events - open_conn_ack] Connection end not found for {:?}",
-								open_ack.attributes().connection_id
-							))
-						})?,
-					)?;
+                        connection_response.connection.ok_or_else(|| {
+                            Error::Custom(format!(
+                                "[get_messages_for_events - open_conn_ack] Connection end not found for {:?}",
+                                open_ack.attributes().connection_id
+                            ))
+                        })?,
+                    )?;
 					let counterparty = connection_end.counterparty();
 
 					let connection_proof =
 						CommitmentProofBytes::try_from(connection_response.proof)?;
 
 					let proof_height = connection_response.proof_height.ok_or_else(|| {
-						Error::Custom("[get_messages_for_events - open_conn_ack] Proof height not found in response".to_string())
-					})?;
+                        Error::Custom("[get_messages_for_events - open_conn_ack] Proof height not found in response".to_string())
+                    })?;
 					let proof_height =
 						Height::new(proof_height.revision_number, proof_height.revision_height);
 
@@ -291,30 +292,30 @@ pub async fn parse_events(
 						.query_channel_end(height, channel_id, open_init.port_id.clone())
 						.await?;
 					let channel_end =
-						ChannelEnd::try_from(channel_response.channel.ok_or_else(|| {
-							Error::Custom(format!(
-								"[get_messages_for_events - open_chan_init] ChannelEnd not found for {:?}/{:?}",
-								channel_id,
-								open_init.port_id.clone()
-							))
-						})?)?;
+                        ChannelEnd::try_from(channel_response.channel.ok_or_else(|| {
+                            Error::Custom(format!(
+                                "[get_messages_for_events - open_chan_init] ChannelEnd not found for {:?}/{:?}",
+                                channel_id,
+                                open_init.port_id.clone()
+                            ))
+                        })?)?;
 					let counterparty = channel_end.counterparty();
 
 					let connection_response = source
 						.query_connection_end(height, open_init.connection_id.clone())
 						.await?;
 					let connection_end = connection_response.connection.ok_or_else(|| {
-						Error::Custom(format!(
-							"[get_messages_for_events - open_chan_init] Connection end not found for {:?}",
-							open_init.connection_id.clone()
-						))
-					})?;
+                        Error::Custom(format!(
+                            "[get_messages_for_events - open_chan_init] Connection end not found for {:?}",
+                            open_init.connection_id.clone()
+                        ))
+                    })?;
 					let counterparty_connection = connection_end.counterparty.ok_or_else(|| {
-						Error::Custom(format!(
-							"[get_messages_for_events - open_chan_init] Connection counterparty not found for {:?}",
-							open_init.connection_id.clone()
-						))
-					})?;
+                        Error::Custom(format!(
+                            "[get_messages_for_events - open_chan_init] Connection counterparty not found for {:?}",
+                            open_init.connection_id.clone()
+                        ))
+                    })?;
 
 					// Construct the channel end as we expect it to be constructed on the
 					// receiving chain
@@ -354,13 +355,13 @@ pub async fn parse_events(
 						.query_channel_end(height, channel_id, open_try.port_id.clone())
 						.await?;
 					let channel_end =
-						ChannelEnd::try_from(channel_response.channel.ok_or_else(|| {
-							Error::Custom(format!(
-								"[get_messages_for_events - open_chan_try] ChannelEnd not found for {:?}/{:?}",
-								channel_id, open_try.port_id
-							))
-						})?)
-						.expect("Channel end decoding should not fail");
+                        ChannelEnd::try_from(channel_response.channel.ok_or_else(|| {
+                            Error::Custom(format!(
+                                "[get_messages_for_events - open_chan_try] ChannelEnd not found for {:?}/{:?}",
+                                channel_id, open_try.port_id
+                            ))
+                        })?)
+                            .expect("Channel end decoding should not fail");
 					let counterparty = channel_end.counterparty();
 					let channel_proof = CommitmentProofBytes::try_from(channel_response.proof)?;
 
@@ -391,12 +392,12 @@ pub async fn parse_events(
 						.query_channel_end(height, channel_id, open_ack.port_id.clone())
 						.await?;
 					let channel_end =
-						ChannelEnd::try_from(channel_response.channel.ok_or_else(|| {
-							Error::Custom(format!(
-								"[get_messages_for_events - open_chan_ack] ChannelEnd not found for {:?}/{:?}",
-								channel_id, open_ack.port_id
-							))
-						})?)?;
+                        ChannelEnd::try_from(channel_response.channel.ok_or_else(|| {
+                            Error::Custom(format!(
+                                "[get_messages_for_events - open_chan_ack] ChannelEnd not found for {:?}/{:?}",
+                                channel_id, open_ack.port_id
+                            ))
+                        })?)?;
 					let counterparty = channel_end.counterparty();
 					let channel_proof = CommitmentProofBytes::try_from(channel_response.proof)?;
 
@@ -424,12 +425,12 @@ pub async fn parse_events(
 					.query_channel_end(height, channel_id, close_init.port_id.clone())
 					.await?;
 				let channel_end =
-					ChannelEnd::try_from(channel_response.channel.ok_or_else(|| {
-						Error::Custom(format!(
-							"[get_messages_for_events - close_chan_init] ChannelEnd not found for {:?}/{:?}",
-							channel_id, close_init.port_id
-						))
-					})?)?;
+                    ChannelEnd::try_from(channel_response.channel.ok_or_else(|| {
+                        Error::Custom(format!(
+                            "[get_messages_for_events - close_chan_init] ChannelEnd not found for {:?}/{:?}",
+                            channel_id, close_init.port_id
+                        ))
+                    })?)?;
 				let counterparty = channel_end.counterparty();
 				let channel_proof = CommitmentProofBytes::try_from(channel_response.proof)?;
 
@@ -453,7 +454,7 @@ pub async fn parse_events(
 			IbcEvent::SendPacket(send_packet) => {
 				#[cfg(feature = "testing")]
 				if !packet_relay_status() {
-					continue
+					continue;
 				}
 				// can we send this packet?
 				// 1. query the connection and get the connection delay.
@@ -489,7 +490,7 @@ pub async fn parse_events(
 						"Skipping packet relay because of connection delays {:?}",
 						connection_end.delay_period()
 					);
-					continue
+					continue;
 				}
 				let seq = u64::from(send_packet.packet.sequence);
 				let packet = send_packet.packet;
@@ -500,7 +501,7 @@ pub async fn parse_events(
 						"Skipping packet relay because packet timeout is zero: {}",
 						packet.sequence
 					);
-					continue
+					continue;
 				}
 
 				let packet_commitment_response =
@@ -552,7 +553,7 @@ pub async fn parse_events(
 					log::debug!(target: "hyperspace", "Skipping write acknowledgement because of connection delay {:?}",
 						connection_end.delay_period());
 					// We can't send this packet immediately because of connection delays
-					continue
+					continue;
 				}
 				let seq = u64::from(write_ack.packet.sequence);
 				let packet = write_ack.packet;
@@ -585,7 +586,7 @@ pub async fn parse_events(
 
 	// In light mode do not try to query channel state
 	if let Some(Mode::Light) = mode {
-		return Ok(messages)
+		return Ok(messages);
 	}
 
 	Ok(messages)

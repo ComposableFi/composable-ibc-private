@@ -104,11 +104,11 @@ pub fn ibc_event_try_from_abci_event(
 		Ok(IbcEventType::CreateClient) => Ok(IbcEvent::CreateClient(
 			create_client_try_from_abci_event(abci_event, height).map_err(IbcEventError::client)?,
 		)),
-		Ok(IbcEventType::UpdateClient) => {
+		Ok(IbcEventType::UpdateClient) =>
 			return Ok(IbcEvent::UpdateClient(
-				update_client_try_from_abci_event(abci_event, height).map_err(IbcEventError::client)?
-			))
-		},
+				update_client_try_from_abci_event(abci_event, height)
+					.map_err(IbcEventError::client)?,
+			)),
 		Ok(IbcEventType::UpdateClientProposal) => Ok(IbcEvent::UpdateClientProposal(
 			update_client_proposal_try_from_abci_event(abci_event, height)
 				.map_err(IbcEventError::client)?,
@@ -194,9 +194,7 @@ pub fn update_client_try_from_abci_event(
 	client_extract_attributes_from_tx(abci_event, height).map(|attributes| {
 		client_events::UpdateClient {
 			common: attributes,
-			header: extract_header_from_tx(abci_event)
-				.ok()
-				.map(|h| h.encode_vec()),
+			header: extract_header_from_tx(abci_event).ok().map(|h| h.encode_vec()),
 		}
 	})
 }
@@ -419,12 +417,13 @@ pub fn client_extract_attributes_from_tx(
 					.map_err(|_| ClientError::unknown_client_type(value.to_string()))?,
 			client_events::CONSENSUS_HEIGHT_ATTRIBUTE_KEY => {
 				let r = value
-				.parse()
-				.map_err(|e| ClientError::invalid_string_as_height(value.to_string(), e));
+					.parse()
+					.map_err(|e| ClientError::invalid_string_as_height(value.to_string(), e));
 				match r {
 					Ok(r) => attr.consensus_height = r,
 					Err(e) => {
-						//skip error. This is a workaround for the fact that the height is not always present in the event and is just a empty string
+						//skip error. This is a workaround for the fact that the height is not
+						// always present in the event and is just a empty string
 					},
 				}
 			},

@@ -201,10 +201,11 @@ pub async fn hyperspace_ethereum_client_fixture(
 		common: CommonClientConfig {
 			client_update_interval_sec: 10,
 			send_forced_update_on_packets_num: 5,
-			skip_unacceptable_packets: true,
+			skip_unacceptable_packets: false,
 			min_transfer_price_usd: 10.0,
 			..Default::default()
 		},
 		secure_multi_wallet_address: None,
+		fee_collector_address: None,
 	}
 }

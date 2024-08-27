@@ -155,7 +155,7 @@ where
 						expected: type_ids.len(),
 						actual: self.storage_entry_keys.len(),
 					}
-					.into())
+					.into());
 				}
 
 				if hashers.len() == 1 {

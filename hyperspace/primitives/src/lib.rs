@@ -14,6 +14,7 @@
 
 #![allow(clippy::all)]
 
+use anyhow::anyhow;
 use futures::Stream;
 use ibc_proto::{
 	google::protobuf::Any,
@@ -901,7 +902,7 @@ pub async fn find_suitable_proof_height_for_client(
 			.ok()
 			.is_none()
 		{
-			continue
+			continue;
 		}
 
 		let consensus_state =
@@ -910,7 +911,7 @@ pub async fn find_suitable_proof_height_for_client(
 			.map(|x| x.consensus_state.map(AnyConsensusState::try_from))
 			.flatten();
 		if !matches!(decoded, Some(Ok(_))) {
-			continue
+			continue;
 		}
 		let mut matches = false;
 		if let Some(timestamp_to_match) = &timestamp_to_match {
@@ -926,7 +927,7 @@ pub async fn find_suitable_proof_height_for_client(
 			}
 		}
 		if !matches {
-			continue
+			continue;
 		}
 
 		let proof_height = source.get_proof_height(temp_height).await;
@@ -935,7 +936,7 @@ pub async fn find_suitable_proof_height_for_client(
 				proof_height.revision_height - temp_height.revision_height;
 		}
 		info!("Found proof height on {} as {}:{}", sink.name(), temp_height, proof_height);
-		return Some(temp_height)
+		return Some(temp_height);
 	}
 	None
 }
@@ -945,9 +946,26 @@ pub async fn query_maximum_height_for_timeout_proofs(
 	source: &impl Chain,
 	sink: &impl Chain,
 ) -> Option<Height> {
-	let (source_height, ..) = source.latest_height_and_timestamp().await.ok()?;
-	let (sink_height, ..) = sink.latest_height_and_timestamp().await.ok()?;
-	let mut join_set: JoinSet<Option<_>> = JoinSet::new();
+	query_maximum_height_for_timeout_proofs_result(source, sink)
+		.await
+		.map_err(|e| {
+			log::error!(
+				target: "hyperspace",
+				"query_maximum_height_for_timeout_proofs: {e}"
+			);
+		})
+		.ok()
+		.flatten()
+}
+
+// TODO: query_maximum_height_for_timeout_proofs: return Result<Option<Height>, _>
+pub async fn query_maximum_height_for_timeout_proofs_result(
+	source: &impl Chain,
+	sink: &impl Chain,
+) -> anyhow::Result<Option<Height>> {
+	let (source_height, ..) = source.latest_height_and_timestamp().await?;
+	let (sink_height, ..) = sink.latest_height_and_timestamp().await?;
+	let mut join_set: JoinSet<anyhow::Result<Option<_>>> = JoinSet::new();
 	for (channel, port_id) in source.channel_whitelist() {
 		let undelivered_sequences = query_undelivered_sequences(
 			source_height,
@@ -957,8 +975,7 @@ pub async fn query_maximum_height_for_timeout_proofs(
 			source,
 			sink,
 		)
-		.await
-		.ok()?;
+		.await?;
 		let undelivered_sequences = undelivered_sequences
 			.into_iter()
 			.rev()
@@ -966,8 +983,7 @@ pub async fn query_maximum_height_for_timeout_proofs(
 			.collect();
 		let send_packets = source
 			.query_send_packets(source_height, channel, port_id, undelivered_sequences)
-			.await
-			.ok()?;
+			.await?;
 		for send_packet in send_packets {
 			let source = source.clone();
 			let sink = sink.clone();
@@ -976,42 +992,42 @@ pub async fn query_maximum_height_for_timeout_proofs(
 			);
 			join_set.spawn(async move {
 				sleep(duration).await;
-				let revision_height = send_packet.height.expect("expected height for packet");
+				let revision_height = send_packet.height.expect("expected height for packet"); // 112
 				let sink_client_state = source
 					.query_client_state(
 						Height::new(source_height.revision_number, revision_height),
 						sink.client_id(),
 					)
-					.await
-					.ok()?;
-				let sink_client_state =
-					AnyClientState::try_from(sink_client_state.client_state?).ok()?;
+					.await?;
+				let sink_client_state = AnyClientState::try_from(
+					sink_client_state.client_state.ok_or_else(|| anyhow!("empty client state"))?,
+				)?;
 				let height = sink_client_state.latest_height();
-				let timestamp_at_creation =
-					sink.query_timestamp_at(height.revision_height).await.ok()?;
+				let timestamp_at_creation = sink.query_timestamp_at(height.revision_height).await?;
 				let period = send_packet.timeout_timestamp.saturating_sub(timestamp_at_creation);
 				if period == 0 {
-					return Some(Height::from(send_packet.timeout_height))
+					return Ok(Some(Height::from(send_packet.timeout_height)));
 				}
 				let period = Duration::from_nanos(period);
 				let period =
 					calculate_block_delay(period, sink.expected_block_time()).saturating_add(1);
-				let approx_height = revision_height + period;
+				let approx_height = height.revision_height + period;
 				let timeout_height = if send_packet.timeout_height.revision_height < approx_height {
 					Height::from(send_packet.timeout_height)
 				} else {
-					Height::new(send_packet.timeout_height.revision_number, approx_height)
+					let block_drift = 1; // just to be safe
+					Height::new(height.revision_number, approx_height + block_drift)
 				};
 
-				Some(timeout_height)
+				Ok(Some(timeout_height))
 			});
 		}
 	}
 	let mut max_timeout_height = None;
 	while let Some(timeout_height) = join_set.join_next().await {
-		max_timeout_height = max_timeout_height.max(timeout_height.ok()?)
+		max_timeout_height = max_timeout_height.max(timeout_height??)
 	}
-	max_timeout_height
+	Ok(max_timeout_height)
 }
 
 pub fn filter_events_by_ids(
@@ -1037,9 +1053,7 @@ pub fn filter_events_by_ids(
 				.contains(&(packet.destination_channel.clone(), packet.destination_port.clone()))
 	};
 	let filter_client_attributes =
-		|packet: &ClientAttributes| { 
-			client_ids.contains(&packet.client_id)
-		};
+		|packet: &ClientAttributes| client_ids.contains(&packet.client_id);
 	let filter_connection_attributes = |packet: &ConnectionAttributes| {
 		packet
 			.connection_id
@@ -1070,9 +1084,7 @@ pub fn filter_events_by_ids(
 		IbcEvent::TimeoutOnClosePacket(e) => filter_packet(&e.packet),
 		IbcEvent::CreateClient(e) => filter_client_attributes(&e.0),
 		IbcEvent::UpdateClient(e) => filter_client_attributes(&e.common),
-		IbcEvent::UpdateClientProposal(e) => {
-			client_ids.contains(&e.client_id)
-		},
+		IbcEvent::UpdateClientProposal(e) => client_ids.contains(&e.client_id),
 		IbcEvent::UpgradeClient(e) => filter_client_attributes(&e.0),
 		IbcEvent::ClientMisbehaviour(e) => filter_client_attributes(&e.0),
 		IbcEvent::OpenInitConnection(e) => filter_connection_attributes(&e.0),
@@ -1107,7 +1119,7 @@ pub fn filter_events_by_ids(
 pub fn filter_events_by_ids_strict(
 	ev: &IbcEvent,
 	client_ids: (ClientId, ClientId),
-	_connection_ids: (Option<ConnectionId>, Option<ConnectionId>),
+	connection_ids: (Option<ConnectionId>, Option<ConnectionId>),
 	channel_and_port_ids: (Option<(ChannelId, PortId)>, Option<(ChannelId, PortId)>),
 ) -> bool {
 	use ibc::core::{
@@ -1116,7 +1128,7 @@ pub fn filter_events_by_ids_strict(
 		ics04_channel::events::Attributes as ChannelAttributes,
 	};
 
-	let filter_packet = |packet: &Packet| {
+	let filter_packet = |packet: &Packet, is_reversed: bool| {
 		let (
 			Some((source_channel_id, source_port_id)),
 			Some((destination_channel_id, destination_port_id)),
@@ -1124,57 +1136,71 @@ pub fn filter_events_by_ids_strict(
 		else {
 			return false
 		};
-		(packet.source_channel == *source_channel_id && packet.source_port == *source_port_id) &&
-			(packet.destination_channel == *destination_channel_id &&
-				packet.destination_port == *destination_port_id)
+		if is_reversed {
+			(packet.source_channel == *destination_channel_id &&
+				packet.source_port == *destination_port_id) &&
+				(packet.destination_channel == *source_channel_id &&
+					packet.destination_port == *source_port_id)
+		} else {
+			(packet.source_channel == *source_channel_id && packet.source_port == *source_port_id) &&
+				(packet.destination_channel == *destination_channel_id &&
+					packet.destination_port == *destination_port_id)
+		}
 	};
 	let filter_client_attributes =
 		|attrs: &ClientAttributes| [&client_ids.0, &client_ids.1].contains(&&attrs.client_id);
-		let filter_connection_attributes = |packet: &ConnectionAttributes| {
-			packet
-		.connection_id
-		.as_ref()
-		.map(|id| 
-			_connection_ids.0.as_ref().map(|connection_id_0| 
-				connection_id_0 == id)
-				.unwrap_or(false)
-		)
-		.unwrap_or(false) ||
-
+	// TODO: make the check strict
+	let filter_connection_attributes = |packet: &ConnectionAttributes| {
 		packet
-			.counterparty_connection_id
+			.connection_id
 			.as_ref()
-			.map(|id| 
-				_connection_ids.1.as_ref().map(|connection_id_1| 
-					connection_id_1 == id)
+			.map(|id| {
+				connection_ids
+					.0
+					.as_ref()
+					.map(|connection_id_0| connection_id_0 == id)
 					.unwrap_or(false)
-			)
-			.unwrap_or(false)
+			})
+			.unwrap_or(false) ||
+			packet
+				.counterparty_connection_id
+				.as_ref()
+				.map(|id| {
+					connection_ids
+						.1
+						.as_ref()
+						.map(|connection_id_1| connection_id_1 == id)
+						.unwrap_or(false)
+				})
+				.unwrap_or(false)
 	};
+	// TODO: make the check strict
 	let filter_channel_attributes = |packet: &ChannelAttributes| {
-		packet.channel_id.as_ref()
+		packet
+			.channel_id
+			.as_ref()
 			.zip(channel_and_port_ids.0.as_ref())
 			.map(|(id, (channel_id_0, _))| id == channel_id_0)
-			.unwrap_or(false)
-		||
-		packet.counterparty_channel_id.as_ref()
-			.zip(channel_and_port_ids.1.as_ref())
-			.map(|(id, (channel_id_1, _))| id == channel_id_1)
-			.unwrap_or(false)
+			.unwrap_or(false) ||
+			packet
+				.counterparty_channel_id
+				.as_ref()
+				.zip(channel_and_port_ids.1.as_ref())
+				.map(|(id, (channel_id_1, _))| id == channel_id_1)
+				.unwrap_or(false)
 	};
 
 	let v = match ev.clone() {
-		IbcEvent::SendPacket(e) => filter_packet(&e.packet),
-		IbcEvent::WriteAcknowledgement(e) => filter_packet(&e.packet),
-		IbcEvent::TimeoutPacket(e) => filter_packet(&e.packet),
-		IbcEvent::ReceivePacket(e) => filter_packet(&e.packet),
-		IbcEvent::AcknowledgePacket(e) => filter_packet(&e.packet),
-		IbcEvent::TimeoutOnClosePacket(e) => filter_packet(&e.packet),
+		IbcEvent::SendPacket(e) => filter_packet(&e.packet, false),
+		IbcEvent::WriteAcknowledgement(e) => filter_packet(&e.packet, true),
+		IbcEvent::TimeoutPacket(e) => filter_packet(&e.packet, false),
+		IbcEvent::ReceivePacket(e) => filter_packet(&e.packet, false),
+		IbcEvent::AcknowledgePacket(e) => filter_packet(&e.packet, false),
+		IbcEvent::TimeoutOnClosePacket(e) => filter_packet(&e.packet, false),
 		IbcEvent::CreateClient(e) => filter_client_attributes(&e.0),
 		IbcEvent::UpdateClient(e) => filter_client_attributes(&e.common),
-		IbcEvent::UpdateClientProposal(e) => {
-			e.client_id == client_ids.0 || e.client_id == client_ids.1
-		}
+		IbcEvent::UpdateClientProposal(e) =>
+			e.client_id == client_ids.0 || e.client_id == client_ids.1,
 		IbcEvent::UpgradeClient(e) => filter_client_attributes(&e.0),
 		IbcEvent::ClientMisbehaviour(e) => filter_client_attributes(&e.0),
 		IbcEvent::OpenInitConnection(e) => filter_connection_attributes(&e.0),

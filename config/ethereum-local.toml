@@ -118,5 +118,6 @@ skip_optional_client_updates = true
 max_packets_to_process = 50
 client_update_interval_sec = 10
 send_forced_update_on_packets_num = 5
-skip_unacceptable_packets = true
+skip_unacceptable_packets = false
 min_transfer_price_usd = 10.0
+fee_collector_address = "0xe6e340d132b5f46d1e472debcd681b2abc16e57e"

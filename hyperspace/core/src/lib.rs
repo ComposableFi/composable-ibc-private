@@ -35,6 +35,7 @@ use ibc::{
 	Height,
 };
 use ibc_proto::google::protobuf::Any;
+use log::info;
 use metrics::handler::MetricsHandler;
 use primitives::{
 	utils::RecentStream, Chain, IbcProvider, PacketPriority, UndeliveredType, UpdateType,
@@ -270,7 +271,7 @@ async fn process_some_finality_event<A: Chain, B: Chain>(
 
 fn num_pending_packets_for_priority(pending_packets: usize, priority: PacketPriority) -> usize {
 	if pending_packets == 0 {
-		return 0
+		return 0;
 	}
 	match priority {
 		PacketPriority::High => 1,
@@ -404,14 +405,14 @@ async fn process_updates<A: Chain, B: Chain>(
 
 	if mandatory_updates.is_empty() && !has_events {
 		log::info!(target: "hyperspace", "No messages to send");
-		return Ok(())
+		return Ok(());
 	}
 
 	let latest_update_height = if !mandatory_updates.is_empty() {
 		mandatory_updates.last().map(|(_, height)| *height).unwrap()
 	} else {
 		log::warn!(target: "hyperspace", "Expected at least one update");
-		return Ok(())
+		return Ok(());
 	};
 
 	let mut new_height = source.get_proof_height(latest_update_height).await;

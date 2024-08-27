@@ -18,9 +18,9 @@ use crate::{
 	error::ContractError,
 	log,
 	msg::{
-		CheckForMisbehaviourMsg, CheckSubstituteAndUpdateStateMsg, ContractResult, SudoMsg as ExecuteMsg,
-		ExportMetadataMsg, QueryMsg, QueryResponse, StatusMsg, UpdateStateMsg,
-		UpdateStateOnMisbehaviourMsg, VerifyClientMessage, VerifyMembershipMsg,
+		CheckForMisbehaviourMsg, CheckSubstituteAndUpdateStateMsg, ContractResult,
+		ExportMetadataMsg, QueryMsg, QueryResponse, StatusMsg, SudoMsg as ExecuteMsg,
+		UpdateStateMsg, UpdateStateOnMisbehaviourMsg, VerifyClientMessage, VerifyMembershipMsg,
 		VerifyNonMembershipMsg, VerifyUpgradeAndUpdateStateMsg,
 	},
 	state::get_client_state,
@@ -49,9 +49,11 @@ use icsxx_ethereum::{
 // use light_client_common::{verify_membership, verify_non_membership};
 use crate::{migrate::MigrateMsg, state::get_consensus_state};
 use ibc::timestamp::Timestamp;
-use icsxx_ethereum::verify::{verify_ibc_proof, Verified};
+use icsxx_ethereum::{
+	client_message::{ClientMessage, Misbehaviour},
+	verify::{verify_ibc_proof, Verified},
+};
 use std::{collections::BTreeSet, str::FromStr};
-use icsxx_ethereum::client_message::{ClientMessage, Misbehaviour};
 
 /*
 // version info for migration info
@@ -87,16 +89,16 @@ pub fn instantiate(
 	_info: MessageInfo,
 	_msg: InstantiateMessage,
 ) -> Result<Response, ContractError> {
-
 	//validate the client state and consensus state
-	let client_state = Context::<HostFunctions>::decode_client_state_for_isntantiate(&_msg.client_state)
-		.map_err(|e| ContractError::Client(e.to_string()))?;
+	let client_state =
+		Context::<HostFunctions>::decode_client_state_for_isntantiate(&_msg.client_state)
+			.map_err(|e| ContractError::Client(e.to_string()))?;
 
 	let height = client_state.latest_height();
 
-
-	let consensus_state = Context::<HostFunctions>::decode_consensus_state_for_instantiation(&_msg.consensus_state)
-		.map_err(|e| ContractError::Client(e.to_string()))?;
+	let consensus_state =
+		Context::<HostFunctions>::decode_consensus_state_for_instantiation(&_msg.consensus_state)
+			.map_err(|e| ContractError::Client(e.to_string()))?;
 
 	let client_id = ClientId::from_str("08-wasm-0").expect("client id is valid");
 	let client = EthereumClient::<HostFunctions>::default();
@@ -104,15 +106,19 @@ pub fn instantiate(
 
 	let consensys_state_update = ConsensusUpdateResult::Single(consensus_state);
 
-	let _ = store_client_and_consensus_states_with_checksum(&mut ctx, client_id.clone(), client_state, consensys_state_update, _msg.checksum)?;
-	
+	let _ = store_client_and_consensus_states_with_checksum(
+		&mut ctx,
+		client_id.clone(),
+		client_state,
+		consensys_state_update,
+		_msg.checksum,
+	)?;
+
 	Ok(Response::default())
 }
 
 #[cfg_attr(not(feature = "library"), entry_point)]
-pub fn sudo(
-	deps: DepsMut, env: Env, msg: ExecuteMsg,
-) -> Result<Response, ContractError> {
+pub fn sudo(deps: DepsMut, env: Env, msg: ExecuteMsg) -> Result<Response, ContractError> {
 	let client = EthereumClient::<HostFunctions>::default();
 	let mut ctx = Context::<HostFunctions>::new(deps, env);
 	let client_id = ClientId::from_str("08-wasm-0").expect("client id is valid");
@@ -295,17 +301,19 @@ pub fn query(deps: Deps, env: Env, msg: QueryMsg) -> StdResult<Binary> {
 											"Failed to load consensus state for client {client_id} at height {height}"
 										))
 									})();
-									return to_binary(&QueryResponse::success().status("Expired".to_string()))
+									return to_binary(
+										&QueryResponse::success().status("Expired".to_string()),
+									)
 								},
 							};
 
 							Timestamp::from(consensus_state.timestamp)
 						},
 					};
-				
+
 				let mut host_timestamp =
 					Timestamp::from_nanoseconds(env.block.time.nanos()).expect("invalid timestamp");
-			
+
 				let Some(duration_since_last_update) =
 					host_timestamp.duration_since(&last_update_time)
 				else {
@@ -318,9 +326,8 @@ pub fn query(deps: Deps, env: Env, msg: QueryMsg) -> StdResult<Binary> {
 				};
 				if client_state.expired(duration_since_last_update) {
 					(|| {
-						deps.api.debug(&format!(
-							"Client {client_id} is expired at height {height}",
-						))
+						deps.api
+							.debug(&format!("Client {client_id} is expired at height {height}",))
 					})();
 					to_binary(&QueryResponse::success().status("Expired".to_string()))
 				} else {
@@ -330,37 +337,31 @@ pub fn query(deps: Deps, env: Env, msg: QueryMsg) -> StdResult<Binary> {
 		},
 		QueryMsg::CheckForMisbehaviour(msg) => {
 			let client = EthereumClient::<HostFunctions>::default();
-			let client_state =
-				get_client_state::<HostFunctions>(client_id.clone(), deps).map_err(|e| ContractError::Client(e.to_string()))?;
+			let client_state = get_client_state::<HostFunctions>(client_id.clone(), deps)
+				.map_err(|e| ContractError::Client(e.to_string()))?;
 			let msg = CheckForMisbehaviourMsg::try_from(msg)?;
 			check_for_misbehaviour(msg.client_message)
 				.map_err(|e| ContractError::Client("failed to check for misbehaviour".to_string()))
 				.map(|result| to_binary(&ContractResult::success().misbehaviour(result)))?
 		},
-		QueryMsg::TimestampAtHeight (msg) => {
+		QueryMsg::TimestampAtHeight(msg) => {
+			let client_id = ClientId::from_str("08-wasm-0")
+				.expect("TimestampAtHeight. client id 00-unknown-0 is valid");
 
-			let client_id = ClientId::from_str("08-wasm-0").expect("TimestampAtHeight. client id 00-unknown-0 is valid");
-
-			let consensus_state = get_consensus_state::<HostFunctions>(
-				client_id.clone(),
-				msg.height,
-				deps,
-			).map_err(|e| ContractError::Client(e.to_string()))?;
-			let ret = &QueryResponse::success().timestamp(
-				consensus_state.timestamp.unix_timestamp_nanos().unsigned_abs() as u64,
-			);
-			to_binary(
-				ret,
-			)
-
+			let consensus_state =
+				get_consensus_state::<HostFunctions>(client_id.clone(), msg.height, deps)
+					.map_err(|e| ContractError::Client(e.to_string()))?;
+			let ret = &QueryResponse::success()
+				.timestamp(consensus_state.timestamp.unix_timestamp_nanos().unsigned_abs() as u64);
+			to_binary(ret)
 		},
 		QueryMsg::VerifyClientMessage(msg) => {
 			let client_id = ClientId::from_str("08-wasm-0").expect("client id is valid");
 			let client = EthereumClient::<HostFunctions>::default();
-			let client_state =
-				get_client_state::<HostFunctions>(client_id.clone(), deps).map_err(|e| ContractError::Client(e.to_string()))?;
+			let client_state = get_client_state::<HostFunctions>(client_id.clone(), deps)
+				.map_err(|e| ContractError::Client(e.to_string()))?;
 			let msg = VerifyClientMessage::try_from(msg)?;
-			
+
 			verify_client_message(msg.client_message)
 				.map_err(|e| ContractError::Client(format!("{e:?}")))
 				.map(|_| to_binary(&ContractResult::success()))?
@@ -416,7 +417,11 @@ where
 	H: Clone + Eq + Send + Sync + Debug + Default + 'static,
 {
 	let height = client_state.latest_height();
-	log!(ctx, "store_client_and_consensus_states_with_checksum. Storing consensus state: {:?}", height);
+	log!(
+		ctx,
+		"store_client_and_consensus_states_with_checksum. Storing consensus state: {:?}",
+		height
+	);
 	let consensus_states = match consensus_update {
 		ConsensusUpdateResult::Single(cs) => {
 			vec![(height, cs)]
@@ -442,9 +447,7 @@ where
 	Ok(to_binary(&ContractResult::success()))
 }
 
-fn verify_client_message(
-	client_message: ClientMessage,
-) -> Result<(), ()> {
+fn verify_client_message(client_message: ClientMessage) -> Result<(), ()> {
 	match client_message {
 		ClientMessage::Header(_header) => {
 			// verification is done in the `update_state` function
@@ -455,9 +458,7 @@ fn verify_client_message(
 	Ok(())
 }
 
-fn check_for_misbehaviour(
-	client_message: ClientMessage,
-) -> Result<bool, ()> {
+fn check_for_misbehaviour(client_message: ClientMessage) -> Result<bool, ()> {
 	if matches!(client_message, ClientMessage::Misbehaviour(_)) {
 		return Ok(true)
 	}

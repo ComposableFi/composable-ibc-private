@@ -37,6 +37,7 @@ use ibc::{
 	Height,
 };
 use ibc_proto::google::protobuf::Any;
+use log::info;
 use pallet_ibc::Timeout;
 use std::{str::FromStr, time::Duration};
 use tendermint_proto::Protobuf;
@@ -94,7 +95,7 @@ where
 
 		let delay_period = Duration::from_nanos(connection_end.delay_period);
 		if delay_period != connection_delay {
-			continue
+			continue;
 		}
 
 		let channels = chain_a
@@ -121,7 +122,7 @@ where
 					channel_end.counterparty().channel_id.unwrap().clone(),
 					channel_end.connection_hops[0].clone(),
 					connection_end.counterparty.unwrap().connection_id.parse().unwrap(),
-				)
+				);
 			}
 		}
 	}
@@ -165,7 +166,7 @@ where
 	B::Error: From<A::Error>,
 {
 	let balance = chain_a
-		.query_ibc_balance(asset_a, None)
+		.query_ibc_balance(asset_a.clone(), None)
 		.await
 		.expect("Can't query ibc balance")
 		.pop()
@@ -237,12 +238,11 @@ where
 
 	// let amount = balance.amount.as_u256().as_u128();
 	let coin = PrefixedCoin {
-		denom: balance.denom,
-		amount: Amount::from_str(&amount.to_string()).unwrap(), /* Amount::from_str(&format!("{}", (amount *
-		                                            * 20) / 100)).expect("Infallible"), */
-	};
+        denom: balance.denom,
+        amount: Amount::from_str(&amount.to_string()).unwrap(),
+    };
 
-	let (height_offset, time_offset) = if let Some(timeout) = timeout {
+	let (_height_offset, time_offset) = if let Some(timeout) = timeout {
 		match timeout {
 			Timeout::Offset { timestamp, height } => (height.unwrap(), timestamp.unwrap()),
 			_ => panic!("Only offset timeouts allowed"),
@@ -346,6 +346,7 @@ pub async fn assert_send_transfer<A, B>(
 		.amount;
 
 	if is_native_asset {
+		// TODO: use something more precise
 		let half_sent = sent_amount / 2;
 		assert!(
 			balance_after_receive.as_u256().as_u128() >
@@ -384,7 +385,7 @@ async fn send_packet_and_assert_height_timeout<A, B>(
 		chain_b,
 		asset_a.clone(),
 		channel_id.clone(),
-		Some(Timeout::Offset { timestamp: Some(2 * 60), height: Some(20) }),
+		Some(Timeout::Offset { timestamp: Some(120 * 60), height: Some(20) }),
 	)
 	.await;
 	let sent_amount = (initial_balance * 20) / 100;
@@ -430,6 +431,7 @@ async fn send_packet_and_assert_height_timeout<A, B>(
 		.pop()
 		.expect("No Ibc balances")
 		.amount;
+
 	if is_native_asset {
 		let half_sent = (initial_balance * 10) / 100;
 		assert!(balance_after_timeout.as_u256().as_u128() > initial_balance - half_sent);
@@ -465,7 +467,7 @@ async fn send_packet_and_assert_timestamp_timeout<A, B>(
 		chain_b,
 		asset_a.clone(),
 		channel_id,
-		Some(Timeout::Offset { timestamp: Some(2 * 60), height: Some(20) }),
+		Some(Timeout::Offset { timestamp: Some(2 * 60), height: Some(400) }),
 	)
 	.await;
 	let sent_amount = (initial_balance * 20) / 100;

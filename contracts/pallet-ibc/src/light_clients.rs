@@ -462,24 +462,18 @@ impl TryFrom<Any> for AnyClientMessage {
 impl From<AnyClientMessage> for Any {
 	fn from(client_msg: AnyClientMessage) -> Self {
 		match client_msg {
-			AnyClientMessage::Wasm(msg) => Any {
-				type_url: WASM_CLIENT_MESSAGE_TYPE_URL.to_string(),
-				value: msg.encode_vec(),
-			},
+			AnyClientMessage::Wasm(msg) =>
+				Any { type_url: WASM_CLIENT_MESSAGE_TYPE_URL.to_string(), value: msg.encode_vec() },
 			AnyClientMessage::Grandpa(msg) => match msg {
-				ics10_grandpa::client_message::ClientMessage::Header(h) => Any {
-					type_url: GRANDPA_HEADER_TYPE_URL.to_string(),
-					value: h.encode_vec(),
-				},
+				ics10_grandpa::client_message::ClientMessage::Header(h) =>
+					Any { type_url: GRANDPA_HEADER_TYPE_URL.to_string(), value: h.encode_vec() },
 				ics10_grandpa::client_message::ClientMessage::Misbehaviour(m) => Any {
 					type_url: GRANDPA_MISBEHAVIOUR_TYPE_URL.to_string(),
 					value: m.encode_vec(),
 				},
 			},
-			AnyClientMessage::Beefy(msg) => Any {
-				type_url: BEEFY_CLIENT_MESSAGE_TYPE_URL.to_string(),
-				value: msg.encode_vec(),
-			},
+			AnyClientMessage::Beefy(msg) =>
+				Any { type_url: BEEFY_CLIENT_MESSAGE_TYPE_URL.to_string(), value: msg.encode_vec() },
 			AnyClientMessage::Tendermint(msg) => Any {
 				type_url: TENDERMINT_CLIENT_MESSAGE_TYPE_URL.to_string(),
 				value: msg.encode_vec(),
@@ -490,10 +484,8 @@ impl From<AnyClientMessage> for Any {
 			},
 			#[cfg(feature = "ethereum")]
 			AnyClientMessage::Ethereum(msg) => match msg {
-				icsxx_ethereum::client_message::ClientMessage::Header(h) => Any {
-					type_url: ETHEREUM_HEADER_TYPE_URL.to_string(),
-					value: h.encode_vec(),
-				},
+				icsxx_ethereum::client_message::ClientMessage::Header(h) =>
+					Any { type_url: ETHEREUM_HEADER_TYPE_URL.to_string(), value: h.encode_vec() },
 				icsxx_ethereum::client_message::ClientMessage::Misbehaviour(m) => Any {
 					type_url: ETHEREUM_MISBEHAVIOUR_TYPE_URL.to_string(),
 					value: m.encode_vec(),

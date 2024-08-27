@@ -69,7 +69,6 @@ pub struct QueryResponse {
 }
 
 impl QueryResponse {
-
 	pub fn success() -> Self {
 		Self {
 			is_valid: true,
@@ -158,8 +157,6 @@ pub enum QueryMsg {
 	TimestampAtHeight(TimestampAtHeightMsg),
 	VerifyClientMessage(VerifyClientMessageRaw),
 }
-
-
 
 #[cw_serde]
 pub struct TimestampAtHeightMsg {
@@ -318,7 +315,6 @@ impl VerifyClientMessage {
 	}
 }
 
-
 pub struct CheckForMisbehaviourMsg {
 	pub client_message: ClientMessage,
 }
@@ -394,14 +390,10 @@ impl TryFrom<CheckSubstituteAndUpdateStateMsgRaw> for CheckSubstituteAndUpdateSt
 impl TryFrom<MigrateClientStoreMsg> for CheckSubstituteAndUpdateStateMsg {
 	type Error = ContractError;
 
-	fn try_from(
-		MigrateClientStoreMsg {}: MigrateClientStoreMsg,
-	) -> Result<Self, Self::Error> {
+	fn try_from(MigrateClientStoreMsg {}: MigrateClientStoreMsg) -> Result<Self, Self::Error> {
 		Ok(Self {})
 	}
 }
-
-
 
 #[cw_serde]
 pub struct VerifyUpgradeAndUpdateStateMsgRaw {

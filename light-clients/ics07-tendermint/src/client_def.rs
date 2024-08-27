@@ -168,7 +168,12 @@ where
 
 				let verifier = ProdVerifier::<H>::default();
 				let time = ctx.host_timestamp().into_tm_time().unwrap();
-				let verdict = verifier.verify_misbehaviour_header(untrusted_state, trusted_state, &options, time);
+				let verdict = verifier.verify_misbehaviour_header(
+					untrusted_state,
+					trusted_state,
+					&options,
+					time,
+				);
 
 				match verdict {
 					Verdict::Success => {},

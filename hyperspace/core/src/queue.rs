@@ -51,7 +51,7 @@ pub async fn flush_message_batch(
 	let ratio = (batch_weight / block_max_weight) as usize;
 	if ratio == 0 {
 		sink.submit(msgs).await?;
-		return Ok(())
+		return Ok(());
 	}
 
 	// whelp our batch exceeds the block max weight.
@@ -68,7 +68,7 @@ pub async fn flush_message_batch(
         batch_weight, block_max_weight, msgs.len(), chunk,
 	);
 	let chunk_size = (msgs.len() / chunk).max(1).min(4);
-	// TODO: return number of failed messages and record it to metrics
+					// TODO: return number of failed messages and record it to metrics
 	for batch in msgs.chunks(chunk_size) {
 		// send out batches.
 
