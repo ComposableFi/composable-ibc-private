@@ -80,7 +80,6 @@ mainnet = [
     "icsxx-ethereum/mainnet"
 ]
 no_beacon = []
-#testing = []
 
 [[bin]]
 name = "eth-utils"

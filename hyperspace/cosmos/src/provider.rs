@@ -1408,7 +1408,7 @@ where
 	}
 
 	async fn query_timestamp_at(&self, block_number: u64) -> Result<u64, Self::Error> {
-		let height = TmHeight::try_from(block_number) // 4134
+		let height = TmHeight::try_from(block_number)
 			.map_err(|e| Error::from(format!("Invalid block number: {e}")))?;
 		let response = self.rpc_ws_client().block(height).await.map_err(|e| {
 			log::error!(target: "hyperspace_cosmos", "Failed to query block at height {block_number}: {e}");
@@ -1766,12 +1766,8 @@ where
 		let mut result = deliver_tx_result
 			.events
 			.iter()
-			.flat_map(|e|
-				ibc_event_try_from_abci_event(e, height).ok().into_iter()
-			)
-			.filter(|e|
-				matches!(e, IbcEvent::PushWasmCode(_))
-			)
+			.flat_map(|e| ibc_event_try_from_abci_event(e, height).ok().into_iter())
+			.filter(|e| matches!(e, IbcEvent::PushWasmCode(_)))
 			.collect::<Vec<_>>();
 		let checksum = if result.len() != 1 {
 			return Err(Error::from(format!(

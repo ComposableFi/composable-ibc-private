@@ -238,9 +238,9 @@ where
 
 	// let amount = balance.amount.as_u256().as_u128();
 	let coin = PrefixedCoin {
-        denom: balance.denom,
-        amount: Amount::from_str(&amount.to_string()).unwrap(),
-    };
+		denom: balance.denom,
+		amount: Amount::from_str(&amount.to_string()).unwrap(),
+	};
 
 	let (_height_offset, time_offset) = if let Some(timeout) = timeout {
 		match timeout {

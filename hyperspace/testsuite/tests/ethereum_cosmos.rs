@@ -904,7 +904,6 @@ async fn ethereum_to_cosmos_ibc_messaging_full_integration_test() {
 	log::info!(target: "hyperspace", "✅ chain_a, chain_b ibc_messaging_with_connection_delay ✅ passed.");
 
 	// timeouts + connection delay
-	info!(target: "hyperspace", "IBC_MESSAGING_PACKET_HEIGHT_TIMEOUT_WITH_CONNECTION_DELAY : {asset_id_b:?}");
 	ibc_messaging_packet_height_timeout_with_connection_delay_native(
 		&mut chain_b,
 		&mut chain_a,

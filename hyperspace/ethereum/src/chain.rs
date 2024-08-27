@@ -1398,7 +1398,9 @@ impl EthereumClient {
 						hex::encode(&rlp_encoded_header)
 					);
 					if !cfg!(feature = "no_beacon") {
-						return Err(ClientError::Other("conn_open_ack: block hash doesn't match".into()))
+						return Err(ClientError::Other(
+							"conn_open_ack: block hash doesn't match".into(),
+						))
 					}
 				}
 				let new_proof = EthereumClientPrimitivesConsensusStateProof {
