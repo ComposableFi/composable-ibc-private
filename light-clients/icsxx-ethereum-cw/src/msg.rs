@@ -108,15 +108,17 @@ pub struct ContractResult {
 	#[serde(skip_serializing_if = "Option::is_none")]
 	pub data: Option<Vec<u8>>,
 	pub found_misbehaviour: bool,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	pub heights: Option<Vec<Height>>,
 }
 
 impl ContractResult {
 	pub fn success() -> Self {
-		Self { is_valid: true, error_msg: "".to_string(), data: None, found_misbehaviour: false }
+		Self { is_valid: true, error_msg: "".to_string(), data: None, found_misbehaviour: false, heights: None }
 	}
 
 	pub fn error(msg: String) -> Self {
-		Self { is_valid: false, error_msg: msg, data: None, found_misbehaviour: false }
+		Self { is_valid: false, error_msg: msg, data: None, found_misbehaviour: false, heights: None }
 	}
 
 	pub fn misbehaviour(mut self, found: bool) -> Self {
@@ -126,6 +128,11 @@ impl ContractResult {
 
 	pub fn data(mut self, data: Vec<u8>) -> Self {
 		self.data = Some(data);
+		self
+	}
+
+	pub fn heights(mut self, heights: Vec<Height>) -> Self {
+		self.heights = Some(heights);
 		self
 	}
 }

@@ -1283,7 +1283,7 @@ where
 
 		println!("client_id : {:?}", client_id);
 		let query_update = Query::eq("update_client.client_id", client_id.to_string())
-		.and_eq("update_client.consensus_heights", "".to_string());
+		.and_contains("update_client.consensus_heights", client_height.to_string());
 		for query_str in [query_update] {
 			let response = self
 				.rpc_http_client
