@@ -104,7 +104,7 @@ pub fn instantiate(
 	let client = EthereumClient::<HostFunctions>::default();
 	let mut ctx = Context::<HostFunctions>::new(deps, env);
 
-	let consensys_state_update = ConsensusUpdateResult::Single(consensus_state);
+	let consensus_state_update = ConsensusUpdateResult::Single(consensus_state);
 
 	let _ = store_client_and_consensus_states_with_checksum(
 		&mut ctx,
