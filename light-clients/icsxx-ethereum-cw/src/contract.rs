@@ -210,7 +210,19 @@ fn process_message(
 				.update_state(ctx, client_id.clone(), client_state, msg.client_message)
 				.map_err(|e| ContractError::Client(e.to_string()))
 				.and_then(|(cs, cu)| {
-					store_client_and_consensus_states(ctx, client_id.clone(), cs, cu)
+					let mut heights = vec![];
+					let height = cs.latest_height();
+					match cu.clone() {
+						ConsensusUpdateResult::Single(cs) => {
+							heights.push(height);
+						},
+						ConsensusUpdateResult::Batch(css) =>
+							for (height, cs) in css {
+								heights.push(height);
+							},
+					}
+					store_client_and_consensus_states(ctx, client_id.clone(), cs, cu);
+					Ok(()).map(|_| to_binary(&ContractResult::success().heights(heights)))
 				})
 		},
 		ExecuteMsg::MigrateClientStore(msg) => {
