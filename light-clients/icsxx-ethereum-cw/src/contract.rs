@@ -229,10 +229,10 @@ fn process_message(
 			let _msg = CheckSubstituteAndUpdateStateMsg::try_from(msg)?;
 			// manually load both states from the combined storage using the appropriate prefixes
 			let old_client_state = ctx
-				.client_state_prefixed(SUBJECT_PREFIX)
+				.client_state_prefixed(SUBJECT_PREFIX.as_bytes())
 				.map_err(|e| ContractError::Client(e.to_string()))?;
 			let substitute_client_state = ctx
-				.client_state_prefixed(SUBSTITUTE_PREFIX)
+				.client_state_prefixed(SUBSTITUTE_PREFIX.as_bytes())
 				.map_err(|e| ContractError::Client(e.to_string()))?;
 			if old_client_state.ibc_core_address != substitute_client_state.ibc_core_address ||
 				old_client_state.next_upgrade_id != substitute_client_state.next_upgrade_id
@@ -244,9 +244,9 @@ fn process_message(
 			let height = substitute_client_state.latest_height();
 			// consensus state should be replaced as well
 			let substitute_consensus_state =
-				ctx.consensus_state_prefixed(height, SUBSTITUTE_PREFIX)?;
-			ctx.store_consensus_state_prefixed(height, substitute_consensus_state, SUBJECT_PREFIX);
-			ctx.store_client_state_prefixed(substitute_client_state, SUBJECT_PREFIX)
+				ctx.consensus_state_prefixed(height, SUBSTITUTE_PREFIX.as_bytes())?;
+			ctx.store_consensus_state_prefixed(height, substitute_consensus_state, SUBJECT_PREFIX.as_bytes());
+			ctx.store_client_state_prefixed(substitute_client_state, SUBJECT_PREFIX.as_bytes())
 				.map_err(|e| ContractError::Client(e.to_string()))?;
 			log!(ctx, "Migrated client store for client {client_id} at height {height}");
 			Ok(()).map(|_| to_binary(&ContractResult::success()))

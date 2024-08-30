@@ -42,7 +42,7 @@ use ics07_tendermint::{
 	HostFunctionsProvider,
 };
 
-use ics08_wasm::{SUBJECT_PREFIX, SUBJECT_PREFIX_STR, SUBSTITUTE_PREFIX, SUBSTITUTE_PREFIX_STR};
+use ics08_wasm::{SUBJECT_PREFIX, SUBSTITUTE_PREFIX};
 
 /// CwTemplateContract is a wrapper around Addr that provides a lot of helpers
 /// for working with this.
@@ -171,10 +171,10 @@ pub fn verify_upgrade_and_update_state<H: HostFunctionsProvider + 'static>(
 pub fn check_substitute_and_update_state<H: HostFunctionsProvider + 'static>(
 	ctx: &mut Context<H>,
 ) -> Result<(ClientState<H>, ConsensusState), Ics02Error> {
-	let mut subject_client_state = ctx.client_state_prefixed(SUBJECT_PREFIX).map_err(|_| {
+	let mut subject_client_state = ctx.client_state_prefixed(SUBJECT_PREFIX.as_bytes()).map_err(|_| {
 		Ics02Error::implementation_specific("subject client state not found".to_string())
 	})?;
-	let substitute_client_state = ctx.client_state_prefixed(SUBSTITUTE_PREFIX).map_err(|_| {
+	let substitute_client_state = ctx.client_state_prefixed(SUBSTITUTE_PREFIX.as_bytes()).map_err(|_| {
 		Ics02Error::implementation_specific("substitute client state not found".to_string())
 	})?;
 
@@ -189,20 +189,20 @@ pub fn check_substitute_and_update_state<H: HostFunctionsProvider + 'static>(
 
 	let height = substitute_client_state.latest_height();
 	let substitute_consensus_state =
-		ctx.consensus_state_prefixed(height, SUBSTITUTE_PREFIX).map_err(|_| {
+		ctx.consensus_state_prefixed(height, SUBSTITUTE_PREFIX.as_bytes()).map_err(|_| {
 			Ics02Error::implementation_specific("substitute consensus state not found".to_string())
 		})?;
 
 	let mut process_states = ProcessedStates::new(ctx.storage_mut());
 	let substitute_processed_time =
-		process_states.get_processed_time(height, SUBSTITUTE_PREFIX_STR).unwrap();
+		process_states.get_processed_time(height, SUBSTITUTE_PREFIX).unwrap();
 	let substitute_processed_height =
-		process_states.get_processed_height(height, SUBSTITUTE_PREFIX_STR).unwrap();
+		process_states.get_processed_height(height, SUBSTITUTE_PREFIX).unwrap();
 	let substitute_iteration_key =
-		process_states.get_iteration_key(height, SUBSTITUTE_PREFIX_STR).unwrap();
-	process_states.set_processed_time(height, substitute_processed_time, SUBJECT_PREFIX_STR);
-	process_states.set_processed_height(height, substitute_processed_height, SUBJECT_PREFIX_STR);
-	process_states.set_iteration_key(substitute_iteration_key, SUBJECT_PREFIX_STR);
+		process_states.get_iteration_key(height, SUBSTITUTE_PREFIX).unwrap();
+	process_states.set_processed_time(height, substitute_processed_time, SUBJECT_PREFIX);
+	process_states.set_processed_height(height, substitute_processed_height, SUBJECT_PREFIX);
+	process_states.set_iteration_key(substitute_iteration_key, SUBJECT_PREFIX);
 
 	subject_client_state.latest_height = substitute_client_state.latest_height;
 	subject_client_state.chain_id = substitute_client_state.chain_id;

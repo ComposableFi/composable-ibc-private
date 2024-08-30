@@ -28,8 +28,6 @@ pub mod instantiate;
 pub mod msg;
 
 pub type Bytes = Vec<u8>;
-pub static SUBJECT_PREFIX: &[u8] = b"subject/";
-pub static SUBSTITUTE_PREFIX: &[u8] = b"substitute/";
 
-pub static SUBJECT_PREFIX_STR: &str = "subject/";
-pub static SUBSTITUTE_PREFIX_STR: &str = "substitute/";
+pub static SUBJECT_PREFIX: &str = "subject/";
+pub static SUBSTITUTE_PREFIX: &str = "substitute/";
