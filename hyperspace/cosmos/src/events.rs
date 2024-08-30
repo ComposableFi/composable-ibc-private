@@ -424,14 +424,9 @@ pub fn client_extract_attributes_from_tx(
 					.parse()
 					.map_err(|_| ClientError::unknown_client_type(value.to_string()))?,
 			client_events::CONSENSUS_HEIGHT_ATTRIBUTE_KEY => {
-				let r = value
+				attr.consensus_height = value
 				.parse()
-				.map_err(|e| ClientError::invalid_string_as_height(value.to_string(), e));
-				match r {
-					Ok(r) => attr.consensus_height = r,
-					Err(e) => {
-					},
-				}
+				.map_err(|e| ClientError::invalid_string_as_height(value.to_string(), e))?
 			},
 			client_events::HEIGHT_ATTRIBUTE_KEY =>
 				attr.height = value.parse().map_err(|e| {
