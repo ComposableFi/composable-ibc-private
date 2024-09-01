@@ -30,6 +30,7 @@ use std::{
 	sync::{Arc, Mutex},
 	time::Duration,
 };
+use tendermint_proto::blocksync::message;
 use tendermint_rpc::{
 	event::{Event, EventData},
 	query::{EventType, Query},

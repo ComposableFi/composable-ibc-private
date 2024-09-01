@@ -133,6 +133,8 @@ pub fn non_absent_vote(
 		validator_address,
 		validator_index,
 		signature: signature.clone(),
+		extension: Vec::new(),
+		extension_signature: None,
 	})
 }
 
@@ -192,7 +194,7 @@ where
 		let str_hash = hex::encode(latest_trusted_header_hash);
 
 		let max_timeout_proof_height =
-			query_maximum_height_for_timeout_proofs(self, counterparty).await;
+			query_maximum_height_for_timeout_proofs(counterparty, self).await;
 
 		if let Some(h) = max_timeout_proof_height {
 			log::info!(target: "hyperspace_cosmos", "Max timeout proof height: {:?}", h);
@@ -203,9 +205,9 @@ where
 		let proof_time_in_blocks = proof_time.as_secs() / self.expected_block_time().as_secs();
 
 		let time_passed_since_last_update = latest_cp_time.duration_since(&last_update_time).unwrap_or_else(|| {
-			log::warn!(target: "hyperspace_cosmos", "Last update time {last_update_time} > {latest_cp_time} (current time on the counterparty chain)", );
-			Duration::from_secs(0)
-		});
+            log::warn!(target: "hyperspace_cosmos", "Last update time {last_update_time} > {latest_cp_time} (current time on the counterparty chain)", );
+            Duration::from_secs(0)
+        });
 
 		let mut force_update_at = None;
 		// Force update if the finality event height is reached and the client was not
@@ -286,7 +288,7 @@ where
 					"block events and updates must match, got {} and {}",
 					block_events.len(),
 					update_headers.len()
-				))
+				));
 			}
 			block_events.sort_by_key(|(height, _)| *height);
 
@@ -390,7 +392,7 @@ where
 					)
 				})
 				.next()
-				.map(|vote| vote.to_signable_vec(self.chain_id.clone().into()).unwrap())
+				.map(|vote| vote.into_signable_vec(self.chain_id.clone().into()))
 			else {
 				log::warn!(target: "hyperspace_cosmos", "No votes found in the commit signatures. Skipping block {height}");
 				continue;
@@ -424,8 +426,7 @@ where
 
 			if update_type == UpdateType::Mandatory || height == max_event_height {
 				// TODO: implement mock ZK prover mode
-				// if mock_zk_prover {
-				if false {
+				if mock_zk_prover {
 					let mut zk_proover = self.mock_zk_prover.lock().await;
 					zk_proover.request(height);
 					is_request_ready = zk_proover.poll(height);
@@ -556,9 +557,7 @@ where
 					),
 					signer: counterparty.account_id(),
 				};
-				let value = msg.encode_vec().map_err(|e| {
-					Error::from(format!("Failed to encode MsgUpdateClient {msg:?}: {e:?}"))
-				})?;
+				let value = msg.clone().encode_vec();
 				Any { value, type_url: msg.type_url() }
 			};
 			// TODO: collect the events between the cycles (currently, for each cycle we query
@@ -611,60 +610,60 @@ where
 			Box::new(select_all(subscriptions));
 		let chain_id = self.chain_id.clone();
 		let events = all_subs
-			.map(move |event| {
-				// Like what `get_all_events()` does in `hermes`
-				let mut events_with_height: Vec<IbcEventWithHeight> = vec![];
-				let Event { data, events: _, query } = event.unwrap();
-				match data {
-					EventData::NewBlock { block, .. }
-					if query == Query::from(EventType::NewBlock).to_string() =>
-						{
-							let height = Height::new(
-								ChainId::chain_version(chain_id.to_string().as_str()),
-								u64::from(block.as_ref().ok_or("tx.height").unwrap().header.height),
-							);
-							events_with_height.push(IbcEventWithHeight::new(
-								ClientEvents::NewBlock::new(height).into(),
-								height,
-							));
-						},
-					EventData::Tx { tx_result } => {
-						let height = Height::new(
-							ChainId::chain_version(chain_id.to_string().as_str()),
-							tx_result.height as u64,
-						);
-						for abci_event in &tx_result.result.events {
-							if let Ok(ibc_event) = ibc_event_try_from_abci_event(abci_event, height)
-							{
-								log::debug!(target: "hyperspace_cosmos", "Retrieved event: {}, query: {}, parsed: {:?}", abci_event.kind, query, ibc_event);
-								let is_client_event = query == Query::eq("message.module", "ibc_client").to_string() &&
-									event_is_type_client(&ibc_event);
-								let is_connection_event = (query ==
-									Query::eq("message.module", "ibc_connection").to_string() ||
-									query ==
-										Query::eq("message.module", "ibc_client").to_string()) &&
-									event_is_type_connection(&ibc_event);
-								let is_channel_event = query ==
-									Query::eq("message.module", "ibc_channel").to_string() &&
-									event_is_type_channel(&ibc_event);
-								if is_client_event || is_connection_event || is_channel_event {
-									events_with_height
-										.push(IbcEventWithHeight::new(ibc_event, height));
-								} else {
-									log::debug!(target: "hyperspace_cosmos", "the event is unknown");
-								}
-							} else {
-								log::debug!(target: "hyperspace_cosmos", "Event wasn't parsed {:?}", abci_event);
-							}
-						}
-					},
-					_ => {},
-				}
-				stream::iter(events_with_height)
-			})
-			.flatten()
-			.map(|e| e.event)
-			.boxed();
+            .map(move |event| {
+                // Like what `get_all_events()` does in `hermes`
+                let mut events_with_height: Vec<IbcEventWithHeight> = vec![];
+                let Event { data, events: _, query } = event.unwrap();
+                match data {
+                    EventData::NewBlock { block, .. }
+                    if query == Query::from(EventType::NewBlock).to_string() =>
+                        {
+                            let height = Height::new(
+                                ChainId::chain_version(chain_id.to_string().as_str()),
+                                u64::from(block.as_ref().ok_or("tx.height").unwrap().header.height),
+                            );
+                            events_with_height.push(IbcEventWithHeight::new(
+                                ClientEvents::NewBlock::new(height).into(),
+                                height,
+                            ));
+                        }
+                    EventData::Tx { tx_result } => {
+                        let height = Height::new(
+                            ChainId::chain_version(chain_id.to_string().as_str()),
+                            tx_result.height as u64,
+                        );
+                        for abci_event in &tx_result.result.events {
+                            if let Ok(ibc_event) = ibc_event_try_from_abci_event(abci_event, height)
+                            {
+                                log::debug!(target: "hyperspace_cosmos", "Retrieved event: {}, query: {}, parsed: {:?}", abci_event.kind, query, ibc_event);
+                                let is_client_event = query == Query::eq("message.module", "ibc_client").to_string() &&
+                                    event_is_type_client(&ibc_event);
+                                let is_connection_event = (query ==
+                                    Query::eq("message.module", "ibc_connection").to_string() ||
+                                    query ==
+                                        Query::eq("message.module", "ibc_client").to_string()) &&
+                                    event_is_type_connection(&ibc_event);
+                                let is_channel_event = query ==
+                                    Query::eq("message.module", "ibc_channel").to_string() &&
+                                    event_is_type_channel(&ibc_event);
+                                if is_client_event || is_connection_event || is_channel_event {
+                                    events_with_height
+                                        .push(IbcEventWithHeight::new(ibc_event, height));
+                                } else {
+                                    log::debug!(target: "hyperspace_cosmos", "the event is unknown");
+                                }
+                            } else {
+                                log::debug!(target: "hyperspace_cosmos", "Event wasn't parsed {:?}", abci_event);
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+                stream::iter(events_with_height)
+            })
+            .flatten()
+            .map(|e| e.event)
+            .boxed();
 		events
 	}
 
@@ -700,7 +699,7 @@ where
 		let (q, proof) = self.query_path(path_bytes.clone(), at, true).await?;
 		let client_state = Any::decode(&*q.value)?;
 		if client_state.type_url.is_empty() || client_state.value.is_empty() {
-			return Err(Error::Custom(format!("empty client state for height {at}")))
+			return Err(Error::Custom(format!("empty client state for height {at}")));
 		}
 		Ok(QueryClientStateResponse {
 			client_state: Some(client_state),
@@ -1055,7 +1054,7 @@ where
 
 		for seq in seqs.iter() {
 			if block_events.contains_key(seq) {
-				continue
+				continue;
 			}
 			let query_str = Query::eq("send_packet.packet_src_channel", channel_id.to_string())
 				.and_eq("send_packet.packet_src_port", port_id.to_string())
@@ -1149,7 +1148,7 @@ where
 
 		for seq in seqs.iter() {
 			if block_events.contains_key(seq) {
-				continue
+				continue;
 			}
 
 			let query_str =
@@ -1229,6 +1228,7 @@ where
 			client_id,
 			client_height
 		);
+
 		let query_update = Query::eq("update_client.client_id", client_id.to_string())
 			.and_eq("update_client.consensus_height", client_height.to_string());
 		let query_create = Query::eq("create_client.client_id", client_id.to_string())
@@ -1253,6 +1253,7 @@ where
 					let height = tx.height.value();
 					let ev =
 						ibc_event_try_from_abci_event(ev, Height::new(self.id().version(), height));
+
 					let timestamp = self
 						.query_timestamp_at(height)
 						.await
@@ -1278,6 +1279,7 @@ where
 				}
 			}
 		}
+		
 		Err(Error::from("not found".to_string()))
 	}
 
@@ -1361,11 +1363,10 @@ where
 	async fn query_timestamp_at(&self, block_number: u64) -> Result<u64, Self::Error> {
 		let height = TmHeight::try_from(block_number)
 			.map_err(|e| Error::from(format!("Invalid block number: {e}")))?;
-		let response = self
-			.rpc_ws_client()
-			.block(height)
-			.await
-			.map_err(|e| Error::RpcError(e.to_string()))?;
+		let response = self.rpc_ws_client().block(height).await.map_err(|e| {
+			log::error!(target: "hyperspace_cosmos", "Failed to query block at height {block_number}: {e}");
+			Error::RpcError(e.to_string())
+		})?;
 		let time: Timestamp = response.block.header.time.into();
 		Ok(time.nanoseconds())
 	}
@@ -1530,7 +1531,7 @@ where
 						return Err(Error::from(format!(
 							"Timeout waiting for tx {:?} to be included in a block",
 							tx_id.hash
-						)))
+						)));
 					} else {
 						std::thread::sleep(WAIT_BACKOFF);
 					}
@@ -1597,7 +1598,7 @@ where
 						return Err(Error::from(format!(
 							"Timeout waiting for tx {:?} to be included in a block",
 							tx_id.hash
-						)))
+						)));
 					} else {
 						std::thread::sleep(WAIT_BACKOFF);
 					}
@@ -1665,7 +1666,7 @@ where
 						return Err(Error::from(format!(
 							"Timeout waiting for tx {:?} to be included in a block",
 							tx_id.hash
-						)))
+						)));
 					} else {
 						std::thread::sleep(WAIT_BACKOFF);
 					}
@@ -1877,7 +1878,7 @@ where
 					if !ignored_events.contains(&event.kind.as_str()) {
 						log::trace!(target: "hyperspace_cosmos", "Skipped event: {:?}", event.kind);
 					}
-					continue
+					continue;
 				},
 			}
 		}
@@ -1914,7 +1915,7 @@ impl<H: Clone + Send + Sync + 'static> CosmosClient<H> {
 						return Err(Error::from(format!(
 							"Timeout waiting for tx {:?} to be included in a block",
 							tx_id.hash
-						)))
+						)));
 					} else {
 						sleep(WAIT_BACKOFF).await;
 					}

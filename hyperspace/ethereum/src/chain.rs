@@ -529,7 +529,7 @@ fn validator_info_token(validator: &tendermint::validator::Info) -> Result<Token
 		]),
 		PublicKey::Secp256k1(pub_key) => EthersToken::Tuple(vec![
 			EthersToken::Bytes(vec![]),
-			EthersToken::Bytes(pub_key.to_bytes().to_vec()),
+			EthersToken::Bytes(pub_key.to_sec1_bytes().to_vec()),
 			EthersToken::Bytes(vec![]),
 		]),
 		_ =>
@@ -819,64 +819,64 @@ pub fn tm_header_from_abi_token(token: Token) -> Result<block::Header, ClientErr
 	let chain_id: ChainId = chain_id.parse()?;
 
 	Ok(
-		block::Header {
-			version: Version { block: version_block.as_u64(), app: version_app.as_u64() },
-			chain_id: chain_id.into(),
-			height: TmHeight::try_from(height.as_u64()).map_err(|e| {
-				ClientError::Other(format!("failed to convert height into TmHeight: {}", e))
-			})?,
-			time: Time::try_from(Timestamp {
-				seconds: time_secs.as_u64() as _,
-				nanos: time_nanos.as_u32() as _,
-			})?,
-			last_block_id: Some(block::Id {
-				hash: Hash::Sha256(last_block_id_hash.as_slice().try_into().map_err(|e| {
-					ClientError::Other(format!("failed to convert last_block_id_hash into : Hash::Sha256 {:?}", e))
-				})?),
-				part_set_header: block::parts::Header::new(
-					last_block_id_part_set_header_total.as_u32(),
-					Hash::Sha256(
-						last_block_id_part_set_header_hash.to_vec().try_into().map_err(|e| {
-							ClientError::Other(format!("failed to convert last_block_id_part_set_header_hash into : Hash::Sha256 {:?}", e))
-						})?
-					),
-				)
-				.unwrap(),
-			}),
-			last_commit_hash: Some(Hash::Sha256(last_commit_hash.to_vec().try_into().map_err(|e| {
-				ClientError::Other(format!("failed to convert last_commit_hash into : Hash::Sha256 {:?}", e))
-			})?)),
-			data_hash: Some(Hash::Sha256(data_hash.to_vec().try_into().map_err(|e| {
-				ClientError::Other(format!("failed to convert data_hash into : Hash::Sha256 {:?}", e))
-			})?)),
-			validators_hash: Hash::Sha256(validators_hash.to_vec().try_into().map_err(|e| {
-				ClientError::Other(format!("failed to convert validators_hash into : Hash::Sha256 {:?}", e))
-			})?),
-			next_validators_hash: Hash::Sha256(
-				next_validators_hash.to_vec().try_into().map_err(|e| {
-					ClientError::Other(format!("failed to convert next_validators_hash into : Hash::Sha256 {:?}", e))
-				})?
-			),
-			consensus_hash: Hash::Sha256(consensus_hash.to_vec().try_into().map_err(|e| {
-				ClientError::Other(format!("failed to convert consensus_hash into : Hash::Sha256 {:?}", e))
-			})?),
-			app_hash: AppHash::try_from(app_hash.to_vec()).map_err(|e| {
-				ClientError::Other(format!("failed to convert app_hash into : AppHash {:?}", e))
-			})?,
-			last_results_hash: Some(Hash::Sha256(
-				last_results_hash.to_vec().try_into().map_err(|e| {
-					ClientError::Other(format!("failed to convert last_results_hash into : Hash::Sha256 {:?}", e))
-				})?
-			)),
-			evidence_hash: Some(Hash::Sha256(evidence_hash.to_vec().try_into().map_err(|e| {
-				ClientError::Other(format!("failed to convert evidence_hash into : Hash::Sha256 {:?}", e))
-			})?
-			)),
-			proposer_address: account::Id::try_from(proposer_address.to_vec()).map_err(|e| {
-				ClientError::Other(format!("failed to convert proposer_address into : account::Id {:?}", e))
-			})?
-		}
-	)
+        block::Header {
+            version: Version { block: version_block.as_u64(), app: version_app.as_u64() },
+            chain_id: chain_id.into(),
+            height: TmHeight::try_from(height.as_u64()).map_err(|e| {
+                ClientError::Other(format!("failed to convert height into TmHeight: {}", e))
+            })?,
+            time: Time::try_from(Timestamp {
+                seconds: time_secs.as_u64() as _,
+                nanos: time_nanos.as_u32() as _,
+            })?,
+            last_block_id: Some(block::Id {
+                hash: Hash::Sha256(last_block_id_hash.as_slice().try_into().map_err(|e| {
+                    ClientError::Other(format!("failed to convert last_block_id_hash into : Hash::Sha256 {:?}", e))
+                })?),
+                part_set_header: block::parts::Header::new(
+                    last_block_id_part_set_header_total.as_u32(),
+                    Hash::Sha256(
+                        last_block_id_part_set_header_hash.to_vec().try_into().map_err(|e| {
+                            ClientError::Other(format!("failed to convert last_block_id_part_set_header_hash into : Hash::Sha256 {:?}", e))
+                        })?
+                    ),
+                )
+                    .unwrap(),
+            }),
+            last_commit_hash: Some(Hash::Sha256(last_commit_hash.to_vec().try_into().map_err(|e| {
+                ClientError::Other(format!("failed to convert last_commit_hash into : Hash::Sha256 {:?}", e))
+            })?)),
+            data_hash: Some(Hash::Sha256(data_hash.to_vec().try_into().map_err(|e| {
+                ClientError::Other(format!("failed to convert data_hash into : Hash::Sha256 {:?}", e))
+            })?)),
+            validators_hash: Hash::Sha256(validators_hash.to_vec().try_into().map_err(|e| {
+                ClientError::Other(format!("failed to convert validators_hash into : Hash::Sha256 {:?}", e))
+            })?),
+            next_validators_hash: Hash::Sha256(
+                next_validators_hash.to_vec().try_into().map_err(|e| {
+                    ClientError::Other(format!("failed to convert next_validators_hash into : Hash::Sha256 {:?}", e))
+                })?
+            ),
+            consensus_hash: Hash::Sha256(consensus_hash.to_vec().try_into().map_err(|e| {
+                ClientError::Other(format!("failed to convert consensus_hash into : Hash::Sha256 {:?}", e))
+            })?),
+            app_hash: AppHash::try_from(app_hash.to_vec()).map_err(|e| {
+                ClientError::Other(format!("failed to convert app_hash into : AppHash {:?}", e))
+            })?,
+            last_results_hash: Some(Hash::Sha256(
+                last_results_hash.to_vec().try_into().map_err(|e| {
+                    ClientError::Other(format!("failed to convert last_results_hash into : Hash::Sha256 {:?}", e))
+                })?
+            )),
+            evidence_hash: Some(Hash::Sha256(evidence_hash.to_vec().try_into().map_err(|e| {
+                ClientError::Other(format!("failed to convert evidence_hash into : Hash::Sha256 {:?}", e))
+            })?
+            )),
+            proposer_address: account::Id::try_from(proposer_address.to_vec()).map_err(|e| {
+                ClientError::Other(format!("failed to convert proposer_address into : account::Id {:?}", e))
+            })?,
+        }
+    )
 }
 
 pub(crate) fn msg_connection_open_init_token(x: MsgConnectionOpenInit) -> Token {
@@ -1146,7 +1146,7 @@ impl Chain for EthereumClient {
 			.ok_or_else(|| ClientError::Other("tx failed".into()))?;
 		handle_gas_usage(&receipt);
 		if receipt.status != Some(1.into()) {
-			return Err(ClientError::Other(format!("tx failed: {:?}", receipt)))
+			return Err(ClientError::Other(format!("tx failed: {:?}", receipt)));
 		}
 
 		tokio::time::sleep(Duration::from_secs(15)).await;
@@ -1244,7 +1244,7 @@ impl EthereumClient {
 		use ethers::abi::{encode as ethers_encode, Token as EthersToken};
 
 		if messages.is_empty() {
-			return Err(ClientError::Other("messages are empty".into()))
+			return Err(ClientError::Other("messages are empty".into()));
 		}
 
 		sleep(self.expected_block_time() * INDEXER_DELAY_BLOCKS as u32).await;
@@ -1339,8 +1339,6 @@ impl EthereumClient {
 					return Err(ClientError::Other("tm_header_abi_token is not a tuple".to_string()))
 				};
 
-				log::info!("header using proof: {}", hex::encode(&header.zk_proof));
-
 				tokens.extend(vec![
 					// previous client state
 					latest_client_state,
@@ -1350,7 +1348,6 @@ impl EthereumClient {
 
 				let tm_header_bytes = ethers_encode(&[tm_header_abi_token]);
 
-				log::info!("tm_header_bytes: {}", hex::encode(&tm_header_bytes));
 				let token = EthersToken::Tuple(vec![
 					// should be the same that we use to create client
 					// client id
@@ -1360,7 +1357,6 @@ impl EthereumClient {
 				]);
 
 				let bytes1 = self.yui.update_client_calldata(token).await;
-				log::info!("calldata: {}", hex::encode(&bytes1));
 
 				calls.push(bytes1);
 			} else if msg.type_url == ibc::core::ics03_connection::msgs::conn_open_init::TYPE_URL {
@@ -1399,9 +1395,13 @@ impl EthereumClient {
 						"{:?} != {:?}\n{}",
 						block.hash.clone().unwrap(),
 						H256(keccak256(&rlp_encoded_header)),
-						hex::encode(rlp_encoded_header)
+						hex::encode(&rlp_encoded_header)
 					);
-					return Err(ClientError::Other("conn_open_ack: block hash doesn't match".into()))
+					if !cfg!(feature = "no_beacon") {
+						return Err(ClientError::Other(
+							"conn_open_ack: block hash doesn't match".into(),
+						))
+					}
 				}
 				let new_proof = EthereumClientPrimitivesConsensusStateProof {
 					header: rlp_encoded_header,

@@ -915,7 +915,7 @@ pub fn compile_solc(project_paths: ProjectPathsConfig) -> ProjectCompileOutput {
 		panic!("compiler errors");
 	}
 
-	return project_output
+	return project_output;
 }
 
 /// Uses solc to compile the yui-ibc-solidity contracts.
@@ -1396,13 +1396,14 @@ pub async fn deploy_transfer_module<M: Middleware, S: Signer>(
 	client: Arc<SignerMiddleware<M, S>>,
 	min_timeout_timestamp: u64,
 	fee_percentage: u32,
-	fee_collector: Address,
+	fee_collector: Option<Address>,
 ) -> Result<
 	(
 		ContractInstance<Arc<SignerMiddleware<M, S>>, SignerMiddleware<M, S>>,
 		Vec<NamedContract<Arc<SignerMiddleware<M, S>>, SignerMiddleware<M, S>>>,
 		ContractInstance<Arc<SignerMiddleware<M, S>>, SignerMiddleware<M, S>>,
 		Vec<NamedContract<Arc<SignerMiddleware<M, S>>, SignerMiddleware<M, S>>>,
+		Address,
 	),
 	ClientError,
 > {
@@ -1450,6 +1451,19 @@ pub async fn deploy_transfer_module<M: Middleware, S: Signer>(
 
 	yui_ibc.ibc_transfer_diamond = Some(ibc_transfer_diamond.clone());
 	yui_ibc.ibc_transfer_facets = ibc_transfer_facets.clone();
+
+	let fee_collector = match fee_collector {
+		Some(fee_collector) => fee_collector,
+		None => {
+			let project_output_apps = compile_yui(&yui_solidity_path, "contracts/apps");
+			let construct =
+				(ibc_transfer_diamond.clone().address(), ibc_transfer_diamond.clone().address());
+			let fee_collector =
+				deploy_contract("FeeCollector", &[&project_output_apps], construct, client.clone())
+					.await;
+			fee_collector.address()
+		},
+	};
 	let method = yui_ibc.method_diamond::<_, ()>(
 		"init",
 		(
@@ -1466,7 +1480,7 @@ pub async fn deploy_transfer_module<M: Middleware, S: Signer>(
 	yui_ibc.add_relayer(client.address()).await;
 	yui_ibc.bind_port("transfer", ibc_transfer_diamond.address()).await;
 
-	Ok((ibc_transfer_diamond, ibc_transfer_facets, bank_diamond, bank_facets))
+	Ok((ibc_transfer_diamond, ibc_transfer_facets, bank_diamond, bank_facets, fee_collector))
 }
 
 pub fn handle_gas_usage(receipt: &TransactionReceipt) {
@@ -1733,10 +1747,10 @@ pub fn redecode_proof(
 			.unwrap()
 			.into();
 	let result = [
-		hex!("0000000000000000000000000000000000000000000000000000000000000020").to_vec(), // indicates an offset to the start of the data part
-		MerkleProofData::from(merkle_proof).encode(),
-	]
-	.concat();
+        hex!("0000000000000000000000000000000000000000000000000000000000000020").to_vec(), // indicates an offset to the start of the data part
+        MerkleProofData::from(merkle_proof).encode(),
+    ]
+        .concat();
 	Ok(CommitmentProofBytes::try_from(result).unwrap())
 }
 

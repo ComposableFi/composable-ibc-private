@@ -130,7 +130,7 @@ const UPDATE_CLIENT_EVENT: &str = "update_client";
 const UPDATE_CLIENT_PROPOSAL_EVENT: &str = "update_client_proposal";
 const CLIENT_MISBEHAVIOUR_EVENT: &str = "client_misbehaviour";
 const UPGRADE_CLIENT_EVENT: &str = "upgrade_client";
-const PUSH_WASM_CODE_EVENT: &str = "push_wasm_code";
+const PUSH_WASM_CODE_EVENT: &str = "store_wasm_code";
 /// Connection event types
 const CONNECTION_INIT_EVENT: &str = "connection_open_init";
 const CONNECTION_TRY_EVENT: &str = "connection_open_try";

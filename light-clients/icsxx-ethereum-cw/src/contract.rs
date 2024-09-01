@@ -18,9 +18,9 @@ use crate::{
 	error::ContractError,
 	log,
 	msg::{
-		CheckForMisbehaviourMsg, CheckSubstituteAndUpdateStateMsg, ContractResult, ExecuteMsg,
-		ExportMetadataMsg, InstantiateMsg, QueryMsg, QueryResponse, StatusMsg, UpdateStateMsg,
-		UpdateStateOnMisbehaviourMsg, VerifyClientMessage, VerifyMembershipMsg,
+		CheckForMisbehaviourMsg, CheckSubstituteAndUpdateStateMsg, ContractResult,
+		ExportMetadataMsg, QueryMsg, QueryResponse, StatusMsg, SudoMsg as ExecuteMsg,
+		UpdateStateMsg, UpdateStateOnMisbehaviourMsg, VerifyClientMessage, VerifyMembershipMsg,
 		VerifyNonMembershipMsg, VerifyUpgradeAndUpdateStateMsg,
 	},
 	state::get_client_state,
@@ -49,7 +49,10 @@ use icsxx_ethereum::{
 // use light_client_common::{verify_membership, verify_non_membership};
 use crate::{migrate::MigrateMsg, state::get_consensus_state};
 use ibc::timestamp::Timestamp;
-use icsxx_ethereum::verify::{verify_ibc_proof, Verified};
+use icsxx_ethereum::{
+	client_message::{ClientMessage, Misbehaviour},
+	verify::{verify_ibc_proof, Verified},
+};
 use std::{collections::BTreeSet, str::FromStr};
 
 /*
@@ -75,23 +78,47 @@ pub const CONSENSUS_STATES_HEIGHTS: Map<Bytes, BTreeSet<Height>> =
 #[derive(Clone, Copy, Debug, PartialEq, Default, Eq)]
 pub struct HostFunctions;
 
+use ics08_wasm::instantiate::InstantiateMessage;
+
+use tendermint_proto::Protobuf;
+
 #[cfg_attr(not(feature = "library"), entry_point)]
 pub fn instantiate(
-	_deps: DepsMut,
-	_env: Env,
+	deps: DepsMut,
+	env: Env,
 	_info: MessageInfo,
-	_msg: InstantiateMsg,
+	_msg: InstantiateMessage,
 ) -> Result<Response, ContractError> {
+	//validate the client state and consensus state
+	let client_state =
+		Context::<HostFunctions>::decode_client_state_for_isntantiate(&_msg.client_state)
+			.map_err(|e| ContractError::Client(e.to_string()))?;
+
+	let height = client_state.latest_height();
+
+	let consensus_state =
+		Context::<HostFunctions>::decode_consensus_state_for_instantiation(&_msg.consensus_state)
+			.map_err(|e| ContractError::Client(e.to_string()))?;
+
+	let client_id = ClientId::from_str("08-wasm-0").expect("client id is valid");
+	let client = EthereumClient::<HostFunctions>::default();
+	let mut ctx = Context::<HostFunctions>::new(deps, env);
+
+	let consensus_state_update = ConsensusUpdateResult::Single(consensus_state);
+
+	let _ = store_client_and_consensus_states_with_checksum(
+		&mut ctx,
+		client_id.clone(),
+		client_state,
+		consensys_state_update,
+		_msg.checksum,
+	)?;
+
 	Ok(Response::default())
 }
 
 #[cfg_attr(not(feature = "library"), entry_point)]
-pub fn execute(
-	deps: DepsMut,
-	env: Env,
-	_info: MessageInfo,
-	msg: ExecuteMsg,
-) -> Result<Response, ContractError> {
+pub fn sudo(deps: DepsMut, env: Env, msg: ExecuteMsg) -> Result<Response, ContractError> {
 	let client = EthereumClient::<HostFunctions>::default();
 	let mut ctx = Context::<HostFunctions>::new(deps, env);
 	let client_id = ClientId::from_str("08-wasm-0").expect("client id is valid");
@@ -135,6 +162,7 @@ fn process_message(
 				ContractError::Client(e.to_string())
 			})?;
 			ensure!(verified == Verified::Yes, "failed to verify membership proof");
+			log!(ctx, "Membership proof verified for revision {}", msg.height);
 			Ok(()).map(|_| to_binary(&ContractResult::success()))
 		},
 		ExecuteMsg::VerifyNonMembership(msg) => {
@@ -157,26 +185,8 @@ fn process_message(
 				ContractError::Client(e.to_string())
 			})?;
 			ensure!(verified == Verified::Yes, "failed to verify non membership proof");
+			log!(ctx, "Non-membership proof verified for revision {}", msg.height);
 			Ok(()).map(|_| to_binary(&ContractResult::success()))
-		},
-		ExecuteMsg::VerifyClientMessage(msg) => {
-			let client_state =
-				ctx.client_state(&client_id).map_err(|e| ContractError::Client(e.to_string()))?;
-			let msg = VerifyClientMessage::try_from(msg)?;
-
-			client
-				.verify_client_message(ctx, client_id, client_state, msg.client_message)
-				.map_err(|e| ContractError::Client(format!("{e:?}")))
-				.map(|_| to_binary(&ContractResult::success()))
-		},
-		ExecuteMsg::CheckForMisbehaviour(msg) => {
-			let client_state =
-				ctx.client_state(&client_id).map_err(|e| ContractError::Client(e.to_string()))?;
-			let msg = CheckForMisbehaviourMsg::try_from(msg)?;
-			client
-				.check_for_misbehaviour(ctx, client_id, client_state, msg.client_message)
-				.map_err(|e| ContractError::Client(e.to_string()))
-				.map(|result| to_binary(&ContractResult::success().misbehaviour(result)))
 		},
 		ExecuteMsg::UpdateStateOnMisbehaviour(msg_raw) => {
 			let client_state =
@@ -200,17 +210,29 @@ fn process_message(
 				.update_state(ctx, client_id.clone(), client_state, msg.client_message)
 				.map_err(|e| ContractError::Client(e.to_string()))
 				.and_then(|(cs, cu)| {
-					store_client_and_consensus_states(ctx, client_id.clone(), cs, cu)
+					let mut heights = vec![];
+					let height = cs.latest_height();
+					match cu.clone() {
+						ConsensusUpdateResult::Single(cs) => {
+							heights.push(height);
+						},
+						ConsensusUpdateResult::Batch(css) =>
+							for (height, cs) in css {
+								heights.push(height);
+							},
+					}
+					store_client_and_consensus_states(ctx, client_id.clone(), cs, cu);
+					Ok(()).map(|_| to_binary(&ContractResult::success().heights(heights)))
 				})
 		},
-		ExecuteMsg::CheckSubstituteAndUpdateState(msg) => {
+		ExecuteMsg::MigrateClientStore(msg) => {
 			let _msg = CheckSubstituteAndUpdateStateMsg::try_from(msg)?;
 			// manually load both states from the combined storage using the appropriate prefixes
 			let old_client_state = ctx
-				.client_state_prefixed(SUBJECT_PREFIX)
+				.client_state_prefixed(SUBJECT_PREFIX.as_bytes())
 				.map_err(|e| ContractError::Client(e.to_string()))?;
 			let substitute_client_state = ctx
-				.client_state_prefixed(SUBSTITUTE_PREFIX)
+				.client_state_prefixed(SUBSTITUTE_PREFIX.as_bytes())
 				.map_err(|e| ContractError::Client(e.to_string()))?;
 			if old_client_state.ibc_core_address != substitute_client_state.ibc_core_address ||
 				old_client_state.next_upgrade_id != substitute_client_state.next_upgrade_id
@@ -222,11 +244,11 @@ fn process_message(
 			let height = substitute_client_state.latest_height();
 			// consensus state should be replaced as well
 			let substitute_consensus_state =
-				ctx.consensus_state_prefixed(height, SUBSTITUTE_PREFIX)?;
-			ctx.store_consensus_state_prefixed(height, substitute_consensus_state, SUBJECT_PREFIX);
-			ctx.store_client_state_prefixed(substitute_client_state, SUBJECT_PREFIX)
+				ctx.consensus_state_prefixed(height, SUBSTITUTE_PREFIX.as_bytes())?;
+			ctx.store_consensus_state_prefixed(height, substitute_consensus_state, SUBJECT_PREFIX.as_bytes());
+			ctx.store_client_state_prefixed(substitute_client_state, SUBJECT_PREFIX.as_bytes())
 				.map_err(|e| ContractError::Client(e.to_string()))?;
-
+			log!(ctx, "Migrated client store for client {client_id} at height {height}");
 			Ok(()).map(|_| to_binary(&ContractResult::success()))
 		},
 		ExecuteMsg::VerifyUpgradeAndUpdateState(msg) => {
@@ -255,21 +277,20 @@ fn process_message(
 
 #[cfg_attr(not(feature = "library"), entry_point)]
 pub fn query(deps: Deps, env: Env, msg: QueryMsg) -> StdResult<Binary> {
-	let _client_id = ClientId::from_str("08-wasm-0").expect("client id is valid");
+	let client_id = ClientId::from_str("08-wasm-0").expect("client id is valid");
 	match msg {
 		QueryMsg::ClientTypeMsg(_) => unimplemented!("ClientTypeMsg"),
 		QueryMsg::GetLatestHeightsMsg(_) => unimplemented!("GetLatestHeightsMsg"),
 		QueryMsg::ExportMetadata(ExportMetadataMsg {}) =>
-			to_binary(&QueryResponse::genesis_metadata(None)),
+			to_binary(&QueryResponse::success().genesis_metadata(None)),
 		QueryMsg::Status(StatusMsg {}) => {
-			let client_id = ClientId::from_str("00-unknown-0").unwrap();
 			let client_state = match get_client_state::<HostFunctions>(client_id.clone(), deps) {
 				Ok(client_state) => client_state,
-				Err(_) => return to_binary(&QueryResponse::status("Unknown".to_string())),
+				Err(_) => return to_binary(&QueryResponse::success().status("Unknown".to_string())),
 			};
 
 			if client_state.frozen_height().is_some() {
-				to_binary(&QueryResponse::status("Frozen".to_string()))
+				to_binary(&QueryResponse::success().status("Frozen".to_string()))
 			} else {
 				let height = client_state.latest_height();
 
@@ -292,7 +313,9 @@ pub fn query(deps: Deps, env: Env, msg: QueryMsg) -> StdResult<Binary> {
 											"Failed to load consensus state for client {client_id} at height {height}"
 										))
 									})();
-									return to_binary(&QueryResponse::status("Expired".to_string()))
+									return to_binary(
+										&QueryResponse::success().status("Expired".to_string()),
+									)
 								},
 							};
 
@@ -300,7 +323,7 @@ pub fn query(deps: Deps, env: Env, msg: QueryMsg) -> StdResult<Binary> {
 						},
 					};
 
-				let host_timestamp =
+				let mut host_timestamp =
 					Timestamp::from_nanoseconds(env.block.time.nanos()).expect("invalid timestamp");
 
 				let Some(duration_since_last_update) =
@@ -308,17 +331,52 @@ pub fn query(deps: Deps, env: Env, msg: QueryMsg) -> StdResult<Binary> {
 				else {
 					(|| {
 						deps.api.debug(&format!(
-							"Failed to calculate duration since last update for client {client_id} at height {height}"
+							"Failed to calculate duration since last update for client {client_id} at height {height}, last_update_time: {last_update_time}, host_timestamp: {host_timestamp}",
 						))
 					})();
-					return to_binary(&QueryResponse::status("Expired".to_string()))
+					return to_binary(&QueryResponse::success().status("Expired".to_string()))
 				};
 				if client_state.expired(duration_since_last_update) {
-					to_binary(&QueryResponse::status("Expired".to_string()))
+					(|| {
+						deps.api
+							.debug(&format!("Client {client_id} is expired at height {height}",))
+					})();
+					to_binary(&QueryResponse::success().status("Expired".to_string()))
 				} else {
-					to_binary(&QueryResponse::status("Active".to_string()))
+					to_binary(&QueryResponse::success().status("Active".to_string()))
 				}
 			}
+		},
+		QueryMsg::CheckForMisbehaviour(msg) => {
+			let client = EthereumClient::<HostFunctions>::default();
+			let client_state = get_client_state::<HostFunctions>(client_id.clone(), deps)
+				.map_err(|e| ContractError::Client(e.to_string()))?;
+			let msg = CheckForMisbehaviourMsg::try_from(msg)?;
+			check_for_misbehaviour(msg.client_message)
+				.map_err(|e| ContractError::Client("failed to check for misbehaviour".to_string()))
+				.map(|result| to_binary(&ContractResult::success().misbehaviour(result)))?
+		},
+		QueryMsg::TimestampAtHeight(msg) => {
+			let client_id = ClientId::from_str("08-wasm-0")
+				.expect("TimestampAtHeight. client id 00-unknown-0 is valid");
+
+			let consensus_state =
+				get_consensus_state::<HostFunctions>(client_id.clone(), msg.height, deps)
+					.map_err(|e| ContractError::Client(e.to_string()))?;
+			let ret = &QueryResponse::success()
+				.timestamp(consensus_state.timestamp.unix_timestamp_nanos().unsigned_abs() as u64);
+			to_binary(ret)
+		},
+		QueryMsg::VerifyClientMessage(msg) => {
+			let client_id = ClientId::from_str("08-wasm-0").expect("client id is valid");
+			let client = EthereumClient::<HostFunctions>::default();
+			let client_state = get_client_state::<HostFunctions>(client_id.clone(), deps)
+				.map_err(|e| ContractError::Client(e.to_string()))?;
+			let msg = VerifyClientMessage::try_from(msg)?;
+
+			verify_client_message(msg.client_message)
+				.map_err(|e| ContractError::Client(format!("{e:?}")))
+				.map(|_| to_binary(&ContractResult::success()))?
 		},
 	}
 }
@@ -333,6 +391,7 @@ where
 	H: Clone + Eq + Send + Sync + Debug + Default + 'static,
 {
 	let height = client_state.latest_height();
+	log!(ctx, "store_client_and_consensus_states Storing consensus state: {:?}", height);
 	let consensus_states = match consensus_update {
 		ConsensusUpdateResult::Single(cs) => {
 			vec![(height, cs)]
@@ -355,5 +414,66 @@ where
 	ctx.store_update_height(client_id.clone(), height, ctx.host_height())
 		.map_err(|e| ContractError::Client(e.to_string()))?;
 
+	log!(ctx, "Stored client and consensus states for client {client_id} at height {height}");
 	Ok(to_binary(&ContractResult::success()))
+}
+
+fn store_client_and_consensus_states_with_checksum<H>(
+	ctx: &mut Context<H>,
+	client_id: ClientId,
+	client_state: ClientState<H>,
+	consensus_update: ConsensusUpdateResult<Context<H>>,
+	checksum: Vec<u8>,
+) -> Result<StdResult<Binary>, ContractError>
+where
+	H: Clone + Eq + Send + Sync + Debug + Default + 'static,
+{
+	let height = client_state.latest_height();
+	log!(
+		ctx,
+		"store_client_and_consensus_states_with_checksum. Storing consensus state: {:?}",
+		height
+	);
+	let consensus_states = match consensus_update {
+		ConsensusUpdateResult::Single(cs) => {
+			vec![(height, cs)]
+		},
+		ConsensusUpdateResult::Batch(css) => css,
+	};
+
+	for (height, cs) in consensus_states {
+		log!(ctx, "Storing consensus state: {:?}", height);
+		ctx.store_consensus_state(client_id.clone(), height, cs)
+			.map_err(|e| ContractError::Client(e.to_string()))?;
+	}
+
+	log!(ctx, "Storing client state with height: {:?}", height);
+	ctx.store_client_state_with_checksum(client_id.clone(), client_state, checksum)
+		.map_err(|e| ContractError::Client(e.to_string()))?;
+
+	ctx.store_update_time(client_id.clone(), height, ctx.host_timestamp())
+		.map_err(|e| ContractError::Client(e.to_string()))?;
+	ctx.store_update_height(client_id.clone(), height, ctx.host_height())
+		.map_err(|e| ContractError::Client(e.to_string()))?;
+
+	Ok(to_binary(&ContractResult::success()))
+}
+
+fn verify_client_message(client_message: ClientMessage) -> Result<(), ()> {
+	match client_message {
+		ClientMessage::Header(_header) => {
+			// verification is done in the `update_state` function
+		},
+		ClientMessage::Misbehaviour(Misbehaviour { never }) => match never {},
+	}
+
+	Ok(())
+}
+
+fn check_for_misbehaviour(client_message: ClientMessage) -> Result<bool, ()> {
+	if matches!(client_message, ClientMessage::Misbehaviour(_)) {
+		return Ok(true)
+	}
+
+	Ok(false)
 }

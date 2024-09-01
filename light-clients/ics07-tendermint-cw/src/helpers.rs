@@ -171,14 +171,12 @@ pub fn verify_upgrade_and_update_state<H: HostFunctionsProvider + 'static>(
 pub fn check_substitute_and_update_state<H: HostFunctionsProvider + 'static>(
 	ctx: &mut Context<H>,
 ) -> Result<(ClientState<H>, ConsensusState), Ics02Error> {
-	let mut subject_client_state =
-		ctx.client_state_prefixed(SUBJECT_PREFIX.as_bytes()).map_err(|_| {
-			Ics02Error::implementation_specific("subject client state not found".to_string())
-		})?;
-	let substitute_client_state =
-		ctx.client_state_prefixed(SUBSTITUTE_PREFIX.as_bytes()).map_err(|_| {
-			Ics02Error::implementation_specific("substitute client state not found".to_string())
-		})?;
+	let mut subject_client_state = ctx.client_state_prefixed(SUBJECT_PREFIX.as_bytes()).map_err(|_| {
+		Ics02Error::implementation_specific("subject client state not found".to_string())
+	})?;
+	let substitute_client_state = ctx.client_state_prefixed(SUBSTITUTE_PREFIX.as_bytes()).map_err(|_| {
+		Ics02Error::implementation_specific("substitute client state not found".to_string())
+	})?;
 
 	if subject_client_state.trust_level != substitute_client_state.trust_level ||
 		subject_client_state.unbonding_period != substitute_client_state.unbonding_period ||
@@ -190,9 +188,8 @@ pub fn check_substitute_and_update_state<H: HostFunctionsProvider + 'static>(
 	}
 
 	let height = substitute_client_state.latest_height();
-	let substitute_consensus_state = ctx
-		.consensus_state_prefixed(height, SUBSTITUTE_PREFIX.as_bytes())
-		.map_err(|_| {
+	let substitute_consensus_state =
+		ctx.consensus_state_prefixed(height, SUBSTITUTE_PREFIX.as_bytes()).map_err(|_| {
 			Ics02Error::implementation_specific("substitute consensus state not found".to_string())
 		})?;
 

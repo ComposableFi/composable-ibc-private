@@ -167,6 +167,7 @@ pub struct EthereumClientConfig {
 	/// Common client config
 	#[serde(flatten)]
 	pub common: CommonClientConfig,
+	pub fee_collector_address: Option<Address>,
 }
 
 impl Debug for EthereumClientConfig {

@@ -84,15 +84,15 @@ impl<H: Clone> ClientState<H> {
 	pub fn to_any(&self) -> Any {
 		Any {
 			type_url: ETHEREUM_CLIENT_STATE_TYPE_URL.to_string(),
-			value: self.encode_vec().unwrap(),
+			value: self.clone().encode_vec(),
 		}
 	}
 }
 
 impl<H> ClientState<H> {
 	pub fn latest_height(&self) -> Height {
-		Height::new(0, self.latest_height.into())
 		// Height::new(self.inner.latest_finalized_epoch.into(), self.latest_height.into())
+		Height::new(self.inner.latest_finalized_epoch.into(), self.latest_height.into())
 	}
 
 	pub fn chain_id(&self) -> ChainId {
@@ -197,7 +197,7 @@ where
 	}
 
 	fn encode_to_vec(&self) -> Result<Vec<u8>, tendermint_proto::Error> {
-		self.encode_vec()
+		Ok(self.clone().encode_vec())
 	}
 }
 

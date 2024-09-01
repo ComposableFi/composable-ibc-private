@@ -45,8 +45,8 @@ sp-std = { git = "https://github.com/paritytech/substrate", branch = "polkadot-v
 sp-trie = { git = "https://github.com/paritytech/substrate", branch = "polkadot-v0.9.43", default-features = false }
 # ibc
 ibc-proto = { path = "../../ibc/proto", default-features = false }
-tendermint = { git = "https://github.com/informalsystems/tendermint-rs", rev = "bcc0b377812b8e53a02dff156988569c5b3c81a2", default-features = false }       # cannot be defined as optional in workspace
-tendermint-proto = { git = "https://github.com/informalsystems/tendermint-rs", rev = "bcc0b377812b8e53a02dff156988569c5b3c81a2", default-features = false }
+tendermint = { git = "https://github.com/informalsystems/tendermint-rs", rev = "4d81b67c28510db7d2d99ed62ebfa9fdf0e02141", default-features = false }       # cannot be defined as optional in workspace
+tendermint-proto = { git = "https://github.com/informalsystems/tendermint-rs", rev = "4d81b67c28510db7d2d99ed62ebfa9fdf0e02141", default-features = false }
 ics23 = { git = "https://github.com/cosmos/ics23", rev = "74ce807b7be39a7e0afb4e2efb8e28a57965f57b", default-features = false }
 
 grandpa-client-primitives = { package = "grandpa-light-client-primitives", path = "../../algorithms/grandpa/primitives", default-features = false }
@@ -64,7 +64,7 @@ ibc-primitives = { path = "primitives", default-features = false }
 
 # optional
 hex-literal = { version = "0.3.4", default-features = false, optional = true }
-prost = { version = "0.12", default-features = false }
+prost = { version = "0.11", default-features = false }
 frame-benchmarking = { git = "https://github.com/paritytech/substrate", branch = "polkadot-v0.9.43", default-features = false, optional = true }
 pallet-ibc-ping = { path = "ping", default-features = false, optional = true }
 pallet-timestamp = { git = "https://github.com/paritytech/substrate", branch = "polkadot-v0.9.43", default-features = false }
@@ -96,7 +96,7 @@ default-features = false
 
 [dependencies.tendermint-light-client-verifier]
 git = "https://github.com/informalsystems/tendermint-rs"
-rev = "bcc0b377812b8e53a02dff156988569c5b3c81a2"
+rev = "4d81b67c28510db7d2d99ed62ebfa9fdf0e02141"
 default-features = false
 
 [dev-dependencies]
@@ -110,10 +110,10 @@ pallet-membership = { git = "https://github.com/paritytech/substrate", branch = 
 frame-support = { git = "https://github.com/paritytech/substrate", branch = "polkadot-v0.9.43" }
 sp-consensus-slots = { git = "https://github.com/paritytech/substrate", branch = "polkadot-v0.9.43" }
 sp-consensus-aura = { git = "https://github.com/paritytech/substrate", branch = "polkadot-v0.9.43" }
-prost = { version = "0.12" }
+prost = { version = "0.11" }
 #simple-iavl = { path = "simple-iavl" }
 sp-keyring = { git = "https://github.com/paritytech/substrate", branch = "polkadot-v0.9.43" }
-tendermint = { git = "https://github.com/informalsystems/tendermint-rs", rev = "bcc0b377812b8e53a02dff156988569c5b3c81a2", default-features = false }
+tendermint = { git = "https://github.com/informalsystems/tendermint-rs", rev = "4d81b67c28510db7d2d99ed62ebfa9fdf0e02141", default-features = false }
 pallet-ibc-ping = { path = "ping", default-features = false }
 sp-keystore = { git = "https://github.com/paritytech/substrate", branch = "polkadot-v0.9.43" }
 env_logger = "0.10.0"

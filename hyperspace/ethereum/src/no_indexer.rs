@@ -148,7 +148,10 @@ impl EthereumClient {
 						ClientError::Other(format!("failed to get transaction: {}", err))
 					})?
 					.ok_or_else(|| {
-						ClientError::Other(format!("transaction not found: {}", tx_hash))
+						ClientError::Other(format!(
+							"query_client_state_exact_token. transaction not found : {}",
+							tx_hash
+						))
 					})?;
 				let Token::Array(batch_calldata) =
 					batch_func
@@ -232,7 +235,10 @@ impl EthereumClient {
 						ClientError::Other(format!("failed to get transaction: {}", err))
 					})?
 					.ok_or_else(|| {
-						ClientError::Other(format!("transaction not found: {}", tx_hash))
+						ClientError::Other(format!(
+							"query_client_state_exact_token. transaction not found : {}",
+							tx_hash
+						))
 					})?;
 
 				let Token::Array(batch_calldata) =
@@ -519,7 +525,10 @@ impl IbcProvider for EthereumClient {
 				let func = self.yui.function("updateClient")?;
 				let tx =
 					self.client().get_transaction(tx_hash).await.unwrap().ok_or_else(|| {
-						ClientError::Other(format!("transaction not found: {}", tx_hash))
+						ClientError::Other(format!(
+							"query_client_consensus. transaction not found : {}",
+							tx_hash
+						))
 					})?;
 				let Token::Array(batch_calldata) =
 					batch_func.decode_input(&tx.input[4..])?.pop().unwrap()
@@ -586,12 +595,12 @@ impl IbcProvider for EthereumClient {
 
 		let tx_hash = log.transaction_hash.expect("tx hash should exist");
 		let func = self.yui.function("createClient")?;
-		let tx = self
-			.client()
-			.get_transaction(tx_hash)
-			.await
-			.unwrap()
-			.ok_or_else(|| ClientError::Other(format!("transaction not found: {}", tx_hash)))?;
+		let tx = self.client().get_transaction(tx_hash).await.unwrap().ok_or_else(|| {
+			ClientError::Other(format!(
+				"query_client_consensus. transaction not found: {}",
+				tx_hash
+			))
+		})?;
 
 		let Token::Array(batch_calldata) = batch_func.decode_input(&tx.input[4..])?.pop().unwrap()
 		else {
@@ -664,7 +673,10 @@ impl IbcProvider for EthereumClient {
 						ClientError::Other(format!("failed to get transaction: {}", err))
 					})?
 					.ok_or_else(|| {
-						ClientError::Other(format!("transaction not found: {}", tx_hash))
+						ClientError::Other(format!(
+							"query_client_state. transaction not found : {}",
+							tx_hash
+						))
 					})?;
 				let Token::Array(batch_calldata) =
 					batch_func
@@ -747,7 +759,10 @@ impl IbcProvider for EthereumClient {
 						ClientError::Other(format!("failed to get transaction: {}", err))
 					})?
 					.ok_or_else(|| {
-						ClientError::Other(format!("transaction not found: {}", tx_hash))
+						ClientError::Other(format!(
+							"transaction not found query_client_state: {}",
+							tx_hash
+						))
 					})?;
 
 				let Token::Array(batch_calldata) =

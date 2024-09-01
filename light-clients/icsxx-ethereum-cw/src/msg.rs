@@ -26,7 +26,7 @@ use ibc::{
 };
 use ibc_proto::{google::protobuf::Any, ibc::core::client::v1::Height as HeightRaw};
 use ics08_wasm::{
-	client_message::Header as WasmHeader, client_state::ClientState as WasmClientState,
+	client_message::ClientMessage as WasmHeader, client_state::ClientState as WasmClientState,
 	consensus_state::ConsensusState as WasmConsensusState,
 };
 use icsxx_ethereum::{
@@ -57,18 +57,46 @@ pub struct GenesisMetadata {
 
 #[cw_serde]
 pub struct QueryResponse {
-	pub status: String,
+	pub is_valid: bool,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	pub status: Option<String>,
 	#[serde(skip_serializing_if = "Option::is_none")]
 	pub genesis_metadata: Option<Vec<GenesisMetadata>>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	pub found_misbehaviour: Option<bool>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	pub timestamp: Option<u64>,
 }
 
 impl QueryResponse {
-	pub fn status(status: String) -> Self {
-		Self { status, genesis_metadata: None }
+	pub fn success() -> Self {
+		Self {
+			is_valid: true,
+			status: None,
+			genesis_metadata: None,
+			found_misbehaviour: None,
+			timestamp: None,
+		}
 	}
 
-	pub fn genesis_metadata(genesis_metadata: Option<Vec<GenesisMetadata>>) -> Self {
-		Self { status: "".to_string(), genesis_metadata }
+	pub fn status(mut self, status: String) -> Self {
+		self.status = Some(status);
+		self
+	}
+
+	pub fn genesis_metadata(mut self, genesis_metadata: Option<Vec<GenesisMetadata>>) -> Self {
+		self.genesis_metadata = genesis_metadata;
+		self
+	}
+
+	pub fn misbehaviour(mut self, found_misbehavior: bool) -> Self {
+		self.found_misbehaviour = Some(found_misbehavior);
+		self
+	}
+
+	pub fn timestamp(mut self, timestamp: u64) -> Self {
+		self.timestamp = Some(timestamp);
+		self
 	}
 }
 
@@ -79,15 +107,17 @@ pub struct ContractResult {
 	#[serde(skip_serializing_if = "Option::is_none")]
 	pub data: Option<Vec<u8>>,
 	pub found_misbehaviour: bool,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	pub heights: Option<Vec<Height>>,
 }
 
 impl ContractResult {
 	pub fn success() -> Self {
-		Self { is_valid: true, error_msg: "".to_string(), data: None, found_misbehaviour: false }
+		Self { is_valid: true, error_msg: "".to_string(), data: None, found_misbehaviour: false, heights: None }
 	}
 
 	pub fn error(msg: String) -> Self {
-		Self { is_valid: false, error_msg: msg, data: None, found_misbehaviour: false }
+		Self { is_valid: false, error_msg: msg, data: None, found_misbehaviour: false, heights: None }
 	}
 
 	pub fn misbehaviour(mut self, found: bool) -> Self {
@@ -97,6 +127,11 @@ impl ContractResult {
 
 	pub fn data(mut self, data: Vec<u8>) -> Self {
 		self.data = Some(data);
+		self
+	}
+
+	pub fn heights(mut self, heights: Vec<Height>) -> Self {
+		self.heights = Some(heights);
 		self
 	}
 }
@@ -110,26 +145,29 @@ pub struct ClientStateCallResponse {
 }
 
 #[cw_serde]
-pub struct InstantiateMsg {}
-
-#[cw_serde]
-pub enum ExecuteMsg {
-	VerifyMembership(VerifyMembershipMsgRaw),
-	VerifyNonMembership(VerifyNonMembershipMsgRaw),
-	VerifyClientMessage(VerifyClientMessageRaw),
-	CheckForMisbehaviour(CheckForMisbehaviourMsgRaw),
+pub enum SudoMsg {
+	MigrateClientStore(MigrateClientStoreMsg),
 	UpdateStateOnMisbehaviour(UpdateStateOnMisbehaviourMsgRaw),
 	UpdateState(UpdateStateMsgRaw),
-	CheckSubstituteAndUpdateState(CheckSubstituteAndUpdateStateMsgRaw),
+	VerifyMembership(VerifyMembershipMsgRaw),
+	VerifyNonMembership(VerifyNonMembershipMsgRaw),
 	VerifyUpgradeAndUpdateState(VerifyUpgradeAndUpdateStateMsgRaw),
 }
 
 #[cw_serde]
 pub enum QueryMsg {
+	CheckForMisbehaviour(CheckForMisbehaviourMsgRaw),
 	ClientTypeMsg(ClientTypeMsg),
 	GetLatestHeightsMsg(GetLatestHeightsMsg),
 	ExportMetadata(ExportMetadataMsg),
 	Status(StatusMsg),
+	TimestampAtHeight(TimestampAtHeightMsg),
+	VerifyClientMessage(VerifyClientMessageRaw),
+}
+
+#[cw_serde]
+pub struct TimestampAtHeightMsg {
+	pub height: Height,
 }
 
 #[cw_serde]
@@ -191,6 +229,9 @@ impl TryFrom<VerifyMembershipMsgRaw> for VerifyMembershipMsg {
 }
 
 #[cw_serde]
+pub struct MigrateClientStoreMsg {}
+
+#[cw_serde]
 pub struct VerifyNonMembershipMsgRaw {
 	#[schemars(with = "String")]
 	#[serde(with = "Base64", default)]
@@ -236,7 +277,9 @@ pub enum ClientMessageRaw {
 
 #[cw_serde]
 pub struct VerifyClientMessageRaw {
-	pub client_message: ClientMessageRaw,
+	#[schemars(with = "String")]
+	#[serde(with = "Base64", default)]
+	pub client_message: Bytes,
 }
 
 pub struct VerifyClientMessage {
@@ -247,7 +290,7 @@ impl TryFrom<VerifyClientMessageRaw> for VerifyClientMessage {
 	type Error = ContractError;
 
 	fn try_from(raw: VerifyClientMessageRaw) -> Result<Self, Self::Error> {
-		let client_message = Self::decode_client_message(raw.client_message)?;
+		let client_message = Self::decode_client_message_raw(raw.client_message)?;
 		Ok(Self { client_message })
 	}
 }
@@ -266,22 +309,34 @@ impl VerifyClientMessage {
 		};
 		Ok(client_message)
 	}
-}
 
-#[cw_serde]
-pub struct CheckForMisbehaviourMsgRaw {
-	pub client_message: ClientMessageRaw,
+	fn decode_client_message_raw(raw: Bytes) -> Result<ClientMessage, ContractError> {
+		let any = Any::decode(&mut raw.as_slice())?;
+		let client_message = match &*any.type_url {
+			ETHEREUM_HEADER_TYPE_URL => ClientMessage::Header(Header::decode_vec(&any.value)?),
+			ETHEREUM_MISBEHAVIOUR_TYPE_URL =>
+				ClientMessage::Misbehaviour(Misbehaviour::decode_vec(&any.value)?),
+			_ => return Err(ContractError::Client("unknown client message type".to_string())),
+		};
+		Ok(client_message)
+	}
 }
 
 pub struct CheckForMisbehaviourMsg {
 	pub client_message: ClientMessage,
+}
+#[cw_serde]
+pub struct CheckForMisbehaviourMsgRaw {
+	#[schemars(with = "String")]
+	#[serde(with = "Base64", default)]
+	pub client_message: Bytes,
 }
 
 impl TryFrom<CheckForMisbehaviourMsgRaw> for CheckForMisbehaviourMsg {
 	type Error = ContractError;
 
 	fn try_from(raw: CheckForMisbehaviourMsgRaw) -> Result<Self, Self::Error> {
-		let client_message = VerifyClientMessage::decode_client_message(raw.client_message)?;
+		let client_message = VerifyClientMessage::decode_client_message_raw(raw.client_message)?;
 		Ok(Self { client_message })
 	}
 }
@@ -306,8 +361,9 @@ impl TryFrom<UpdateStateOnMisbehaviourMsgRaw> for UpdateStateOnMisbehaviourMsg {
 
 #[cw_serde]
 pub struct UpdateStateMsgRaw {
-	// pub client_state: WasmClientState<FakeInner, FakeInner, FakeInner>,
-	pub client_message: ClientMessageRaw,
+	#[schemars(with = "String")]
+	#[serde(with = "Base64", default)]
+	pub client_message: Bytes,
 }
 
 pub struct UpdateStateMsg {
@@ -318,7 +374,7 @@ impl TryFrom<UpdateStateMsgRaw> for UpdateStateMsg {
 	type Error = ContractError;
 
 	fn try_from(raw: UpdateStateMsgRaw) -> Result<Self, Self::Error> {
-		let client_message = VerifyClientMessage::decode_client_message(raw.client_message)?;
+		let client_message = VerifyClientMessage::decode_client_message_raw(raw.client_message)?;
 		Ok(Self { client_message })
 	}
 }
@@ -334,6 +390,14 @@ impl TryFrom<CheckSubstituteAndUpdateStateMsgRaw> for CheckSubstituteAndUpdateSt
 	fn try_from(
 		CheckSubstituteAndUpdateStateMsgRaw {}: CheckSubstituteAndUpdateStateMsgRaw,
 	) -> Result<Self, Self::Error> {
+		Ok(Self {})
+	}
+}
+
+impl TryFrom<MigrateClientStoreMsg> for CheckSubstituteAndUpdateStateMsg {
+	type Error = ContractError;
+
+	fn try_from(MigrateClientStoreMsg {}: MigrateClientStoreMsg) -> Result<Self, Self::Error> {
 		Ok(Self {})
 	}
 }

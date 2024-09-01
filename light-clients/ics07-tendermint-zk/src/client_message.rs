@@ -26,7 +26,7 @@ pub enum ZkClientMessage {
 
 impl ics02_client::client_message::ClientMessage for ZkClientMessage {
 	fn encode_to_vec(&self) -> Result<Vec<u8>, tendermint_proto::Error> {
-		self.encode_vec()
+		Ok(self.clone().encode_vec())
 	}
 }
 
@@ -131,14 +131,10 @@ impl TryFrom<Any> for ZkClientMessage {
 impl From<ZkClientMessage> for Any {
 	fn from(msg: ZkClientMessage) -> Self {
 		match msg {
-			ZkClientMessage::Header(header) => Any {
-				value: header.encode_vec().expect("failed to encode ClientMessage.header"),
-				type_url: TENDERMINT_HEADER_TYPE_URL.to_string(),
-			},
+			ZkClientMessage::Header(header) =>
+				Any { value: header.encode_vec(), type_url: TENDERMINT_HEADER_TYPE_URL.to_string() },
 			ZkClientMessage::Misbehaviour(misbheaviour) => Any {
-				value: misbheaviour
-					.encode_vec()
-					.expect("failed to encode ClientMessage.misbehaviour"),
+				value: misbheaviour.encode_vec(),
 				type_url: TENDERMINT_MISBEHAVIOUR_TYPE_URL.to_string(),
 			},
 		}

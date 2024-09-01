@@ -217,6 +217,20 @@ where
 			client_state.latest_height()
 		);
 		let vec1 = Self::encode_client_state(client_state, data)?;
+		let mut client_state_storage = ClientStates::new(self.storage_mut());
+		client_state_storage.insert(vec1);
+		Ok(())
+	}
+
+	fn store_client_state_with_checksum(
+		&mut self,
+		client_id: ClientId,
+		client_state: Self::AnyClientState,
+		check_sum: Vec<u8>,
+	) -> Result<(), Error> {
+		log!(self, "in client : [store_client_state]");
+		let client_states = ReadonlyClientStates::new(self.storage());
+		let vec1 = Self::encode_client_state_with_checksum(client_state, check_sum)?;
 		// log!(self, "in cliden : [store_client_state] >> wasm client state (raw)");
 		let mut client_state_storage = ClientStates::new(self.storage_mut());
 		client_state_storage.insert(vec1);
@@ -314,12 +328,26 @@ impl<'a, H: Clone> Context<'a, H> {
 		Ok(state)
 	}
 
+	pub fn decode_client_state_for_isntantiate(data: &[u8]) -> Result<ClientState<H>, Error> {
+		let any = Any::decode(data).map_err(Error::decode)?;
+		let state =
+			ClientState::<H>::decode_vec(&any.value).map_err(Error::invalid_any_client_state)?;
+		Ok(state)
+	}
+
 	pub fn decode_consensus_state(value: &[u8]) -> Result<ConsensusState, Error> {
 		let any = Any::decode(&mut &*value).map_err(Error::decode)?;
 		let wasm_consensus_state =
 			ics08_wasm::consensus_state::ConsensusState::<FakeInner>::decode_vec(&any.value)
 				.map_err(Error::invalid_any_consensus_state)?;
 		let any = Any::decode(&mut &wasm_consensus_state.data[..]).map_err(Error::decode)?;
+		let any_consensus_state =
+			ConsensusState::decode_vec(&any.value).map_err(Error::invalid_any_consensus_state)?;
+		Ok(any_consensus_state)
+	}
+
+	pub fn decode_consensus_state_for_instantiation(value: &[u8]) -> Result<ConsensusState, Error> {
+		let any = Any::decode(&mut &*value).map_err(Error::decode)?;
 		let any_consensus_state =
 			ConsensusState::decode_vec(&any.value).map_err(Error::invalid_any_consensus_state)?;
 		Ok(any_consensus_state)
@@ -339,6 +367,26 @@ impl<'a, H: Clone> Context<'a, H> {
 					"[client_state]: error decoding client state bytes to WasmConsensusState {e}"
 				))
 			})?;
+
+		wasm_client_state.data = client_state.to_any().encode_to_vec();
+		wasm_client_state.latest_height = client_state.latest_height();
+		let vec1 = wasm_client_state.to_any().encode_to_vec();
+		Ok(vec1)
+	}
+
+	pub fn encode_client_state_with_checksum(
+		client_state: ClientState<H>,
+		check_sum: Vec<u8>,
+	) -> Result<Vec<u8>, Error> {
+		let any = client_state.to_any();
+		let mut wasm_client_state =
+			ics08_wasm::client_state::ClientState::<FakeInner, FakeInner, FakeInner> {
+				data: any.encode_to_vec(),
+				latest_height: client_state.latest_height(),
+				inner: Box::new(FakeInner),
+				_phantom: Default::default(),
+				checksum: check_sum,
+			};
 		wasm_client_state.data = client_state.to_any().encode_to_vec();
 		wasm_client_state.latest_height = client_state.latest_height();
 		let vec1 = wasm_client_state.to_any().encode_to_vec();
@@ -348,7 +396,6 @@ impl<'a, H: Clone> Context<'a, H> {
 	pub fn encode_consensus_state(consensus_state: ConsensusState) -> Vec<u8> {
 		let wasm_consensus_state = ics08_wasm::consensus_state::ConsensusState {
 			data: consensus_state.to_any().encode_to_vec(),
-			timestamp: consensus_state.timestamp().nanoseconds(),
 			inner: Box::new(FakeInner),
 		};
 		wasm_consensus_state.to_any().encode_to_vec()
