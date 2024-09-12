@@ -168,7 +168,7 @@ where
 
 				let verifier = ProdVerifier::<H>::default();
 				let time = ctx.host_timestamp().into_tm_time().unwrap();
-				let verdict = verifier.verify_misbehaviour_header(
+				let verdict = verifier.verify_update_header(
 					untrusted_state,
 					trusted_state,
 					&options,
